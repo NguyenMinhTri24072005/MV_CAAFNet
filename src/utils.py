@@ -1,10 +1,11 @@
 """Hạ tầng dùng chung — SPECS Phase 2 (§2.1), §0.3.1 (kế thừa config), §6.1.1–6.1.2 (cờ tắt, tên run).
 
 Gồm: đọc/ghi config YAML (kế thừa `base` + deep-merge + `--set`), tham số CLI chung, 11 cờ tắt
-siêu tham số, đặt tên run tất định, cố định seed, logging, checkpoint atomic, commit git.
+siêu tham số, đặt tên run tất định, cố định seed, logging, checkpoint atomic, commit git,
+thanh tiến trình `progress_iter` + `format_eta` (SPECS §0.4).
 
-Ở mức module chỉ phụ thuộc thư viện chuẩn + PyYAML. `numpy` và `torch` được import lười bên
-trong hàm, nên `tests/test_config.py` chạy được ở máy local không cài torch.
+Ở mức module chỉ phụ thuộc thư viện chuẩn + PyYAML. `numpy`, `torch` và `tqdm` được import lười
+bên trong hàm, nên `tests/test_config.py` chạy được ở máy local không cài torch.
 """
 from __future__ import annotations
 
@@ -54,6 +55,8 @@ __all__ = [
     "save_checkpoint",
     "load_checkpoint",
     "git_commit",
+    "progress_iter",
+    "format_eta",
 ]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -564,6 +567,64 @@ def get_logger(name: str, log_file: str | Path | None = None, level: int = loggi
             file_handler.setFormatter(formatter)
             logger.addHandler(file_handler)
     return logger
+
+
+# ---------------------------------------------------------------------------
+# Thanh tiến trình & ETA (SPECS §0.4)
+# ---------------------------------------------------------------------------
+def progress_iter(
+    iterable: Iterable,
+    *,
+    total: int | None = None,
+    desc: str = "",
+    unit: str = "it",
+    enabled: bool = True,
+    leave: bool = True,
+    mininterval: float = 1.0,
+) -> Iterable:
+    """Bọc `iterable` bằng `tqdm.auto.tqdm` (`dynamic_ncols=True`) để hiện `%|███| n/total [elapsed<ETA, it/s]`.
+
+    - Thanh tiến trình ghi ra `stderr`, không đi qua `logging`, nên không làm bẩn `train.log`.
+    - Chạy qua `subprocess` trên Colab (không phải TTY) `tqdm` vẫn in mỗi `mininterval` giây; vòng lặp batch
+      nên dùng `leave=False, mininterval=2.0` để không spam output notebook.
+    - `enabled=False` hoặc thiếu `tqdm` → trả nguyên `iterable` (không đổi hành vi vòng lặp).
+    Khi bật, đối tượng trả về là `tqdm` nên có thể gọi `set_postfix(...)`.
+    """
+    if not enabled:
+        return iterable
+    try:
+        from tqdm.auto import tqdm
+    except ImportError:  # pragma: no cover — tqdm có trong requirements-*.txt
+        return iterable
+    return tqdm(
+        iterable,
+        total=total,
+        desc=desc,
+        unit=unit,
+        leave=leave,
+        mininterval=float(mininterval),
+        dynamic_ncols=True,
+    )
+
+
+def format_eta(seconds: float | None) -> str:
+    """Đổi số giây sang chuỗi gọn: `42s`, `18p 05s`, `1g 24p` (g = giờ, p = phút); âm/NaN/None → `--`."""
+    if seconds is None:
+        return "--"
+    try:
+        value = float(seconds)
+    except (TypeError, ValueError):
+        return "--"
+    if not math.isfinite(value) or value < 0:
+        return "--"
+    total = int(round(value))
+    if total < 60:
+        return f"{total}s"
+    minutes, secs = divmod(total, 60)
+    if minutes < 60:
+        return f"{minutes}p {secs:02d}s"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}g {minutes:02d}p"
 
 
 # ---------------------------------------------------------------------------

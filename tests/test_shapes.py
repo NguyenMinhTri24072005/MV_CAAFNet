@@ -28,7 +28,7 @@ EXPECTED = {
     "d": (B, 32, 64, 64),
 }
 CONFIGS = {
-    "baseline_resunetpp": "se", "pa_resunet": "pa", "ca_resunet": "ca", "pcam_dice": "static",
+    "baseline_resunetpp": "se", "pa_resunet": "pa", "ca_resunet": "ca", "pcam_dice": "static", "caaf_dice": "adaptive",
     "pcam_sobel": "static", "pcam_laplacian": "static", "pcam_hausdorff": "static",
     "caaf_sobel": "adaptive", "caaf_laplacian": "adaptive", "caaf_hausdorff": "adaptive",
 }
@@ -140,6 +140,33 @@ def test_no_dropout_and_bias_rules(enc_attn):
                 assert a.bias is None, "Conv2d ngay trước BN phải bias=False"
     aafs = [m for m in model.modules() if isinstance(m, AAF)]
     assert len(aafs) == (0 if enc_attn == "se" else 3)
+
+
+@pytest.mark.parametrize("shortcut_kernel", [1, 3])
+def test_shortcut_kernel_variants(shortcut_kernel, x):
+    model = ResUNetFamily(enc_attn="adaptive", shortcut_kernel=shortcut_kernel)
+    assert model.shortcut_kernel == shortcut_kernel
+    for name in ("stem", "rcm1", "rcm2", "rcm3", "rcm_d1", "rcm_d2", "rcm_d3"):
+        conv = getattr(model, name).skip[0]
+        assert conv.kernel_size == (shortcut_kernel, shortcut_kernel)
+        assert conv.padding == (shortcut_kernel // 2, shortcut_kernel // 2)
+    assert model(x)["prob"].shape == (B, 1, 64, 64)
+
+
+def test_shortcut_kernel_rejects_invalid():
+    with pytest.raises(ValueError):
+        ResUNetFamily(enc_attn="adaptive", shortcut_kernel=2)
+
+
+def test_family_kwargs_shortcut_kernel_default_and_override():
+    from src.models.caaf_resunet import family_kwargs
+
+    cfg = load_config(ROOT / "configs" / "base.yaml")
+    assert family_kwargs(cfg)["shortcut_kernel"] == 3
+    cfg["model"].pop("shortcut_kernel")
+    assert family_kwargs(cfg)["shortcut_kernel"] == 3  # tương thích config_resolved.yaml cũ
+    cfg["model"]["shortcut_kernel"] = 1
+    assert family_kwargs(cfg)["shortcut_kernel"] == 1
 
 
 def test_count_parameters():

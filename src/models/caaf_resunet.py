@@ -48,6 +48,7 @@ class ResUNetFamily(nn.Module):
         aspp_gap: bool = False,
         se_reduction: int = 8,
         static_weights: Sequence[float] = (0.5, 0.5),
+        shortcut_kernel: int = 3,
     ):
         super().__init__()
         if enc_attn not in ENC_ATTN_MODES:
@@ -58,28 +59,30 @@ class ResUNetFamily(nn.Module):
         self.enc_attn = enc_attn
         self.channels = (c0, c1, c2, c3)
         self.static_weights = tuple(float(v) for v in static_weights)
+        self.shortcut_kernel = int(shortcut_kernel)  # [A] N4: 3 (mặc định) | 1 (ResUNet++ gốc), kiểm tra trong blocks
+        k = self.shortcut_kernel
 
         # Encoder
-        self.stem = StemBlock(in_ch, c0)
+        self.stem = StemBlock(in_ch, c0, shortcut_kernel=k)
         self.aac = AAC(c0, pool_size=pool_size, qkv_bias=qkv_bias) if enc_attn == "adaptive" else None
         self.enc_attn1 = self._make_attn(c0, enc_attn, pam_reduction, se_reduction, static_weights)
-        self.rcm1 = ResidualConvModule(c0, c1, stride=2)
+        self.rcm1 = ResidualConvModule(c0, c1, stride=2, shortcut_kernel=k)
         self.enc_attn2 = self._make_attn(c1, enc_attn, pam_reduction, se_reduction, static_weights)
-        self.rcm2 = ResidualConvModule(c1, c2, stride=2)
+        self.rcm2 = ResidualConvModule(c1, c2, stride=2, shortcut_kernel=k)
         self.enc_attn3 = self._make_attn(c2, enc_attn, pam_reduction, se_reduction, static_weights)
-        self.rcm3 = ResidualConvModule(c2, c3, stride=2)
+        self.rcm3 = ResidualConvModule(c2, c3, stride=2, shortcut_kernel=k)
         # Bridge
         self.aspp_bridge = ASPP(c3, c3, rates=aspp_rates, gap=aspp_gap)
         # Decoder
         self.att1 = AttentionModule(c2, c3, att_sigmoid)
         self.up1 = UpSample(c3)
-        self.rcm_d1 = ResidualConvModule(c3 + c2, c2, stride=1)
+        self.rcm_d1 = ResidualConvModule(c3 + c2, c2, stride=1, shortcut_kernel=k)
         self.att2 = AttentionModule(c1, c2, att_sigmoid)
         self.up2 = UpSample(c2)
-        self.rcm_d2 = ResidualConvModule(c2 + c1, c1, stride=1)
+        self.rcm_d2 = ResidualConvModule(c2 + c1, c1, stride=1, shortcut_kernel=k)
         self.att3 = AttentionModule(c0, c1, att_sigmoid)
         self.up3 = UpSample(c1)
-        self.rcm_d3 = ResidualConvModule(c1 + c0, c0, stride=1)
+        self.rcm_d3 = ResidualConvModule(c1 + c0, c0, stride=1, shortcut_kernel=k)
         # Head
         self.aspp_out = ASPP(c0, c0, rates=aspp_rates, gap=aspp_gap)
         self.head = nn.Conv2d(c0, 1, kernel_size=1)
@@ -130,7 +133,10 @@ class ResUNetFamily(nn.Module):
 
 
 def family_kwargs(cfg: dict) -> dict[str, Any]:
-    """Ánh xạ khối `model` / `aaf` của config (configs/base.yaml) sang tham số `ResUNetFamily`."""
+    """Ánh xạ khối `model` / `aaf` của config (configs/base.yaml) sang tham số `ResUNetFamily`.
+
+    `model.shortcut_kernel` thiếu (config_resolved.yaml của run cũ trước Phase 0B) → 3, đúng kiến trúc cũ.
+    """
     m = cfg["model"]
     return {
         "in_ch": int(m["in_channels"]),
@@ -144,6 +150,7 @@ def family_kwargs(cfg: dict) -> dict[str, Any]:
         "aspp_gap": bool(m["aspp"]["gap"]),
         "se_reduction": int(m["se_reduction"]),
         "static_weights": tuple(cfg["aaf"]["static_weights"]),
+        "shortcut_kernel": int(m.get("shortcut_kernel", 3)),
     }
 
 

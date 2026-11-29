@@ -120,6 +120,11 @@ def cfg():
     return load_config(ROOT / "configs" / "base.yaml")
 
 
+def test_base_yaml_default_hausdorff_mode_is_bidir_soft(cfg):
+    assert cfg["loss"]["hausdorff_mode"] == "bidir_soft"  # [F] N2/A9
+    assert cfg["loss"]["hausdorff_mode"] in HAUSDORFF_MODES
+
+
 @pytest.mark.parametrize("name", LOSS_NAMES)
 def test_bal_parts_and_total(cfg, name, shifted):
     p, g, d = shifted

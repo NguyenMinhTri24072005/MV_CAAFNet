@@ -2,8 +2,9 @@
 
 Đọc `CT_*/*.dcm` + các `SEG_*/*.dcm` trỏ vào scan đó (`ReferencedSeriesSequence`), gom cụm theo
 nhãn `Nodule <K>` (đã có trong `seg_index.csv` của Phase 1), tạo mask đồng thuận
-`votes >= max(1, ceil(clevel · R))`, lọc theo số bác sĩ và đường kính, rồi cắt patch quanh trọng tâm
-3D của từng nốt trên mọi lát có mask. Không dùng `pylidc`.
+`votes >= max(1, ceil(clevel · R))`, lọc theo số bác sĩ và đường kính (`lidc.diameter_metric` ∈ {3d, 2d}, N7),
+rồi cắt patch trên mọi lát có mask quanh trọng tâm 3D cố định của nốt (`common.center_mode: "3d"`, mặc định)
+hoặc trọng tâm 2D của từng lát (`"2d"`, N6). Không dùng `pylidc`.
 
 Đầu ra:
     <out_dir>/by_scan/<series_uid>/{patches.npz, meta.csv, summary.json, _DONE}   (resume theo _DONE)
@@ -43,9 +44,11 @@ from src.data.ct_utils import (
     save_npz_atomic,
     save_text_atomic,
 )
-from src.utils import load_config
+from src.utils import load_config, progress_iter
 
 DONE = "_DONE"
+CENTER_MODES = ("3d", "2d")      # N6
+DIAMETER_METRICS = ("3d", "2d")  # N7
 PATCH_COLUMNS = [
     "patch_id", "patient_id", "series_uid", "scan_idx", "nodule_idx", "z", "cx", "cy", "n_readers",
     "diameter_mm", "diameter_2d_mm", "area_nodule_px", "area_union_px", "n_other_nodules", "touches_border",
@@ -254,9 +257,14 @@ def extract_scan_patches(
 
     Mỗi phần tử `nodules` cần: `nodule_idx`, `n_readers`, `diameter_mm`, `diameter_2d_mm`,
     `cmask` (uint8 3D trên lưới gốc), tùy chọn `extra` (dict cột bổ sung cho patches.csv).
+    Tâm cắt theo `common.center_mode` (N6): `"3d"` = `round(center_of_mass(cmask))` cố định cho mọi lát của nốt,
+    `"2d"` = `round(center_of_mass(cmask[z]))` riêng từng lát; jitter (S5) cộng thêm sau đó.
     Trả `(patches_hu int16 (N,S,S), masks uint8 (N,S,S), rows)`.
     """
     size = int(common["patch_size"])
+    center_mode = str(common.get("center_mode", "3d")).lower()
+    if center_mode not in CENTER_MODES:
+        raise ValueError(f"common.center_mode phải thuộc {CENTER_MODES}, nhận {common.get('center_mode')!r}")
     sz, sy, sx = (float(s) for s in spacing_zyx)
     vol = floor_hu(vol_zyx, float(common.get("hu_floor", -1000)))
     cmasks = [np.asarray(n["cmask"]) for n in nodules]
@@ -281,11 +289,16 @@ def extract_scan_patches(
         if not m.any():
             continue
         _, cy, cx = ndimage.center_of_mass(m)
-        cy0, cx0 = int(round(cy)), int(round(cx))
+        cy3, cx3 = int(round(cy)), int(round(cx))
         areas = m.sum(axis=(1, 2))
         for z in np.nonzero(areas >= min_area)[0]:
             z = int(z)
             patch_id = f"{patient_id}_s{int(scan_idx):02d}_n{int(nod['nodule_idx']):02d}_z{z:03d}"
+            if center_mode == "2d":
+                cy2, cx2 = ndimage.center_of_mass(m[z])
+                cy0, cx0 = int(round(cy2)), int(round(cx2))
+            else:
+                cy0, cx0 = cy3, cx3
             cy_c, cx_c = cy0, cx0
             if jitter > 0:
                 dy, dx = _jitter(patch_id, jitter)
@@ -370,17 +383,19 @@ def merge_by_scan(
     patch_size: int = 64,
     reports: dict[str, str] | None = None,
     report_columns: dict[str, list[str]] | None = None,
+    progress: bool = True,
 ) -> dict:
     """Gộp mọi `by_scan/*` đã có `_DONE`, sắp xếp tất định theo `patch_id`, assert không trùng.
 
     `reports` = `{tên_tệp_trong_by_scan: tên_tệp_gộp}`, ví dụ `{"match.csv": "match_report.csv"}`.
+    `progress` bật thanh `tqdm` + ETA khi gộp hàng trăm thư mục (SPECS §0.4).
     """
     out_dir = Path(out_dir)
     by_scan = out_dir / "by_scan"
     dirs = sorted(d for d in by_scan.iterdir() if (d / DONE).exists()) if by_scan.is_dir() else []
     metas, hus, mks = [], [], []
     report_parts: dict[str, list[pd.DataFrame]] = {name: [] for name in (reports or {})}
-    for d in dirs:
+    for d in progress_iter(dirs, desc="Gộp by_scan", unit="scan", enabled=progress):
         if (d / "meta.csv").exists():
             meta = pd.read_csv(d / "meta.csv", dtype=ID_DTYPES)
             with np.load(d / "patches.npz") as npz:
@@ -447,6 +462,10 @@ def process_lidc_scan(job: dict) -> dict:
     empty = (np.zeros((0, size, size), np.int16), np.zeros((0, size, size), np.uint8), [])
     clusters = group_clusters(seg_rows)
     min_readers = int(lidc_cfg.get("min_readers", 1))
+    min_diam = float(lidc_cfg.get("min_diameter_mm", 3.0))
+    metric = str(lidc_cfg.get("diameter_metric", "3d")).lower()
+    if metric not in DIAMETER_METRICS:
+        raise ValueError(f"lidc.diameter_metric phải thuộc {DIAMETER_METRICS}, nhận {lidc_cfg.get('diameter_metric')!r}")
     if not any(len(c["rows"]) >= min_readers for c in clusters):  # không cần đọc CT
         summary["clusters"] = [
             {"nodule_idx": c["nodule_idx"], "nodule_key": c["nodule_key"], "n_readers": len(c["rows"]),
@@ -476,7 +495,7 @@ def process_lidc_scan(job: dict) -> dict:
             continue
         d3, d2 = compute_nodule_diameters(cmask, ct.spacing_zyx)
         info.update(diameter_3d_mm=round(d3, 3), diameter_2d_mm=round(d2, 3))
-        if d3 < float(lidc_cfg.get("min_diameter_mm", 3.0)):
+        if (d3 if metric == "3d" else d2) < min_diam:  # N7: lọc theo đường kính 3D hoặc max-2D
             info["status"] = "small"
             continue
         info["status"] = "kept"
@@ -589,8 +608,9 @@ def main(argv: list[str] | None = None) -> int:
     jobs = build_jobs(index_dir, raw_dir, out_dir, cfg, args.limit)
     out_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    run = run_parallel(process_lidc_scan, jobs, workers, out_dir / "errors.csv", desc="LIDC")
-    merged = merge_by_scan(out_dir, int(cfg["common"]["patch_size"]))
+    progress = bool(cfg["common"].get("progress_bar", True))
+    run = run_parallel(process_lidc_scan, jobs, workers, out_dir / "errors.csv", desc="LIDC", progress=progress)
+    merged = merge_by_scan(out_dir, int(cfg["common"]["patch_size"]), progress=progress)
     save_json_atomic(
         out_dir / "preprocess_summary.json",
         {

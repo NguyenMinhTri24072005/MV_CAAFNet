@@ -5,8 +5,8 @@
 | Bài báo gốc | *CAAF-ResUNet: Adaptive Attention Fusion with Boundary-Aware Loss for Lung Nodule Segmentation*, Medicina 2025, 61, 1126 |
 | Bài báo tiền nhiệm đối chiếu | *ResUNet Model Enhanced with Multiple Attention Mechanisms for Effective Pulmonary Nodule Segmentation in CT Images* (Lai, Le, Nguyen — VNU J. Sci. 2025, 41(1), 1–29, Tài liệu tham khảo [12]) |
 | Nguồn tham khảo nội bộ | `docs/PDF/medicina-61-01126.pdf`, `docs/MARKDOWN/caaf_resunet_markdown/paper.md`, `caaf_unet_architecture.md`, `configs/paths.yaml` |
-| Lộ trình & Sổ điểm mù | `docs/PLANNING/PLAN.md` (**v3.0**) & `docs/PLANNING/OPEN_ISSUES.md` (**v3.0**, gồm `A*–G*` và **`N1–N9`**) |
-| Phiên bản | **v3.0 — 2026-11-29** (cập nhật kiến trúc Hybrid Local HDD→SSD + Colab GPU `L4/T4`, chuẩn hóa bắt buộc `tqdm + ETA`, lấp đầy 9 điểm mù kỹ thuật `N1–N9`, bổ sung `caaf_dice.yaml`, phân vai `CLAUDE / GEMINI / SINH VIÊN` và các Cổng Checkpoint `CP`) |
+| Lộ trình & Sổ điểm mù | `docs/PLANNING/PLAN.md` (**v3.3** — kèm Checklist `[ ]`/`[x]` do Model Review ký nhận, 12 Prompt chuẩn & phân vai `Gemini 4` / `Claude 5.5`) & `docs/PLANNING/OPEN_ISSUES.md` (**v3.0**, gồm `A*–G*` và **`N1–N9`**) |
+| Phiên bản | **v3.2 — 2026-11-30** (chuẩn hóa trình quản lý môi trường **`uv 0.13.9`** trên Local SSD `E:`; cập nhật kiến trúc Hybrid HDD `D:` (>270 GB trống) → SSD `E:` (>70 GB trống, tổng đỉnh dự án ~4,4 GB) + Colab GPU `L4/T4`, chuẩn hóa `tqdm + ETA`, lấp đầy 9 điểm mù `N1–N9`, bổ sung `caaf_dice.yaml`, quy trình kiểm định chéo `Claude Opus 5.5 / Claude Sonnet 5.5 / Gemini 4 Carbon / Gemini 4 Neon / Gemini 4 Hydrogen / Sinh viên`) |
 
 ## Ký hiệu nguồn gốc thông số & Quy ước trục
 
@@ -63,9 +63,9 @@ flowchart LR
 
 ### 0.1 Môi trường & Thư viện (`[Đã hoàn tất ở Phase 0]`)
 
-| Nền tảng | Phiên bản Python | Tệp phụ thuộc | Vai trò vận hành |
+| Nền tảng | Phiên bản Python & Công cụ | Tệp phụ thuộc | Vai trò vận hành |
 |---|---|---|---|
-| **Local Windows (SSD `E:`)** | **`3.12.10`** (`.python-version`, `.venv`) | `requirements-local.txt` | Viết mã, chạy `pytest` không cần `torch` (>300 tests), lập chỉ mục & tiền xử lý dữ liệu từ ổ `D:` sang `.h5` trên ổ `E:` (**0 Compute Units**). |
+| **Local Windows (SSD `E:`)** | **`3.12.10`** quản lý bởi **`uv 0.13.9`** (`.python-version`, `.venv`) | `requirements-local.txt` (`uv pip install -r requirements-local.txt`) | Viết mã, chạy `uv run pytest -q` (>300 tests), lập chỉ mục & tiền xử lý dữ liệu từ ổ `D:` sang `.h5` trên ổ `E:` (**0 Compute Units**). **Quy ước `uv`**: không tạo bảng `[project]` trùng lặp trong `pyproject.toml` để giữ `requirements-{local,colab}.txt` làm nguồn chuẩn duy nhất và giúp `uv run` khởi chạy offline tức thì trên `.venv`. |
 | **Colab Pro GPU (`L4` / `T4`)** | Mặc định Colab (3.11/3.12) | `requirements-colab.txt` + `torch` có sẵn | Chạy `pytest` đầy đủ (cả 25+ bài test `torch`), Smoke test, Overfit, Huấn luyện (Phase 6–8), Đánh giá & Grad-CAM (Phase 9). |
 | **Colab Pro CPU** *(Dự phòng)* | Mặc định Colab | `requirements-colab.txt` | Chỉ dùng cho `00_`/`01_` nếu muốn chạy tiền xử lý theo lô trên SSD `/content/` từ file zip trên Drive (§5.8). |
 
@@ -325,21 +325,22 @@ Mọi tác vụ chạy kéo dài > 5 giây (trên cả Local lẫn Colab subproc
 
 - **Đường A — Khuyến nghị chính: Chạy trực tiếp trên Máy Local (`0,0 Compute Units`)**:
   ```powershell
-  # Bước 1: Lập chỉ mục (~5 phút trên HDD D:\ với 2 luồng)
-  .venv\Scripts\python.exe -m src.data.build_index `
+  # Bước 1: Lập chỉ mục (~5 phút trên HDD D:\ với 2 luồng, chạy qua uv)
+  uv run python -m src.data.build_index `
     --lidc-dir "D:/GG_1/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/DATASET/LIDC-IDRI" `
     --luna16-dir "D:/GG_1/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/DATASET/LUNA16" `
     --out-dir data/index --workers 2
 
-  # Bước 2: Tiền xử lý + Chia tập + Đóng gói LUNA16 (~25-35 phút, xuất ~200 MB trên SSD E:\)
-  .venv\Scripts\python.exe -m src.data.preprocess_luna16 `
+  # Bước 2: Tiền xử lý + Chia tập + Đóng gói LUNA16 (~25-35 phút, xuất ~180 MB trên SSD E:\)
+  uv run python -m src.data.preprocess_luna16 `
     --raw-dir "D:/GG_1/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/DATASET/LUNA16" `
     --lidc-dir "D:/GG_1/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/DATASET/LIDC-IDRI" `
     --index-dir data/index --out-dir data/interim/luna16 --config configs/data.yaml --workers 2
-  .venv\Scripts\python.exe -m src.data.make_splits --index data/interim/luna16/patches.csv --out data/splits/luna16.json --config configs/data.yaml
-  .venv\Scripts\python.exe -m src.data.pack_h5 --interim-dir data/interim/luna16 --splits data/splits/luna16.json --out-dir data/processed/luna16 --config configs/data.yaml
+  uv run python -m src.data.make_splits --index data/interim/luna16/patches.csv --out data/splits/luna16.json --config configs/data.yaml
+  uv run python -m src.data.pack_h5 --interim-dir data/interim/luna16 --splits data/splits/luna16.json --out-dir data/processed/luna16 --config configs/data.yaml
   ```
-  Sau khi kiểm tra `verify_manifest("data/processed/luna16") == {}`, upload thư mục gọn nhẹ `data/processed/luna16/` (~200 MB) và `data/index/` (~3 MB) lên Google Drive `DRIVE_ROOT/data/`. Thực hiện tương tự cho `preprocess_lidc` ở Phase 5B.
+  Sau khi kiểm tra `verify_manifest("data/processed/luna16") == {}`, upload thư mục gọn nhẹ `data/processed/luna16/` (~180–200 MB) và `data/index/` (~15 MB) lên Google Drive `DRIVE_ROOT/data/`. Thực hiện tương tự cho `preprocess_lidc` (~350 MB `.h5`) ở Phase 5B.
+  - **Định mức dung lượng trên SSD `E:\` (> 70 GB trống)**: Tổng dung lượng đỉnh của toàn bộ dự án trên `E:\` (`data/index` ~15 MB + `data/interim/{luna16,lidc}` ~470 MB + `data/processed/{luna16,lidc}` ~550 MB + `processed_s1/s5` ~350 MB + bản sao lưu toàn bộ 25 run `experiments/` & `reports/` ~3,0 GB) chỉ chiếm **~4,4 GB (~6,3% dung lượng trống)**. Do đó **giữ nguyên `data/interim/` trên SSD `E:\`** (không xóa) để khi cần tạo biến thể `S1/S5` hoặc đổi cửa sổ HU chỉ tốn ~15 giây chạy lại `pack_h5`.
 - **Đường B — Dự phòng trên Colab CPU (Không giải nén 267k tệp ra Drive!)**:
   - Nếu dùng Colab CPU cho LIDC-IDRI mà chưa giải nén trên Drive: dùng `7z` giải nén từ file zip trên Drive thẳng vào ổ **NVMe cục bộ `/content/raw_lidc`** theo 2 đợt (`LIDC-IDRI-0001..0500` rồi xóa, giải nén tiếp `0501..1012`), chạy `preprocess_lidc` ghi `by_scan` lên `DRIVE_ROOT/data/interim/lidc` rồi `pack_h5` trên `/content/processed_tmp/lidc` và `--copy-to-drive-dir`.
 

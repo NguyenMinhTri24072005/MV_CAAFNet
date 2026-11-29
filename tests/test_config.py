@@ -30,11 +30,13 @@ from src.utils import (  # noqa: E402
     add_train_shortcuts,
     apply_overrides,
     deep_merge,
+    format_eta,
     get_by_dotted,
     load_checkpoint,
     load_config,
     make_run_name,
     parse_set_value,
+    progress_iter,
     save_checkpoint,
     save_json,
     save_yaml,
@@ -51,6 +53,7 @@ EXPERIMENTS = {
     "pa_resunet": ("caaf_resunet", "pa", "dice"),
     "ca_resunet": ("caaf_resunet", "ca", "dice"),
     "pcam_dice": ("caaf_resunet", "static", "dice"),
+    "caaf_dice": ("caaf_resunet", "adaptive", "dice"),  # N1 — Table 7 mở rộng
     "pcam_sobel": ("caaf_resunet", "static", "dice+sobel"),
     "pcam_laplacian": ("caaf_resunet", "static", "dice+laplacian"),
     "pcam_hausdorff": ("caaf_resunet", "static", "dice+hausdorff"),
@@ -308,7 +311,7 @@ class TestLoadConfig:
 # Các tệp config thật (§0.3.2–0.3.4)
 # ---------------------------------------------------------------------------
 class TestConfigFiles:
-    def test_exactly_ten_experiment_configs(self):
+    def test_exactly_eleven_experiment_configs(self):
         stems = {p.stem for p in CONFIG_DIR.glob("*.yaml")} - {"base", "data", "paths"}
         assert stems == set(EXPERIMENTS)
 
@@ -325,6 +328,7 @@ class TestConfigFiles:
         model = cfg["model"]
         assert model["name"] == "caaf_resunet" and model["in_channels"] == 1
         assert model["channels"] == [32, 64, 128, 256]
+        assert model["shortcut_kernel"] == 3  # N4
         assert model["upsample"] == "convtranspose"
         assert model["aac"] == {"pool_size": 8, "qkv_bias": False}
         assert model["attention"] == {"pam_reduction": 8, "att_sigmoid": False}
@@ -333,7 +337,7 @@ class TestConfigFiles:
         assert cfg["aaf"] == {"mode": "adaptive", "static_weights": [0.5, 0.5]}
         loss = cfg["loss"]
         assert loss["name"] == "dice" and loss["lambda"] == 1.0
-        assert loss["hausdorff_mode"] == "soft_pg_detach_gp"
+        assert loss["hausdorff_mode"] == "bidir_soft"  # N2
         assert loss["hausdorff_empty_value"] == pytest.approx(64 * 2 ** 0.5, abs=0.01)
         for key in ("lambda", "dice_eps", "sobel_eps", "hausdorff_empty_value"):
             assert type(loss[key]) is float, key
@@ -345,8 +349,9 @@ class TestConfigFiles:
             "name": "adamw", "lr": 1e-4, "weight_decay": 0.01, "betas": [0.9, 0.999],
         }
         assert type(train["optimizer"]["lr"]) is float
-        assert train["scheduler"] == {"name": "steplr", "step_size": 30, "gamma": 0.1}
+        assert train["scheduler"] == {"name": "steplr", "step_size": 30, "gamma": 0.1, "patience": 8, "factor": 0.5}
         assert train["amp"] is False and train["grad_clip"] is None and train["deterministic"] is False
+        assert train["progress_bar"] is True
         assert cfg["eval"] == {"threshold": 0.5, "ckpt": "last"}
 
     @pytest.mark.parametrize("stem", sorted(EXPERIMENTS))
@@ -374,7 +379,7 @@ class TestConfigFiles:
         assert cfg["loss"]["name"] == loss
         assert cfg["dataset"] is None
         assert cfg["model"]["attention"]["att_sigmoid"] is False
-        assert cfg["loss"]["hausdorff_mode"] == "soft_pg_detach_gp"
+        assert cfg["loss"]["hausdorff_mode"] == "bidir_soft"
         flat, flat_base = flatten(cfg), flatten(base)
         assert set(flat) == set(flat_base), "config con không được thêm khóa lạ"
         differing = {k for k in flat if flat[k] != flat_base[k]}
@@ -401,8 +406,9 @@ class TestConfigFiles:
         assert common["resample_mm"] is None and common["resample_order"] == 1
         assert common["min_mask_area_px"] >= 1
         assert common["include_other_nodules"] is True
-        assert common["center_jitter_px"] == 0 and common["workers"] >= 1
-        assert cfg["lidc"] == {"clevel": 0.5, "min_readers": 1, "min_diameter_mm": 3.0}
+        assert common["center_jitter_px"] == 0 and common["workers"] == 2
+        assert common["center_mode"] == "3d" and common["progress_bar"] is True  # N6
+        assert cfg["lidc"] == {"clevel": 0.5, "min_readers": 1, "min_diameter_mm": 3.0, "diameter_metric": "3d"}  # N7
         assert cfg["luna16"] == {"annotations_csv": "annotations.csv", "match_tolerance": "radius", "clevel": 0.5}
         assert cfg["split"] == {"mode": "patient", "seed": 2024, "test_patches": 1200, "val_ratio": 0.1}
         assert not any("pylidc" in key.lower() for key in flatten(cfg))
@@ -693,6 +699,55 @@ class TestSaveResolved:
     def test_save_json_utf8(self, tmp_path):
         path = save_json({"ghi_chú": "nốt phổi"}, tmp_path / "a.json")
         assert "nốt phổi" in path.read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# progress_iter, format_eta (SPECS §0.4)
+# ---------------------------------------------------------------------------
+class TestProgress:
+    def test_progress_iter_disabled_returns_same_iterable(self):
+        data = [1, 2, 3]
+        assert progress_iter(data, enabled=False) is data
+
+    def test_progress_iter_enabled_yields_same_items(self):
+        pytest.importorskip("tqdm")
+        data = [1, 2, 3]
+        out = progress_iter(data, total=len(data), desc="x", enabled=True)
+        assert list(out) == data
+
+    def test_progress_iter_missing_tqdm_falls_back(self, monkeypatch):
+        import builtins
+
+        real_import = builtins.__import__
+
+        def fake_import(name, *args, **kwargs):
+            if name == "tqdm.auto" or name.startswith("tqdm"):
+                raise ImportError("tqdm giả lập không có")
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", fake_import)
+        data = [1, 2, 3]
+        assert progress_iter(data, enabled=True) is data
+
+    @pytest.mark.parametrize(
+        "seconds, expected",
+        [
+            (None, "--"),
+            (float("nan"), "--"),
+            (float("inf"), "--"),
+            (-1, "--"),
+            ("abc", "--"),
+            (0, "0s"),
+            (42, "42s"),
+            (59.6, "1p 00s"),
+            (65, "1p 05s"),
+            (18 * 60 + 5, "18p 05s"),
+            (3600, "1g 00p"),
+            (3600 + 24 * 60, "1g 24p"),
+        ],
+    )
+    def test_format_eta(self, seconds, expected):
+        assert format_eta(seconds) == expected
 
 
 # ---------------------------------------------------------------------------

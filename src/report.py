@@ -55,7 +55,9 @@ PAPER_T7: dict[tuple[str, str], float] = {
     ("luna16", "pcam_dice"): 85.96,
     ("lidc", "pcam_dice"): 85.37,
 }
-T7_CONFIGS = ("baseline_resunetpp", "pa_resunet", "ca_resunet", "pcam_dice", "caaf_hausdorff")
+# N1: `caaf_dice` (AAC + Dice thuần) chen giữa `pcam_dice` và `caaf_hausdorff` để tách hiệu quả AAC khỏi Hausdorff;
+# bài báo không có dòng này nên cột "Dice bài báo" luôn là "—".
+T7_CONFIGS = ("baseline_resunetpp", "pa_resunet", "ca_resunet", "pcam_dice", "caaf_dice", "caaf_hausdorff")
 BOUNDARY = ("sobel", "laplacian", "hausdorff")
 _RUN_RE = re.compile(r"^(?P<config>.+)_s(?P<seed>\d+)$")
 DASH = "—"
@@ -282,7 +284,8 @@ def generate(exp_root: str | Path, out_dir: str | Path, ckpt: str = "last", seed
             table6(main_runs, seed, out_dir / "stats"),
         ),
         "compare_table7.md": _doc("Table 7 — Ablation khối chú ý (Dice loss)", intro + " Dòng `caaf_hausdorff` lấy số "
-                                  "bài báo từ Table 5.", table7(main_runs, seed)),
+                                  "bài báo từ Table 5; dòng `caaf_dice` (N1, AAC + Dice thuần) bài báo không công bố "
+                                  f"nên cột bài báo là `{DASH}`.", table7(main_runs, seed)),
         "seed_variance.md": _doc("Dao động giữa các seed — `caaf_hausdorff`", intro, seed_variance(main_runs)),
     }
     if include_sensitivity:

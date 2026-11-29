@@ -83,8 +83,20 @@ class H5SegDataset(Dataset):
         }
 
 
+def train_drop_last(n: int, batch_size: int) -> bool:
+    """N8: chỉ bỏ batch cuối khi nó có đúng 1 mẫu (`n > batch_size` và `n % batch_size == 1`).
+
+    Batch 1 mẫu làm `BatchNorm2d` lỗi (nhánh GAP của ASPP trên tensor (1, C, 1, 1)) hoặc nhiễu running stats.
+    """
+    n, batch_size = int(n), int(batch_size)
+    return n > batch_size and n % batch_size == 1
+
+
 def make_loaders(cfg: dict, data_dir: str | Path, dataset: str) -> dict:
-    """DataLoader cho `train` (shuffle, augment theo `data.augment`), `val`, `test` (không shuffle)."""
+    """DataLoader cho `train` (shuffle, augment theo `data.augment`), `val`, `test` (không shuffle).
+
+    `drop_last` của `train` theo `train_drop_last` (N8); `val`/`test` luôn `drop_last=False`.
+    """
     if torch is None:
         raise ImportError("make_loaders cần PyTorch")
     root = Path(data_dir) / dataset
@@ -100,7 +112,7 @@ def make_loaders(cfg: dict, data_dir: str | Path, dataset: str) -> dict:
             ds,
             batch_size=batch_size,
             shuffle=(split == "train"),
-            drop_last=False,
+            drop_last=train_drop_last(len(ds), batch_size) if split == "train" else False,
             num_workers=num_workers,
             pin_memory=torch.cuda.is_available(),
             generator=generator if split == "train" else None,

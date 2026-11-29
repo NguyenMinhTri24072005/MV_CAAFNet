@@ -15,49 +15,53 @@ Config comments tag every value: `[P]` from the paper, `[A]` team assumption, `[
 
 LUNA16 is a subset of LIDC-IDRI → never cross-train or merge the two datasets.
 
-## Workflow: local = code only, Drive = data, Colab = compute, GitHub = transport
+## Workflow (v3.3): Hybrid Local (`uv`, `D:\` → `E:\`) = code + Phase 1/5 preprocessing, Colab `L4` = GPU compute, GitHub = transport
 
-- **Local Windows** (repo on an SSD, `.venv` with Python 3.12.10 + `requirements-local.txt`, no torch): only edit code/docs and run torch-free tests, then `git push` to `github.com/NguyenMinhTri24072005/MV_CAAFNet` (private, branch `main`). The local folder is **not** synced with Google Drive anymore.
-- **Google Drive** (`DRIVE_ROOT = /content/drive/MyDrive/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/MV_CAAFNet`): holds all raw data (`data/raw/{LUNA16,LIDC-IDRI}`, ~233 GB) and every output (`data/index`, `data/processed`, `experiments/`, generated `reports/`).
-- **Colab Pro**: each notebook clones/pulls the repo (token from Colab Secrets `GH_TOKEN`), then reads/writes on Drive. CPU High-RAM for notebooks `00_`, `01_` (survey, preprocessing); GPU (`requirements-colab.txt`) for `10_`, `11_`, `12_` (tests with torch, train, evaluate, stats/figures).
+- **Local Windows**, managed with **`uv`** (not bare `pip`/`venv`): `.venv` is CPython `3.12.10` on SSD `E:\` (repo root), created with `uv venv --python 3.12.10` and installed with `uv pip install -r requirements-local.txt` (no torch). Every Python/pytest invocation goes through `uv run ...` (e.g. `uv run pytest -q`, `uv run python -m src.<module>`), never bare `python`/`pytest`. Beyond editing code/docs and running torch-free tests, the local machine now also runs Phase 1 (`build_index`, `tools/local_survey_and_prep.py`) and Phase 5 (`preprocess_luna16`/`preprocess_lidc`, `make_splits`, `pack_h5`) reading raw data from HDD `D:\` and writing index/interim/processed outputs to SSD `E:\`, via `--raw-dir`/`--out-dir`/`--index-dir` CLI overrides of the Colab-default paths in `configs/data.yaml`. Commit and `git push` to `github.com/NguyenMinhTri24072005/MV_CAAFNet` (private, branch `main`) when done.
+- **Google Drive** (`DRIVE_ROOT = /content/drive/MyDrive/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/MV_CAAFNet`): still the handoff point to Colab — holds raw data (`data/raw/{LUNA16,LIDC-IDRI}`, ~233 GB) and every GPU-stage output (`data/processed`, `experiments/`, generated `reports/`); locally produced `data/index`/`data/interim` get uploaded there once vetted.
+- **Colab Pro**: each notebook clones/pulls the repo (token from Colab Secrets `GH_TOKEN`), then reads/writes on Drive. GPU `L4` Standard RAM is preferred over `A100`/`T4` for `10_`, `11_`, `12_` (tests with torch, train, evaluate, stats/figures); `00_`, `01_` (survey, preprocessing) are now optional fallbacks since Phase 1/5 normally run locally.
 
-Consequences: local `data/`, `experiments/` and `reports/` being empty says **nothing** about progress — results exist only on Drive, and the user pastes Colab logs/outputs into the chat when needed. Never try to download raw data locally. Code changes reach Colab only after commit + push. `/data/` and `/experiments/` are gitignored (leading `/` so `src/data/` is still tracked). `PLAN.md` still mentions `D:\GG_1` Drive mirroring; that setup is obsolete.
+Consequences: local `data/`, `experiments/` and `reports/` being empty says **nothing** about progress on the Colab/GPU side — those results exist only on Drive, and the user pastes Colab logs/outputs into the chat when needed. Never try to download the full raw dataset locally. Code changes reach Colab only after commit + push. `/data/` and `/experiments/` are gitignored (leading `/` so `src/data/` is still tracked).
 
 The user prioritizes **LUNA16** first; LIDC-IDRI comes after the LUNA16 runs.
 
 ## Commands
 
-All scripts are run as modules from the repo root: `python -m src.<module>`.
+All scripts are run as modules from the repo root through `uv run` (environment managed by `uv`, not bare `pip`):
 
 ```powershell
+# One-time setup
+uv venv --python 3.12.10
+uv pip install -r requirements-local.txt
+
 # Tests (torch-dependent tests auto-skip via pytest.importorskip when torch is absent)
-pytest -q
-pytest tests/test_config.py tests/test_ct_utils.py      # the ones meaningful locally
-pytest tests/test_losses.py -k hausdorff                # single test subset
+uv run pytest -q
+uv run pytest tests/test_config.py tests/test_ct_utils.py      # the ones meaningful locally
+uv run pytest tests/test_losses.py -k hausdorff                # single test subset
 
-# Data pipeline (normally driven by notebooks 00/01 on Colab)
-python -m src.data.build_index --lidc-dir data/raw/LIDC-IDRI --luna16-dir data/raw/LUNA16 --out-dir data/index
-python -m src.data.preprocess_luna16 --out-dir data/interim/luna16 --limit 3     # --limit for debugging
-python -m src.data.preprocess_lidc   --out-dir data/interim/lidc --limit 3
-python -m src.data.make_splits --index data/interim/luna16/patches.csv --out data/splits/luna16.json
-python -m src.data.pack_h5 --interim-dir data/interim/luna16 --splits data/splits/luna16.json --out-dir <dir>
+# Data pipeline — Phase 1/5 run locally (D:\ raw → E:\ outputs); Colab notebooks 00/01 are an optional fallback
+uv run python -m src.data.build_index --lidc-dir D:\...\LIDC-IDRI --luna16-dir D:\...\LUNA16 --out-dir data/index
+uv run python -m src.data.preprocess_luna16 --out-dir data/interim/luna16 --limit 3     # --limit for debugging
+uv run python -m src.data.preprocess_lidc   --out-dir data/interim/lidc --limit 3
+uv run python -m src.data.make_splits --index data/interim/luna16/patches.csv --out data/splits/luna16.json
+uv run python -m src.data.pack_h5 --interim-dir data/interim/luna16 --splits data/splits/luna16.json --out-dir <dir>
 
-# Train / evaluate / report (GPU)
-python -m src.train --config configs/caaf_hausdorff.yaml --dataset luna16 --data-dir <processed> --out-dir <experiments>
-python -m src.train ... --max-batches 2 --epochs 2        # smoke test
-python -m src.train ... --overfit-steps 150               # 1-batch overfit sanity check
-python -m src.train ... --resume
-python -m src.evaluate --run-dir <experiments>/luna16/caaf_hausdorff_s42 [--ckpt last|best]
-python -m src.stats_test --a <A>/per_patch_metrics.csv --b <B>/per_patch_metrics.csv --out <json>
-python -m src.report --exp-root <experiments> --out-dir reports --ckpt last --seed 42
-python -m src.visualize --run-dirs <run_dir> --kind {loss,dotplot,diffmap,gradcam,weights}
+# Train / evaluate / report (GPU, normally on Colab L4)
+uv run python -m src.train --config configs/caaf_hausdorff.yaml --dataset luna16 --data-dir <processed> --out-dir <experiments>
+uv run python -m src.train ... --max-batches 2 --epochs 2        # smoke test
+uv run python -m src.train ... --overfit-steps 150               # 1-batch overfit sanity check
+uv run python -m src.train ... --resume
+uv run python -m src.evaluate --run-dir <experiments>/luna16/caaf_hausdorff_s42 [--ckpt last|best]
+uv run python -m src.stats_test --a <A>/per_patch_metrics.csv --b <B>/per_patch_metrics.csv --out <json>
+uv run python -m src.report --exp-root <experiments> --out-dir reports --ckpt last --seed 42
+uv run python -m src.visualize --run-dirs <run_dir> --kind {loss,dotplot,diffmap,gradcam,weights}
 ```
 
 ## Architecture
 
 ### Config system (`src/utils.py`)
-- Experiment configs declare `base: base.yaml` and only list differences; `load_config` deep-merges, rejects duplicate YAML keys, and raises `KeyError` on unknown keys from `--set a.b.c=value`.
-- `configs/data.yaml` is separate (preprocessing/splitting params, Colab Drive paths) and is consumed by `src/data/*` scripts, not by training.
+- 11 experiment configs in `configs/` declare `base: base.yaml` and only list differences; `load_config` deep-merges, rejects duplicate YAML keys, and raises `KeyError` on unknown keys from `--set a.b.c=value`. `base.yaml` defaults to `loss.hausdorff_mode: bidir_soft` ([F] N2/A9) and `model.shortcut_kernel: 3` ([A] N4).
+- `configs/data.yaml` is separate (preprocessing/splitting params, Colab Drive paths overridden locally for Phase 1/5) and is consumed by `src/data/*` scripts, not by training.
 - `src/utils.py` must stay torch-free (lazy torch import in checkpoint helpers) so `tests/test_config.py` runs locally. It therefore duplicates `DATASETS`, `MODEL_NAMES`, `AAF_MODES`, `LOSS_NAMES` — keep them in sync with `src/models` and `src/losses`.
 - Run naming is deterministic (`make_run_name`): `{config_stem}_s{seed}`, plus ordered tokens for the 11 train shortcut flags (`model, aaf, loss, lam, ep, bs, lr, wd, amp|noamp, aug|noaug`) when they differ from the config, plus `set-<sha1[:6]>` for other `--set` overrides. A shortcut flag and the equivalent `--set` produce the same name.
 - Each run dir `<out-dir>/<dataset>/<run_name>/` holds `config_resolved.yaml` (includes `dataset`, which evaluate/visualize read back), `overrides.json`, `commit.txt`, `env.json`, `train_log.csv`, `last.pt` (full state, atomic each epoch), `best.pt` (weights only). On `--resume` only `train.epochs` may differ from the resolved config.

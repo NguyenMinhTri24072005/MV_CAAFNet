@@ -273,6 +273,7 @@ def run_parallel(
     workers: int,
     errors_csv: str | Path,
     desc: str = "scan",
+    progress: bool = True,
 ) -> dict[str, Any]:
     """Chạy `fn(job)` cho từng scan, song song bằng `ProcessPoolExecutor` (tuần tự khi `workers <= 1`).
 
@@ -282,19 +283,16 @@ def run_parallel(
       với các cột `series_uid, patient_id, stage, error`, không làm sập cả lượt chạy.
     - `errors_csv` được ghi lại mỗi lượt (chỉ gồm lỗi của lượt này); scan lỗi không có `_DONE`
       nên lượt sau sẽ chạy lại.
+    - `progress=True`: thanh `tqdm` + ETA, postfix `ok=<số scan thành công>, err=<số lỗi>` (SPECS §0.4).
     """
     pending = [j for j in jobs if not Path(j["done_marker"]).exists()]
     n_skipped = len(jobs) - len(pending)
     errors: list[dict] = []
     results: list[Any] = []
 
-    try:
-        from tqdm.auto import tqdm
-    except ImportError:  # pragma: no cover
-        def tqdm(it, **_):  # type: ignore[no-redef]
-            return it
+    from src.utils import progress_iter  # import muộn: src.utils không phụ thuộc src.data
 
-    def handle(job: dict, outcome: tuple) -> None:
+    def handle(job: dict, outcome: tuple, bar: Any) -> None:
         if outcome[0] == "ok":
             results.append(outcome[1])
         else:
@@ -306,20 +304,24 @@ def run_parallel(
                     "error": outcome[2],
                 }
             )
+        if hasattr(bar, "set_postfix"):
+            bar.set_postfix(ok=len(results), err=len(errors), refresh=False)
 
     if workers <= 1 or len(pending) <= 1:
-        for job in tqdm(pending, desc=desc):
-            handle(job, _call_job(fn, job))
+        bar = progress_iter(pending, desc=desc, unit="scan", enabled=progress)
+        for job in bar:
+            handle(job, _call_job(fn, job), bar)
     else:
         with ProcessPoolExecutor(max_workers=min(int(workers), len(pending))) as pool:
             futures = {pool.submit(_call_job, fn, job): job for job in pending}
-            for fut in tqdm(as_completed(futures), total=len(futures), desc=desc):
+            bar = progress_iter(as_completed(futures), total=len(futures), desc=desc, unit="scan", enabled=progress)
+            for fut in bar:
                 job = futures[fut]
                 try:
                     outcome = fut.result()
                 except Exception as exc:  # tiến trình con chết (hết RAM, ...)
                     outcome = ("error", "worker", f"{type(exc).__name__}: {exc}")
-                handle(job, outcome)
+                handle(job, outcome, bar)
 
     errors.sort(key=lambda r: (r["patient_id"], r["series_uid"]))
     save_csv_atomic(errors_csv, errors, columns=ERROR_COLUMNS)

@@ -20,7 +20,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from src.utils import RESOLVED_CONFIG_NAME, load_config
+from src.utils import RESOLVED_CONFIG_NAME, load_config, progress_iter
 
 KINDS = ("loss", "dotplot", "diffmap", "gradcam", "weights")
 LAYERS = ("aaf1", "aaf2", "aaf3")
@@ -237,35 +237,50 @@ def plot_gradcam(run_dirs: list[Path], out_dir: Path, data_dir: Path, split: str
 
     plt = _plt()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    paths = []
+    jobs = []  # (run_dir, cfg, dataset, patch_ids) — xác định trước để thanh tiến trình biết tổng số patch
     for rd in run_dirs:
         cfg = run_config(rd)
-        ds = dataset or cfg["dataset"]
-        ids = list(patch_ids) if patch_ids else default_patch_ids(rd, split, ckpt)
-        model = build_model(cfg).to(device)
-        model.load_state_dict(load_checkpoint(rd / f"{ckpt}.pt", map_location="cpu")["model"])
-        model.eval()
-        img, gt = load_split_images(data_dir, ds, split, ids)
-        fig, axes = plt.subplots(len(ids), 2, figsize=(4.4, 2.2 * len(ids)), squeeze=False)
-        for r, pid in enumerate(ids):
-            cam, n_pos = grad_cam(model, img[r], layer, float(cfg["eval"]["threshold"]))
-            axes[r, 0].imshow(img[r], cmap="gray", vmin=0, vmax=1)
-            axes[r, 0].contour(gt[r], levels=[0.5], colors="lime", linewidths=0.8)
-            axes[r, 1].imshow(img[r], cmap="gray", vmin=0, vmax=1)
-            axes[r, 1].imshow(cam, cmap="jet", alpha=0.45, vmin=0, vmax=1)
-            axes[r, 0].set_ylabel(pid.replace("LIDC-IDRI-", ""), fontsize=7)
-            if r == 0 or not n_pos:
-                axes[r, 1].set_title(layer if n_pos else f"{layer} (pred rỗng → mục tiêu Σ logits·prob)", fontsize=7)
-            for ax in axes[r]:
-                ax.set_xticks([])
-                ax.set_yticks([])
-        axes[0, 0].set_title("CT + GT", fontsize=8)
+        jobs.append((rd, cfg, dataset or cfg["dataset"], list(patch_ids) if patch_ids else default_patch_ids(rd, split, ckpt)))
+    pairs = [(j, r, pid) for j, (*_, ids) in enumerate(jobs) for r, pid in enumerate(ids)]
+    paths: list[Path] = []
+    cur: dict[str, Any] = {}
+
+    def finish() -> None:
+        fig, rd = cur["fig"], cur["rd"]
+        cur["axes"][0, 0].set_title("CT + GT", fontsize=8)
         fig.suptitle(f"Grad-CAM {run_label(rd)} [{split}, {ckpt}]", fontsize=9)
         path = out_dir / f"gradcam_{_slug(run_label(rd))}_{layer}_{split}_{ckpt}.png"
         fig.tight_layout()
         fig.savefig(path, dpi=150)
         plt.close(fig)
         paths.append(path)
+
+    for j, r, pid in progress_iter(pairs, desc=f"GradCAM {layer}", unit="patch"):  # SPECS §0.4
+        if cur.get("j") != j:  # sang run mới: lưu hình của run trước, nạp mô hình + ảnh của run này
+            if cur:
+                finish()
+            rd, cfg, ds, ids = jobs[j]
+            model = build_model(cfg).to(device)
+            model.load_state_dict(load_checkpoint(rd / f"{ckpt}.pt", map_location="cpu")["model"])
+            model.eval()
+            img, gt = load_split_images(data_dir, ds, split, ids)
+            fig, axes = plt.subplots(len(ids), 2, figsize=(4.4, 2.2 * len(ids)), squeeze=False)
+            cur = {"j": j, "rd": rd, "model": model, "thr": float(cfg["eval"]["threshold"]), "img": img, "gt": gt,
+                   "fig": fig, "axes": axes}
+        img, gt, axes = cur["img"], cur["gt"], cur["axes"]
+        cam, n_pos = grad_cam(cur["model"], img[r], layer, cur["thr"])
+        axes[r, 0].imshow(img[r], cmap="gray", vmin=0, vmax=1)
+        axes[r, 0].contour(gt[r], levels=[0.5], colors="lime", linewidths=0.8)
+        axes[r, 1].imshow(img[r], cmap="gray", vmin=0, vmax=1)
+        axes[r, 1].imshow(cam, cmap="jet", alpha=0.45, vmin=0, vmax=1)
+        axes[r, 0].set_ylabel(pid.replace("LIDC-IDRI-", ""), fontsize=7)
+        if r == 0 or not n_pos:
+            axes[r, 1].set_title(layer if n_pos else f"{layer} (pred rỗng → mục tiêu Σ logits·prob)", fontsize=7)
+        for ax in axes[r]:
+            ax.set_xticks([])
+            ax.set_yticks([])
+    if cur:
+        finish()
     return paths
 
 

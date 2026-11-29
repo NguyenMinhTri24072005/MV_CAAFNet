@@ -7,13 +7,14 @@ model:
   name: caaf_resunet                       # caaf_resunet | resunetpp
   in_channels: 1                           # [P] CT 1 kênh
   channels: [32, 64, 128, 256]             # [P] §2.1: 64×64×32 … 8×8×256
+  shortcut_kernel: 3                       # [A] N4: 3 (mặc định, chiếu chống răng cưa khi stride=2) | 1 (chuẩn ResUNet++ gốc)
   upsample: convtranspose                  # [P] Figure 1: ConvTranspose2d(ch→ch, k=2, s=2 [A])
   aac:
     pool_size: 8                           # [P] Alg. 1, H'=W'=8
     qkv_bias: false                        # [A] Eq. 3 không có bias
   attention:
     pam_reduction: 8                       # [A] DANet: Q, K có C/8 kênh
-    att_sigmoid: false                     # [A] AttentionModule decoder không dùng sigmoid mặc định
+    att_sigmoid: false                     # [A] N5: AttentionModule decoder không dùng sigmoid mặc định (theo Fig. 1)
   aspp:
     rates: [6, 12, 18]                     # [P]
     gap: false                             # [A] Figure 1 không vẽ GAP; để tùy chọn
@@ -26,7 +27,7 @@ loss:
   lambda: 1.0                              # [P] Eq. 14 không có hệ số
   dice_eps: 1.0e-6                         # [A]
   sobel_eps: 1.0e-8                        # [A] ε trong căn bậc hai
-  hausdorff_mode: soft_pg_detach_gp        # [A] soft_pg_detach_gp | bidir_soft | karimi_sq (S3)
+  hausdorff_mode: bidir_soft               # [F] N2/A9: bidir_soft (khớp Eq. 33 trên mask nhị phân + có đạo hàm phạt FN) | soft_pg_detach_gp | karimi_sq (S3)
   hausdorff_empty_value: 90.51             # [A] 64·√2, dùng khi P nhị phân rỗng
 data:
   patch_size: 64                           # [P]
@@ -41,12 +42,15 @@ train:
     weight_decay: 0.01                     # [A] mặc định PyTorch
     betas: [0.9, 0.999]                    # [A]
   scheduler:
-    name: steplr                           # [P]
-    step_size: 30                          # [P]
-    gamma: 0.1                             # [P]
+    name: steplr                           # [P] steplr | plateau | cosine (N3: thêm plateau/cosine cho S6)
+    step_size: 30                          # [P] chỉ dùng khi name == steplr
+    gamma: 0.1                             # [P] chỉ dùng khi name == steplr
+    patience: 8                            # [A] chỉ dùng khi name == plateau
+    factor: 0.5                            # [A] chỉ dùng khi name == plateau
   amp: false                               # [A] bật nếu GPU thiếu bộ nhớ
   grad_clip: null                          # [A]
   deterministic: false
+  progress_bar: true                       # [A] thanh tiến trình batch gọn (stderr, không vào train.log) + ETA cuối epoch
 eval:
   threshold: 0.5                           # [A]
   ckpt: last                               # [A] bài báo không có tập val → báo cáo chính dùng last

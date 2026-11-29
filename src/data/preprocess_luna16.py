@@ -389,12 +389,14 @@ def main(argv: list[str] | None = None) -> int:
     jobs = build_jobs(index_dir, raw_dir, lidc_dir, out_dir, cfg, args.limit)
     out_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    run = run_parallel(process_luna16_scan, jobs, workers, out_dir / "errors.csv", desc="LUNA16")
+    progress = bool(cfg["common"].get("progress_bar", True))
+    run = run_parallel(process_luna16_scan, jobs, workers, out_dir / "errors.csv", desc="LUNA16", progress=progress)
     merged = merge_by_scan(
         out_dir,
         int(cfg["common"]["patch_size"]),
         reports={"match.csv": "match_report.csv"},
         report_columns={"match.csv": MATCH_COLUMNS},
+        progress=progress,
     )
     match = pd.read_csv(out_dir / "match_report.csv")
     status_counts = match["status"].value_counts().to_dict() if len(match) else {}

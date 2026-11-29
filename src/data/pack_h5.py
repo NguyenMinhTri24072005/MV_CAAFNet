@@ -10,6 +10,8 @@ Mỗi `<split>.h5` gồm (sắp xếp theo `patch_id` tăng dần để ghép c�
 
 Luôn ghi ra `--out-dir` (SSD `/content/...` trên Colab) trước, chép kèm `patches.csv` và `<ds>.json`,
 ghi `manifest.json`; nếu có `--copy-to-drive-dir` thì chép một lần sang Drive và kiểm lại SHA-256.
+Tiến độ (SPECS §0.4): thanh `tqdm` + ETA khi tính EDT từng patch (tắt bằng `common.progress_bar: false`);
+khi chép sang Drive in dung lượng (MB), thời gian và tốc độ MB/s của từng tệp.
 
     python -m src.data.pack_h5 --interim-dir data/interim/luna16 --splits data/splits/luna16.json \
         --out-dir /content/processed_tmp/luna16 --config configs/data.yaml \
@@ -31,7 +33,7 @@ import pandas as pd
 
 from src.data.compute_edt import EMPTY_VALUE, edt_from_mask
 from src.data.ct_utils import save_json_atomic, window_hu
-from src.utils import git_commit, load_config
+from src.utils import format_eta, git_commit, load_config, progress_iter
 
 SPLITS = ("train", "val", "test")
 MANIFEST = "manifest.json"
@@ -73,6 +75,7 @@ def write_split_h5(
     attrs: dict[str, Any],
     hu_window: tuple[float, float],
     empty_value: float = EMPTY_VALUE,
+    progress: bool = True,
 ) -> int:
     """Ghi một split ra `path` (atomic qua `<path>.tmp`); trả số patch."""
     import h5py
@@ -84,7 +87,8 @@ def write_split_h5(
     image = window_hu(hu, lo, hi)[:, None].astype(np.float32)
     mask = (masks > 0).astype(np.uint8)[:, None]
     dist = np.empty(mask.shape, dtype=np.float32)
-    for i in range(n):
+    split = attrs.get("split", path.stem)
+    for i in progress_iter(range(n), total=n, desc=f"EDT {split}", unit="patch", enabled=progress):
         dist[i, 0] = edt_from_mask(mask[i, 0], empty_value)
     str_dt = h5py.string_dtype("utf-8")
     tmp = path.with_name(f"{path.name}.tmp")
@@ -133,14 +137,33 @@ def verify_manifest(directory: str | Path) -> dict[str, str]:
     return bad
 
 
-def copy_to_drive(src_dir: str | Path, dst_dir: str | Path) -> list[str]:
-    """Chép các tệp trong manifest + `manifest.json` (chép cuối) sang `dst_dir`, rồi kiểm SHA-256 ở đích."""
+def _mb(n_bytes: float) -> float:
+    return float(n_bytes) / (1024 * 1024)
+
+
+def copy_to_drive(src_dir: str | Path, dst_dir: str | Path, verbose: bool = True) -> list[str]:
+    """Chép các tệp trong manifest + `manifest.json` (chép cuối) sang `dst_dir`, rồi kiểm SHA-256 ở đích.
+
+    `verbose` in dung lượng (MB), thời gian chép và tốc độ MB/s của từng tệp và tổng (SPECS §0.4).
+    """
     src_dir, dst_dir = Path(src_dir), Path(dst_dir)
     manifest = json.loads((src_dir / MANIFEST).read_text(encoding="utf-8"))
     dst_dir.mkdir(parents=True, exist_ok=True)
     names = list(manifest["files"]) + [MANIFEST]
-    for name in names:
+    total_bytes, t_all = 0, time.perf_counter()
+    for i, name in enumerate(names, 1):
+        size = (src_dir / name).stat().st_size
+        t0 = time.perf_counter()
         _copy_atomic(src_dir / name, dst_dir / name)
+        dt = max(time.perf_counter() - t0, 1e-9)
+        total_bytes += size
+        if verbose:
+            print(f"  chép [{i}/{len(names)}] {name}: {_mb(size):.1f} MB trong {dt:.1f}s "
+                  f"({_mb(size) / dt:.1f} MB/s)", flush=True)
+    if verbose:
+        dt_all = max(time.perf_counter() - t_all, 1e-9)
+        print(f"  tổng: {_mb(total_bytes):.1f} MB trong {dt_all:.1f}s ({_mb(total_bytes) / dt_all:.1f} MB/s) "
+              f"→ {dst_dir}; đang kiểm SHA-256 ở đích…", flush=True)
     bad = verify_manifest(dst_dir)
     if sha256_file(dst_dir / MANIFEST) != sha256_file(src_dir / MANIFEST):
         bad[MANIFEST] = "SHA-256 không khớp"
@@ -163,6 +186,7 @@ def pack(
     hu, masks, meta = load_interim(interim_dir)
     row_of = {pid: i for i, pid in enumerate(meta["patch_id"].astype(str))}
     hu_window = tuple(float(v) for v in data_cfg["common"]["hu_window"])
+    progress = bool(data_cfg["common"].get("progress_bar", True))
     created = time.strftime("%Y-%m-%dT%H:%M:%S")
     commit = git_commit()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -184,7 +208,7 @@ def pack(
             "git_commit": commit,
         }
         name = f"{split}.h5"
-        n = write_split_h5(out_dir / name, hu[rows], masks[rows], meta.iloc[rows], attrs, hu_window)
+        n = write_split_h5(out_dir / name, hu[rows], masks[rows], meta.iloc[rows], attrs, hu_window, progress=progress)
         files[name] = {"n": n}
     _copy_atomic(interim_dir / "patches.csv", out_dir / "patches.csv")
     _copy_atomic(splits_path, out_dir / f"{dataset}.json")

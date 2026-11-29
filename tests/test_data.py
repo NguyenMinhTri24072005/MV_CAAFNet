@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -447,6 +448,53 @@ class TestPreprocessLidc:
         assert preprocess_lidc.consensus_threshold(30, 0.1) == 3
 
 
+class TestCenterMode:
+    """`common.center_mode` (N6): "3d" = tâm cố định cho mọi lát, "2d" = tâm riêng từng lát."""
+
+    def nodules(self):
+        cmask = np.zeros((2, 20, 20), np.uint8)
+        cmask[0, 2:4, 2:4] = 1   # trọng tâm lát 0 ~ (2, 2)
+        cmask[1, 10:12, 10:12] = 1  # trọng tâm lát 1 ~ (10, 10)
+        return cmask, [{"nodule_idx": 0, "n_readers": 1, "diameter_mm": 2.0, "diameter_2d_mm": 2.0, "cmask": cmask}]
+
+    def extract(self, center_mode: str):
+        cmask, nodules = self.nodules()
+        vol = np.zeros((2, 20, 20), np.float32)
+        common = {
+            "patch_size": 8, "min_mask_area_px": 1, "pad_value_hu": -1000,
+            "include_other_nodules": True, "center_jitter_px": 0, "center_mode": center_mode,
+        }
+        _, _, rows = preprocess_lidc.extract_scan_patches(
+            vol, (1.0, 1.0, 1.0), nodules, patient_id="P0001", series_uid="S", scan_idx=0, common=common,
+        )
+        return {r["z"]: (r["cy"], r["cx"]) for r in rows}
+
+    def test_2d_uses_per_slice_centroid(self):
+        cmask, _ = self.nodules()
+        cy0, cx0 = (int(round(v)) for v in ndimage.center_of_mass(cmask[0] > 0))
+        cy1, cx1 = (int(round(v)) for v in ndimage.center_of_mass(cmask[1] > 0))
+        centers = self.extract("2d")
+        assert centers[0] == (cy0, cx0)
+        assert centers[1] == (cy1, cx1)
+        assert centers[0] != centers[1]
+
+    def test_3d_uses_fixed_centroid_for_all_slices(self):
+        cmask, _ = self.nodules()
+        _, cy3, cx3 = ndimage.center_of_mass(cmask > 0)
+        expected = (int(round(cy3)), int(round(cx3)))
+        centers = self.extract("3d")
+        assert centers[0] == centers[1] == expected
+
+    def test_unknown_center_mode_raises(self):
+        cmask, nodules = self.nodules()
+        vol = np.zeros((2, 20, 20), np.float32)
+        common = {"patch_size": 8, "center_mode": "4d"}
+        with pytest.raises(ValueError):
+            preprocess_lidc.extract_scan_patches(
+                vol, (1.0, 1.0, 1.0), nodules, patient_id="P0001", series_uid="S", scan_idx=0, common=common,
+            )
+
+
 # ---------------------------------------------------------------------------
 # preprocess_luna16 (§5.3)
 # ---------------------------------------------------------------------------
@@ -802,6 +850,23 @@ class TestH5SegDataset:
         plain = H5SegDataset(packed / "luna16" / "train.h5", augment=False)
         assert all(plain.op_for(i) == 0 for i in range(len(plain)))
 
+    @pytest.mark.parametrize(
+        "n, batch_size, expected",
+        [
+            (17, 4, True),    # 17 % 4 == 1 và 17 > 4 → bỏ batch cuối (1 mẫu)
+            (21, 4, True),    # 21 % 4 == 1 và 21 > 4 → bỏ batch cuối
+            (16, 4, False),   # 16 % 4 == 0
+            (18, 4, False),   # 18 % 4 == 2 != 1
+            (1, 1, False),    # n == batch_size → không > batch_size
+            (5, 4, True),     # 5 % 4 == 1 và 5 > 4
+        ],
+    )
+    def test_train_drop_last_rule_n8(self, n, batch_size, expected):
+        pytest.importorskip("torch")
+        from src.data.dataset import train_drop_last
+
+        assert train_drop_last(n, batch_size) is expected
+
     def test_make_loaders(self, packed):
         torch = pytest.importorskip("torch")
         from src.data.dataset import make_loaders
@@ -813,4 +878,6 @@ class TestH5SegDataset:
         assert set(loaders) == {"train", "val", "test"}
         batch = next(iter(loaders["test"]))
         assert batch["image"].shape[1:] == (1, 64, 64) and batch["image"].dtype == torch.float32
-        assert loaders["train"].drop_last is False
+        n_train = len(loaders["train"].dataset)
+        assert loaders["train"].drop_last is (n_train > 4 and n_train % 4 == 1)  # N8
+        assert loaders["val"].drop_last is False and loaders["test"].drop_last is False

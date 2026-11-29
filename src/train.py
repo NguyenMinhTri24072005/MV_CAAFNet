@@ -9,6 +9,13 @@
 Thư mục run: `<out-dir>/<dataset>/<run_name>/` gồm `config_resolved.yaml`, `overrides.json`,
 `commit.txt`, `env.json`, `env_history.jsonl`, `train_log.csv`, `train.log`, `last.pt` (mỗi epoch,
 atomic), `best.pt` (chỉ trọng số + metadata, khi `val_dice` tăng).
+
+Bộ lập lịch LR (`train.scheduler.name`, N3): `steplr` [P] (mặc định), `plateau` (`ReduceLROnPlateau` theo
+`val_loss`, cho S6) hoặc `cosine` (`CosineAnnealingLR(T_max=epochs, eta_min=1e-6)`); `scheduler.state_dict()` được
+lưu trong `last.pt` và khôi phục khi `--resume`.
+
+Tiến độ (SPECS §0.4): thanh `tqdm` gọn cho từng epoch (`leave=False, mininterval=2.0`, ghi ra stderr nên không vào
+`train.log`; tắt bằng `--set train.progress_bar=false`) và ETA trượt theo trung bình 5 epoch gần nhất ở cuối dòng log.
 """
 from __future__ import annotations
 
@@ -20,6 +27,7 @@ import platform
 import random
 import sys
 import time
+from collections import deque
 from pathlib import Path
 from typing import Any
 
@@ -35,19 +43,24 @@ from src.utils import (
     RESOLVED_CONFIG_NAME,
     add_common_args,
     add_train_shortcuts,
+    format_eta,
     get_logger,
     git_commit,
     load_checkpoint,
     load_config,
     prepare_run_config,
+    progress_iter,
     save_checkpoint,
     save_json,
     save_yaml,
     seed_everything,
 )
 
-# Khóa được phép khác `config_resolved.yaml` khi --resume: kéo dài số epoch của một run đang dở.
-RESUME_MUTABLE_KEYS = frozenset({"train.epochs"})
+# Khóa được phép khác `config_resolved.yaml` khi --resume: kéo dài số epoch của một run đang dở,
+# bật/tắt thanh tiến trình (chỉ ảnh hưởng hiển thị, không đổi kết quả).
+RESUME_MUTABLE_KEYS = frozenset({"train.epochs", "train.progress_bar"})
+SCHEDULERS = ("steplr", "plateau", "cosine")
+ETA_WINDOW = 5  # số epoch gần nhất dùng để ước lượng thời gian còn lại
 
 LOG_COLUMNS = [
     "epoch", "lr", "train_loss", "train_dice_loss", "train_boundary_loss", "val_loss", "val_dice",
@@ -195,13 +208,47 @@ def _batch_dice(prob: torch.Tensor, mask: torch.Tensor, threshold: float) -> np.
     return compute_patch_metrics(prob, mask, threshold)["dice"]
 
 
+def build_scheduler(optimizer, sch_cfg: dict, epochs: int):
+    """Tạo bộ lập lịch LR theo `train.scheduler.name` ∈ {steplr, plateau, cosine} (N3)."""
+    name = sch_cfg["name"]
+    if name == "steplr":  # [P] §2.6.3
+        return torch.optim.lr_scheduler.StepLR(optimizer, step_size=int(sch_cfg["step_size"]), gamma=float(sch_cfg["gamma"]))
+    if name == "plateau":  # [A] S6: giảm LR khi val_loss không giảm `patience` epoch liên tiếp
+        return torch.optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer, mode="min", factor=float(sch_cfg.get("factor", 0.5)), patience=int(sch_cfg.get("patience", 8))
+        )
+    if name == "cosine":  # [A]
+        return torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, int(epochs)), eta_min=1e-6)
+    raise SystemExit(f"train.scheduler.name phải thuộc {SCHEDULERS}, nhận {name!r}")
+
+
+def scheduler_step(scheduler, val_loss: float) -> None:
+    """Gọi `scheduler.step()` cuối epoch; `ReduceLROnPlateau` nhận `val_loss` (bỏ qua nếu NaN/inf)."""
+    if isinstance(scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
+        if math.isfinite(val_loss):
+            scheduler.step(val_loss)
+    else:
+        scheduler.step()
+
+
+def _n_batches(loader, max_batches) -> int | None:
+    try:
+        n = len(loader)
+    except TypeError:
+        return None
+    return min(n, int(max_batches)) if max_batches is not None else n
+
+
 # ---------------------------------------------------------------------------
 # Một epoch
 # ---------------------------------------------------------------------------
-def train_one_epoch(model, loader, criterion, optimizer, scaler, device, amp: bool, grad_clip, max_batches) -> WeightedMean:
+def train_one_epoch(model, loader, criterion, optimizer, scaler, device, amp: bool, grad_clip, max_batches,
+                    desc: str = "train", progress: bool = False) -> WeightedMean:
     model.train()
     acc = WeightedMean()
-    for i, raw in enumerate(loader):
+    bar = progress_iter(loader, total=_n_batches(loader, max_batches), desc=desc, unit="batch", enabled=progress,
+                        leave=False, mininterval=2.0)
+    for i, raw in enumerate(bar):
         if max_batches is not None and i >= max_batches:
             break
         batch = _to_device(raw, device)
@@ -224,11 +271,14 @@ def train_one_epoch(model, loader, criterion, optimizer, scaler, device, amp: bo
 
 
 @torch.no_grad()
-def validate(model, loader, criterion, device, amp: bool, threshold: float, max_batches) -> tuple[float, float]:
+def validate(model, loader, criterion, device, amp: bool, threshold: float, max_batches,
+             desc: str = "val", progress: bool = False) -> tuple[float, float]:
     model.eval()
     acc = WeightedMean()
     dices: list[np.ndarray] = []
-    for i, raw in enumerate(loader):
+    bar = progress_iter(loader, total=_n_batches(loader, max_batches), desc=desc, unit="batch", enabled=progress,
+                        leave=False, mininterval=2.0)
+    for i, raw in enumerate(bar):
         if max_batches is not None and i >= max_batches:
             break
         batch = _to_device(raw, device)
@@ -298,14 +348,16 @@ def main(argv: list[str] | None = None) -> int:
     model = build_model(cfg).to(device)
     criterion = BoundaryAwareLoss(cfg).to(device)
     opt_cfg, sch_cfg = cfg["train"]["optimizer"], cfg["train"]["scheduler"]
-    if opt_cfg["name"] != "adamw" or sch_cfg["name"] != "steplr":
-        raise SystemExit("Chỉ hỗ trợ optimizer adamw và scheduler steplr ([P] §2.6.3)")
+    if opt_cfg["name"] != "adamw":
+        raise SystemExit("Chỉ hỗ trợ optimizer adamw ([P] §2.6.3)")
+    if sch_cfg["name"] not in SCHEDULERS:
+        raise SystemExit(f"train.scheduler.name phải thuộc {SCHEDULERS}, nhận {sch_cfg['name']!r}")
     optimizer = torch.optim.AdamW(model.parameters(), lr=float(opt_cfg["lr"]),
                                   weight_decay=float(opt_cfg["weight_decay"]), betas=tuple(opt_cfg["betas"]))
-    scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=int(sch_cfg["step_size"]), gamma=float(sch_cfg["gamma"]))
     amp = bool(cfg["train"]["amp"]) and device.type == "cuda"
     scaler = make_scaler(amp)
     epochs = int(cfg["train"]["epochs"])
+    scheduler = build_scheduler(optimizer, sch_cfg, epochs)
     best_val = float("-inf")
     start_epoch = 1
     env = env_info(device)
@@ -316,8 +368,8 @@ def main(argv: list[str] | None = None) -> int:
         blocked = [k for k in diff if k not in RESUME_MUTABLE_KEYS]
         if blocked:
             raise SystemExit(f"--resume: config hiện tại khác {RESOLVED_CONFIG_NAME} ở các khóa {blocked}")
-        if diff:  # chỉ train.epochs đổi → cập nhật config_resolved.yaml và ghi lại lý do
-            logger.info("--resume: đổi train.epochs %s → %s", saved["train"]["epochs"], epochs)
+        if diff:  # chỉ khóa trong RESUME_MUTABLE_KEYS đổi → cập nhật config_resolved.yaml và ghi lại lý do
+            logger.info("--resume: đổi %s (train.epochs %s → %s)", diff, saved["train"]["epochs"], epochs)
             save_yaml(cfg, run_dir / RESOLVED_CONFIG_NAME)
         ckpt = load_checkpoint(last_path, map_location="cpu")
         model.load_state_dict(ckpt["model"])
@@ -350,14 +402,18 @@ def main(argv: list[str] | None = None) -> int:
                 len(loaders["train"].dataset), len(loaders["val"].dataset))
     threshold = float(cfg["eval"]["threshold"])
     grad_clip = cfg["train"]["grad_clip"]
+    progress = bool(cfg["train"].get("progress_bar", True))
+    epoch_secs: deque[float] = deque(maxlen=ETA_WINDOW)  # cửa sổ trượt thời gian epoch cho ETA
 
     for epoch in range(start_epoch, epochs + 1):
         t0 = time.time()
         loaders["train"].dataset.set_epoch(epoch)
         epoch_lr = optimizer.param_groups[0]["lr"]  # ghi TRƯỚC scheduler.step()
-        acc = train_one_epoch(model, loaders["train"], criterion, optimizer, scaler, device, amp, grad_clip, args.max_batches)
-        val_loss, val_dice = validate(model, loaders["val"], criterion, device, amp, threshold, args.max_batches)
-        scheduler.step()
+        acc = train_one_epoch(model, loaders["train"], criterion, optimizer, scaler, device, amp, grad_clip,
+                              args.max_batches, desc=f"Ep {epoch}/{epochs} [train]", progress=progress)
+        val_loss, val_dice = validate(model, loaders["val"], criterion, device, amp, threshold, args.max_batches,
+                                      desc=f"Ep {epoch}/{epochs} [val]", progress=progress)
+        scheduler_step(scheduler, val_loss)
         row = {
             "epoch": epoch, "lr": epoch_lr, "train_loss": acc.mean("total"), "train_dice_loss": acc.mean("dice"),
             "train_boundary_loss": acc.mean("boundary"), "val_loss": val_loss, "val_dice": val_dice,
@@ -383,10 +439,13 @@ def main(argv: list[str] | None = None) -> int:
         if improved:
             save_checkpoint(best_path, {"epoch": epoch, "model": model.state_dict(), "best_val_dice": best_val, "cfg": cfg},
                             tmp_dir=ckpt_tmp_dir())
+        epoch_secs.append(time.time() - t0)  # tính cả thời gian ghi checkpoint
+        eta_sec = (epochs - epoch) * (sum(epoch_secs) / len(epoch_secs))
         logger.info(
-            "epoch %3d/%d | lr %.2e | train %.4f (dice %.4f, bnd %.4f) | val %.4f | val Dice %.2f%%%s | w1 %.3f | %.0fs",
+            "epoch %3d/%d | lr %.2e | train %.4f (dice %.4f, bnd %.4f) | val %.4f | val Dice %.2f%%%s | w1 %.3f | %.1fs"
+            " | ETA còn %s",
             epoch, epochs, epoch_lr, row["train_loss"], row["train_dice_loss"], row["train_boundary_loss"], val_loss,
-            100 * val_dice, " *" if improved else "", row["train_mean_w1"], row["seconds"],
+            100 * val_dice, " *" if improved else "", row["train_mean_w1"], row["seconds"], format_eta(eta_sec),
         )
     logger.info("xong: best val Dice %.2f%% → %s", 100 * best_val, run_dir)
     return 0

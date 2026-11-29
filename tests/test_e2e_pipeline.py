@@ -209,6 +209,25 @@ class TestTrainChain:
         assert train.main(train_argv(trained, "pcam", "--overfit-steps", "4")) == 0
         assert {p.name: p.stat().st_mtime_ns for p in rd.iterdir()} == snapshot
 
+    def test_scheduler_plateau(self, pipeline):
+        """`train.scheduler.name=plateau` (N3): ReduceLROnPlateau, lưu/khôi phục state_dict qua last.pt."""
+        pytest.importorskip("torch")
+        import torch
+
+        from src import train
+
+        argv = train_argv(pipeline, "pcam", "--set", "train.scheduler.name=plateau") + [
+            "--run-name", "pcam_plateau_s42",
+        ]
+        assert train.main(argv) == 0
+        rd = pipeline["exp"] / "luna16" / "pcam_plateau_s42"
+        cfg = load_config(rd / "config_resolved.yaml")
+        assert cfg["train"]["scheduler"]["name"] == "plateau"
+        last = torch.load(rd / "last.pt", map_location="cpu", weights_only=False)
+        assert "best" in last["scheduler"] and "num_bad_epochs" in last["scheduler"]
+        log = read_log(rd)
+        assert [int(r["epoch"]) for r in log] == [1, 2]
+
 
 # ---------------------------------------------------------------------------
 # Đánh giá, thống kê, báo cáo, hình

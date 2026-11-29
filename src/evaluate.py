@@ -24,7 +24,7 @@ import pandas as pd
 
 from src.data.ct_utils import save_npz_atomic
 from src.metrics import METRIC_NAMES, compute_patch_metrics, summarize_metrics
-from src.utils import RESOLVED_CONFIG_NAME, load_config, save_json
+from src.utils import RESOLVED_CONFIG_NAME, load_config, progress_iter, save_json
 
 PER_PATCH_COLUMNS = [
     "patch_id", "patient_id", "dice", "iou", "sensitivity", "miss_rate", "specificity",
@@ -94,14 +94,17 @@ def write_eval_outputs(
     return results
 
 
-def predict(model, loader, device, amp: bool) -> dict[str, Any]:
-    """Chạy mô hình trên loader (không shuffle) → prob (N, 1, H, W), mask, patch_id, patient_id, w (hoặc None)."""
+def predict(model, loader, device, amp: bool, desc: str = "Eval", progress: bool = True) -> dict[str, Any]:
+    """Chạy mô hình trên loader (không shuffle) → prob (N, 1, H, W), mask, patch_id, patient_id, w (hoặc None).
+
+    `progress` bật thanh `tqdm` + ETA gọn (`leave=False, mininterval=1.5`, SPECS §0.4).
+    """
     import torch
 
     model.eval()
     probs, masks, ws, pids, patients = [], [], [], [], []
     with torch.no_grad():
-        for batch in loader:
+        for batch in progress_iter(loader, desc=desc, unit="batch", enabled=progress, leave=False, mininterval=1.5):
             img = batch["image"].to(device, non_blocking=True)
             with torch.amp.autocast(device_type=device.type, enabled=amp):
                 out = model(img)
@@ -152,7 +155,8 @@ def evaluate_run(
     loader = DataLoader(ds, batch_size=batch_size, shuffle=False, num_workers=int(cfg["data"].get("num_workers", 0)),
                         pin_memory=device.type == "cuda")
     amp = bool(cfg["train"]["amp"]) and device.type == "cuda"
-    pred = predict(model, loader, device, amp)
+    pred = predict(model, loader, device, amp, desc=f"Eval {split}/{ckpt}",
+                   progress=bool(cfg["train"].get("progress_bar", True)))
     df = per_patch_table(pred["prob"], pred["mask"], pred["patch_id"], pred["patient_id"], pred["w"], threshold)
     meta = {
         "run": run_dir.name,

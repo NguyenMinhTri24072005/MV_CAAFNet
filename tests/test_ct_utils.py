@@ -201,6 +201,15 @@ class TestDiameters:
     def test_empty_mask(self):
         assert compute_nodule_diameters(np.zeros((3, 4, 4)), (1, 1, 1)) == (0.0, 0.0)
 
+    def test_diameter_metric_2d_vs_3d_diverge_for_elongated_shape(self):
+        # Hình trụ mỏng kéo dài theo Z: diện tích lát lớn nhất nhỏ hơn hẳn so với thể tích chia đều theo Z
+        # → d2 (đường kính 2D từ lát lớn nhất) phải khác d3 (đường kính 3D từ thể tích) — N7.
+        m = np.zeros((20, 6, 6), np.uint8)
+        m[:, 2:4, 2:4] = 1
+        d3, d2 = compute_nodule_diameters(m, (1.0, 1.0, 1.0))
+        assert d3 != pytest.approx(d2)
+        assert d3 > d2 > 0
+
 
 class TestMorphology:
     def test_stats_inside_mask(self):

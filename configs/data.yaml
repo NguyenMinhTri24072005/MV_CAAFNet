@@ -14,12 +14,15 @@ common:
   resample_order: 1              # nội suy ảnh (1 = tuyến tính); mask luôn order 0
   min_mask_area_px: 1            # [A] bỏ lát có diện tích mask < ngưỡng — chốt ở Phase 1 (B6)
   include_other_nodules: true    # [A] nốt khác (đã qua lọc) lọt vào patch cũng gán nhãn 1 (B8)
+  center_mode: "3d"              # [A] N6: "3d" (trọng tâm 3D cố định cho mọi lát của nốt, mặc định) | "2d" (trọng tâm từng lát)
   center_jitter_px: 0            # [A] 0 = tâm cố định; 8 = jitter ±8 px cho S5 (Phase 8b)
-  workers: 4                     # 2–4 trên Colab Drive FUSE để không bị throttle
+  workers: 2                     # [A] 2 cho HDD 5200rpm local & Google Drive FUSE (tránh nghẽn seek / throttle)
+  progress_bar: true             # [A] bật thanh tiến trình tqdm + ETA
 lidc:
   clevel: 0.5                    # [A] đồng thuận >= ceil(clevel * n_readers) (khớp chuẩn pylidc >= clevel)
   min_readers: 1                 # [A] chốt ở Phase 1 để tổng patch gần 15.128 (13.928 + 1.200)
-  min_diameter_mm: 3.0           # [A] đường kính tương đương 3D (hoặc max-2D, chốt ở Phase 1) >= 3 mm
+  min_diameter_mm: 3.0           # [A] N7: đường kính >= ngưỡng (đối chiếu {0.0, 3.0} ở Phase 1)
+  diameter_metric: "3d"          # [A] N7: "3d" (khối cầu cùng thể tích) | "2d" (hình tròn cùng diện tích lát lớn nhất)
 luna16:
   annotations_csv: annotations.csv
   match_tolerance: radius        # khớp cụm DICOM-SEG ↔ annotations.csv khi khoảng cách tâm <= diameter_mm / 2

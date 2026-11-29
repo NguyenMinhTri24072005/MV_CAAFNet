@@ -166,6 +166,7 @@ def exp(tmp_path):
     make_run(e, "luna16", "pcam_hausdorff_s42", 0.87, 1)
     make_run(e, "luna16", "baseline_resunetpp_s42", 0.83, 1, w=None, loss="dice")
     make_run(e, "luna16", "caaf_hausdorff_s42__loss-dice+sobel", 0.555, 1)
+    make_run(e, "luna16", "caaf_dice_s42", 0.89, 1, loss="dice")
     make_run(e, "lidc", "caaf_hausdorff_s42", 0.85, 4)
     return e
 
@@ -224,6 +225,16 @@ class TestReport:
         res = results_of(exp, "luna16", "baseline_resunetpp_s42")
         assert ms(res) in base and "83.89" in base and f"{res['metrics']['dice']['mean'] - 83.89:+.2f}" in base
         assert "85.96" in t7 and "90.88" in t7
+        # N1: caaf_dice chen giữa pcam_dice và caaf_hausdorff, bài báo không công bố → cột bài báo là DASH
+        caaf_dice_line = next(line for line in t7.splitlines() if line.startswith("|") and "`caaf_dice`" in line)
+        res_cd = results_of(exp, "luna16", "caaf_dice_s42")
+        assert ms(res_cd) in caaf_dice_line
+        assert f"| {report.DASH} | {report.DASH} |" in caaf_dice_line
+        lines = [line for line in t7.splitlines() if line.startswith("|") and "`" in line]
+        pcam_dice_idx = next(i for i, l in enumerate(lines) if "`pcam_dice`" in l)
+        caaf_hausdorff_idx = next(i for i, l in enumerate(lines) if "`caaf_hausdorff`" in l)
+        caaf_dice_idx = next(i for i, l in enumerate(lines) if "`caaf_dice`" in l)
+        assert pcam_dice_idx < caaf_dice_idx < caaf_hausdorff_idx
 
     def test_seed_variance(self, exp, tmp_path):
         report.generate(exp, tmp_path, "last", 42)

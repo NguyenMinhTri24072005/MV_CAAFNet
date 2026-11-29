@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 from src.data.ct_utils import save_csv_atomic, save_json_atomic
+from src.utils import progress_iter
 
 CT_COLUMNS = [
     "patient_id", "series_uid", "scan_idx", "ct_rel_dir", "n_dcm_files", "rows", "cols",
@@ -263,13 +264,9 @@ def build_index(
     ct_rows: list[dict] = []
     seg_rows: list[dict] = []
     errors: list[dict] = []
-    try:
-        from tqdm.auto import tqdm
-    except ImportError:  # pragma: no cover
-        def tqdm(it, **_):  # type: ignore[no-redef]
-            return it
     with ThreadPoolExecutor(max_workers=max(1, int(workers))) as pool:
-        for c, s, e in tqdm(pool.map(lambda d: index_patient(d, lidc_dir), p_dirs), total=len(p_dirs), desc="LIDC"):
+        results = pool.map(lambda d: index_patient(d, lidc_dir), p_dirs)
+        for c, s, e in progress_iter(results, total=len(p_dirs), desc="Index LIDC", unit="BN"):
             ct_rows += c
             seg_rows += s
             errors += e
@@ -294,7 +291,7 @@ def build_index(
         if luna16_series is not None:
             wanted_l = set(luna16_series)
             mhds = [p for p in mhds if p.stem in wanted_l]
-        for p in mhds:
+        for p in progress_iter(mhds, desc="Index LUNA16", unit="scan"):
             try:
                 luna_rows.append(_mhd_row(p, luna16_dir))
             except Exception as exc:  # noqa: BLE001

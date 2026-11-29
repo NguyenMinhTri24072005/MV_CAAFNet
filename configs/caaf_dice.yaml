@@ -1,0 +1,9 @@
+# Table 7 mở rộng (N1): CAAF-ResUNet đầy đủ (AAC thích nghi) + Dice thuần — cô lập đóng góp của AAC so với pcam_dice
+# SPECS §0.3.3 — chỉ ghi phần khác base.yaml (3 khóa định danh thực nghiệm ghi tường minh); bài báo không công bố cấu hình này
+base: base.yaml
+model:
+  name: caaf_resunet
+aaf:
+  mode: adaptive
+loss:
+  name: dice
