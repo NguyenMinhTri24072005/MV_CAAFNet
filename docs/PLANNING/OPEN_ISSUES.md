@@ -1,143 +1,228 @@
-# OPEN_ISSUES — Sổ đăng ký các điểm mơ hồ cần phục dựng
+# OPEN_ISSUES — Sổ đăng ký các điểm mù kỹ thuật & quyết định phục dựng
 
 | Mục | Giá trị |
 |---|---|
-| Phạm vi | Mọi chỗ bài báo **không nêu**, **nêu mơ hồ** hoặc **tự mâu thuẫn**, kèm lựa chọn hiện tại trong `SPECS.md` và mức độ đã chốt |
-| Phiên bản | **v2.1 — 2026-11-21** (đồng bộ `SPECS.md` v2.1 & `PLAN.md` v2.1: dữ liệu thô đặt tại `data/raw/{LIDC-IDRI,LUNA16}` chuẩn IDC DICOM-SEG không cần `pylidc`; chạy khảo sát & tiền xử lý trực tiếp trên Colab Pro CPU High-RAM) |
+| Phạm vi | Toàn bộ các điểm bài báo **không công bố**, **mô tả mơ hồ**, **tự mâu thuẫn**, hoặc **ẩn chứa rủi ro toán học / vận hành** khi phục dựng `CAAF-ResUNet` (`Medicina 2025, 61, 1126`) |
+| Tài liệu đồng bộ | `docs/PLANNING/SPECS.md` (v3.0) và `docs/PLANNING/PLAN.md` (v3.0) |
+| Phiên bản | **v3.0 — 2026-11-29** (giữ nguyên toàn bộ mã tham chiếu lịch sử `A*–G*`, `S1–S5` đang được trích dẫn trong docstring mã nguồn; bổ sung **Mục I: 9 Điểm mù kỹ thuật chuyên sâu mới `N1–N9`** kèm phân tích các phương án, lựa chọn tối ưu và cơ sở lý thuyết) |
 
-Ký hiệu:
+## Ký hiệu quy ước
 
-**Ảnh hưởng tới kết quả**
-- **Cao**: có thể làm Dice lệch vài điểm %, hoặc đổi kết luận của bài báo.
-- **TB**: ảnh hưởng nhỏ, hoặc chỉ ảnh hưởng tới tốc độ/bộ nhớ.
-- **Thấp**: chỉ là hình thức.
+**Mức độ ảnh hưởng tới kết quả / vận hành**
+- **Rất cao**: Có thể làm sai lệch bản chất thực nghiệm, gãy gradient, làm lệch Dice > 3–5 điểm %, hoặc đốt cạn ngân sách 160 Colab Compute Units.
+- **Cao**: Có thể làm Dice lệch vài điểm %, hoặc đổi kết luận kiểm định thống kê.
+- **TB**: Ảnh hưởng vừa phải tới độ ổn định hoặc thời gian/bộ nhớ.
+- **Thấp**: Chủ yếu mang tính hình thức hoặc quy ước biên.
 
-**Cách chốt**
-- **E** (Evidence): suy ra từ số liệu hoặc hình trong bài báo.
-- **X** (eXperiment): chạy thử để đo độ nhạy.
-- **D** (Decide): tự quyết, ghi vào README.
-- **P1 / P6 / P7**: chốt ở phase tương ứng của PLAN.
+**Phương pháp chốt**
+- **E** (*Evidence*): Suy luận toán học / đối chiếu trực tiếp từ hình vẽ, đồ thị, bảng số hoặc bài báo tiền nhiệm của cùng nhóm tác giả.
+- **T** (*Theory*): Chốt bằng chứng minh giải tích / lý thuyết tối ưu hóa học sâu & xử lý ảnh y khoa.
+- **X** (*eXperiment*): Chạy thử nghiệm đối chứng để đo độ nhạy thực tế.
+- **D** (*Decide*): Tự chốt theo chuẩn mực cộng đồng và công khai minh bạch trong `README.md` / báo cáo Niên luận.
 
 **Trạng thái**
-- ✅ đã chốt trong SPECS
-- 🟡 đã chọn tạm, cần xác nhận bằng dữ liệu hoặc thử nghiệm
-- ❌ **chưa có trong SPECS**
+- ✅ Đã chốt và có trong mã nguồn hiện tại.
+- 🔧 Đã chốt phương án tối ưu ở v3.0 — cần nâng cấp nhẹ vào mã nguồn ở **Phase 0B** (trước khi chạy dữ liệu).
+- 🟡 Đã chọn mặc định hợp lý — sẽ xác nhận số liệu thực nghiệm tại cổng **Phase 1** hoặc **Phase 7**.
 
 ---
 
-## A. Bài báo tự mâu thuẫn
+## I. 9 Điểm mù kỹ thuật chuyên sâu phát hiện mới ở v3.0 (`N1` → `N9`)
 
-| ID | Vị trí | Mâu thuẫn | SPECS chọn | Ảnh hưởng | Trạng thái |
+Đây là các điểm mù trọng yếu phát hiện qua truy vết chéo bài báo tiền nhiệm **PCAM-ResUNet** (*Lai, K.D.; Le, T.H.; Nguyen, T.T., VNU J. Sci. 2025, 41(1), 1–29* — Tài liệu tham khảo [12]), đối chiếu đồ thị gốc `Figure 1–2`, giải tích đạo hàm hàm mất mát và kiểm toán hạ tầng phần cứng (CPU i3-1005G1 + HDD 1TB + SSD 256GB + quỹ 160 Colab Compute Units).
+
+### `N1` [Rất cao | E + X] — Bất đẳng thức số lượng patch LUNA16 (11.000 mẫu Table 4 vs 1.186 nốt chuẩn) & Lẫn biến (Confounding) ở Table 7
+
+- **Điểm mù & Bằng chứng phát hiện**:
+  1. **Nghịch lý số lượng mẫu LUNA16**: `annotations.csv` của LUNA16 chỉ có đúng **1.186 nốt dương tính** (đường kính trung bình ~8,3 mm, độ dày lát `spacing_z` trung bình ~1,5–2,0 mm $\Rightarrow$ mỗi nốt chỉ trải trên trung bình **5–6 lát cắt**). Nếu cắt 1 patch `64×64` trên mỗi lát chứa nốt chuẩn, tổng số patch tự nhiên của LUNA16 chỉ rơi vào khoảng **~6.000 – 7.200 mẫu**, không thể tự nhiên đạt **11.000 mẫu** (`9.800 train + 1.200 test`) như Table 4!
+  2. **Truy vết từ bài báo tiền nhiệm [12] của cùng tác giả (Khai Dinh Lai & Thai Hoang Le)**: Trong bài [12], nhóm tác giả công bố mô hình `PCAM-ResUNet` với bộ 4 con số Dice **`83.89%` (ResUNet++), `82.79%` (PA), `84.44%` (CA), `85.96%` (PCAM)** — trùng khít 100% từng chữ số thập phân với 4 dòng đầu của **Table 7** trong bài `CAAF-ResUNet`! Trong bài [12], tác giả dùng thuật toán *Generalized Center-Based Image Cropping (BCBIC)* (cắt dịch tâm nhiều lần trên cùng lát để nhân bản mẫu) và đánh giá trên tập test 2.000 mẫu. Ngoài ra, một khả năng khác tạo ra ~11.000 mẫu trên LUNA16 là lấy toàn bộ cụm `SEG` trên 888 scan LUNA16 (kể cả nốt chỉ có 1–2 bác sĩ vẽ, không thuộc `annotations.csv`).
+  3. **Lỗ hổng thiết kế thực nghiệm (Confounded Ablation) ở Table 7**: Dòng 4 (`PCAM + ResUNet = 85.96%`) dùng **Dice thuần**, nhưng dòng 5 (`CAAF-ResUNet = 90.88%`) lại bật đồng thời **AAC + Hausdorff Loss**! Bài báo thiếu hẳn thực nghiệm **`CAAF-ResUNet + Dice thuần` (`caaf_dice`)**, khiến người đọc (và hội đồng chấm Niên luận) không tách biệt được mức tăng +4,92% trên Table 7 đến từ `AAC` hay từ `Hausdorff` nếu chỉ nhìn Table 7.
+- **Các phương án đề xuất**:
+  - *Phương án N1-A*: Nhân bản mỗi lát nhiều lần bằng cắt dịch tâm (multi-crop) trên cả tập train lẫn tập test để ép tổng số mẫu lên đúng 11.000. *Nhược điểm*: Các bản crop dịch tâm của cùng một lát trong tập test (1.200 mẫu) vi phạm nghiêm trọng giả định độc lập thống kê của kiểm định `paired t-test` (Table 6) và gây rò rỉ cấu trúc.
+  - *Phương án N1-B*: Bỏ đối sánh `annotations.csv`, lấy toàn bộ cụm `DICOM-SEG` (1–4 bác sĩ) của 888 scan LUNA16. *Nhược điểm*: Xóa nhòa bản chất chuẩn vàng của LUNA16 (chỉ giữ nốt $\ge 3\text{ mm}$ đồng thuận bởi $\ge 3/4$ bác sĩ), làm LUNA16 suy biến thành bản sao 87% của LIDC-IDRI và làm mất độ chênh ~5% Dice đặc trưng giữa LUNA16 (`90.88%`) và LIDC-IDRI (`85.92%`).
+  - *Phương án N1-C (**ĐƯỢC CHỌN — TỐT NHẤT**)*:
+    1. Tại Phase 1 (`00_colab_data_survey.ipynb`), thống kê minh bạch **cả hai con số** trên LUNA16 (số lát khớp 1-1 `annotations.csv` vs tổng số lát mọi cụm `SEG` trên 888 scan) để đưa vào bảng giải trình khoa học trong báo cáo Niên luận.
+    2. Giữ chuẩn **1 lát = 1 patch khớp `annotations.csv` + chia theo bệnh nhân (`patient-level`, 0% rò rỉ, đúng `1.200` patch test)** làm tập chuẩn chính thức; tự huấn luyện lại toàn bộ các baseline của Table 7 trên đúng cùng tập dữ liệu này để đảm bảo so sánh công bằng tuyệt đối (*apples-to-apples*).
+    3. **Bổ sung cấu hình thứ 11 `configs/caaf_dice.yaml`** (`model: caaf_resunet, aaf: adaptive, loss: dice`) vào ma trận chạy chuẩn để khép kín hoàn toàn chuỗi Ablation: `ResUNet++ (Dice)` $\to$ `PA (Dice)` $\to$ `CA (Dice)` $\to$ `PCAM (Dice)` $\to$ **`CAAF (Dice)`** $\to$ `CAAF (Hausdorff)`.
+- **Lý giải lý thuyết**: Chuẩn mực cao nhất của tái lập khoa học không phải là bắt chước một lỗi rò rỉ dữ liệu hay ghép số khác giao thức, mà là thiết lập thí nghiệm kiểm soát biến chặt chẽ (*controlled ablation*) để kiểm chứng giả thuyết cốt lõi của bài báo (AAC cải thiện có ý nghĩa thống kê so với PCAM tĩnh; Hausdorff cải thiện biên so với Dice/Sobel/Laplacian).
+
+---
+
+### `N2` [Rất cao | T + E] — Đứt đạo hàm chiều False Negative trong `Hausdorff-EDT Loss` (`soft_pg_detach_gp` vs `bidir_soft`)
+
+- **Điểm mù & Phân tích toán học**:
+  Trong Eq. 33–34, bài báo viết trên mặt nạ nhị phân $P, G \in \{0,1\}^{H \times W}$:
+  $$d(P \to G) = \frac{1}{|P|} \sum_{p \in P} D_G(p), \qquad d(G \to P) = \frac{1}{|G|} \sum_{g \in G} D_P(g)$$
+  Khi hiện thực hóa cho mạng nơ-ron với xác suất mềm $P \in [0, 1]^{H \times W}$, bản đồ khoảng cách $D_P = \mathrm{EDT}(1 - \mathbb{I}[P > 0.5])$ được tính bằng thuật toán rời rạc trên CPU nên $\nabla_P D_P \equiv 0$.
+  - Nếu viết ngây thơ $d_{GP} = \frac{\sum G \cdot D_P}{\sum G + \varepsilon}$ (`soft_pg_detach_gp`, mặc định cũ trong `base.yaml`), toàn bộ số hạng $d_{GP}$ trở thành **hằng số đối với $P$** ($\frac{\partial d_{GP}}{\partial P} \equiv 0$)! Khi đó:
+    - Nếu mô hình dự đoán co cụm chỉ đúng 1 vài pixel nằm lọt bên trong lòng nốt thật ($P \subset G$, bỏ sót 90% vùng nốt — lỗi False Negative nặng), vì $D_G \equiv 0$ bên trong $G$, ta có $d_{PG} = \mathbf{0}$ và $\nabla_P L_{\text{Hausdorff}} = \mathbf{0}$! Tức là thành phần Hausdorff **chỉ tạo lực ép co nhỏ dự đoán (phạt FP) mà mù hoàn toàn trước lỗi bỏ sót biên (FN)** — mâu thuẫn trực tiếp với kết luận trung tâm của bài báo (Abstract & §3.1) rằng Hausdorff giảm mạnh False Negatives và đạt **Miss Rate thấp nhất** (`8.92%` trên LUNA16, `7.62%` trên LIDC-IDRI)!
+  - Xét đồng nhất thức toán học trên miền nhị phân $P \in \{0, 1\}$:
+    Vì $D_P(i,j) = 0$ tại mọi pixel có $P_{i,j} = 1$, nên $\mathrm{supp}(D_P) = \{(i,j) : P_{i,j} = 0\} = \mathrm{supp}(1 - P)$. Do đó, với mọi mặt nạ nhị phân $P \in \{0, 1\}^{H \times W}$, ta có **đẳng thức chính xác tuyệt đối**:
+    $$G \cdot D_P \equiv G \cdot (1 - P) \cdot D_P$$
+    Khi nới lỏng liên tục sang $P \in [0, 1]$ theo vế phải (`bidir_soft`):
+    $$d_{GP}^{\text{soft}} = \frac{\sum_{i,j} G_{i,j}(1 - P_{i,j}) D_P(i,j)}{\sum_{i,j} G_{i,j} + \varepsilon} \implies \frac{\partial d_{GP}^{\text{soft}}}{\partial P_{i,j}} = -\frac{G_{i,j} D_P(i,j)}{\sum G + \varepsilon} \le 0$$
+    Mọi pixel thuộc nốt thật ($G_{i,j}=1$) đang bị mô hình bỏ sót ($P_{i,j}$ nhỏ, xa vùng dự đoán nên $D_P(i,j)$ lớn) đều nhận gradient âm kéo thẳng $P_{i,j} \to 1$ tỷ lệ thuận với khoảng cách hụt biên $D_P(i,j)$!
+- **Các phương án đề xuất**:
+  - *Phương án N2-A*: Giữ `soft_pg_detach_gp` làm mặc định. *Nhược điểm*: Thiên lệch co nhỏ vùng dự đoán (under-segmentation bias), dễ đẩy `empty_pred_frac` tăng cao ở đầu quá trình học và làm giảm Sensitivity.
+  - *Phương án N2-B*: Dùng `karimi_sq` ($\mathrm{mean}((P-G)^2(D_G+D_P))$). *Nhược điểm*: Chia trung bình cho toàn bộ $4096$ pixel nên giá trị loss khởi tạo chỉ ~0,05–0,15, **trái ngược hoàn toàn** với bằng chứng đồ thị Figure 2c (loss khởi tạo ở **1,6 – 2,4**).
+  - *Phương án N2-C (**ĐƯỢC CHỌN — TỐT NHẤT**)*: **Chuyển mặc định `loss.hausdorff_mode` trong `configs/base.yaml` sang `bidir_soft`**, đồng thời giữ nguyên `soft_pg_detach_gp` và `karimi_sq` trong `src/losses/hausdorff_edt.py` để làm đối chứng ở Phase 8b (`S3`).
+- **Lý giải lý thuyết**: `bidir_soft` là phép mở rộng khả vi chính tắc (*canonical differentiable relaxation*) duy nhất thỏa mãn đồng thời cả 3 điều kiện: (1) trùng khít 100% giá trị với Eq. 33–34 trên mặt nạ nhị phân, (2) khớp đúng thang độ lớn pixel `[1.6 – 2.4]` của Figure 2c, và (3) bảo toàn tính đối xứng hai chiều của khoảng cách Hausdorff có hướng để triệt tiêu đồng thời cả FP lẫn FN. *(Trạng thái: 🔧 cập nhật 1 dòng trong `configs/base.yaml` ở Phase 0B).*
+
+---
+
+### `N3` [TB | E] — Bất nhất giữa mô tả `StepLR(30, 0.1)` và hình dáng bậc thang thực tế của Figure 2
+
+- **Điểm mù & Bằng chứng**: Văn bản §2.6.3 nêu dùng `StepLR(step_size=30, gamma=0.1)` (giảm LR tại epoch 30, 60, 90). Tuy nhiên, soi trực tiếp ảnh gốc `fig2a_training_curve_sobel.png`, `fig2b_training_curve_laplacian.png`, `fig2c_training_curve_hausdorff.png` cho thấy các điểm gãy bậc thang xuất hiện tại **epoch 6, 11, 22 và đặc biệt là epoch 40→41** (dấu hiệu của `ReduceLROnPlateau` hoặc lịch giảm LR khác trong một số lần chạy của tác giả), trong khi tại epoch 30 và 60 đường cong hoàn toàn phẳng.
+- **Các phương án đề xuất**:
+  - *Phương án N3-A*: Bỏ `StepLR`, đoán mò tham số `ReduceLROnPlateau`. *Nhược điểm*: Mất căn cứ trích dẫn `[P] §2.6.3`.
+  - *Phương án N3-B (**ĐƯỢC CHỌN — TỐT NHẤT**)*: **Giữ `StepLR(step_size=30, gamma=0.1)` làm cấu hình chuẩn chính thức `[P]`**, nhưng mở rộng `src/train.py` cho phép chọn thêm `train.scheduler.name ∈ {"steplr", "plateau", "cosine"}` (mặc định `"steplr"`). Nếu ở Phase 7 thấy LR rơi xuống `1e-6` sau epoch 60 làm mô hình chững sớm, chạy thêm 1 thử nghiệm độ nhạy `S6` với `plateau` (`factor=0.5, patience=8`).
+- **Lý giải lý thuyết**: Tuân thủ nguyên tắc trung thực văn bản (*text-first fidelity*) cho bảng chính, nhưng chuẩn bị sẵn công cụ thực nghiệm để giải thích trọn vẹn hiện tượng đồ thị Figure 2 nếu hội đồng đặt câu hỏi. *(Trạng thái: 🔧 bổ sung nhánh scheduler tùy chọn ở Phase 0B).*
+
+---
+
+### `N4` [TB | T] — Nhánh tắt (Shortcut) trong `StemBlock` & `ResidualConvModule`: `Conv3x3` vs chuẩn `Conv1x1` của ResUNet++
+
+- **Điểm mù**: Hộp vàng `Residual Convolution Module` trên Figure 1 vẽ sơ sài nhánh trái chỉ có `Batch Norm → ReLU` (không thể khớp chiều khi `in_ch != out_ch` và `stride = 2`). Bài báo gốc **ResUNet++ [11]** dùng tích chập chiếu **`1×1` (`kernel_size=1, stride=stride`) + BN** cho shortcut, trong khi `src/models/blocks.py` hiện tại dùng `Conv3×3(stride=stride) + BN` (~6,6M tham số so với ~5,5M nếu dùng `1×1`).
+- **Các phương án đề xuất**:
+  - *Phương án N4-A*: Đổi cứng sang `1×1`.
+  - *Phương án N4-B (**ĐƯỢC CHỌN — TỐT NHẤT**)*: Giữ mặc định `shortcut_kernel: 3` như mã nguồn hiện tại (đã vượt qua 306 unit tests, bảo toàn vùng tiếp nhận biên cho nốt nhỏ), thêm khóa cấu hình tùy chọn `model.shortcut_kernel: 3` (`1 | 3`) vào `base.yaml` & `blocks.py` để có thể báo cáo cả hai con số tham số trong `reports/model_params.md`.
+- **Lý giải lý thuyết**: Ở ảnh patch nhỏ `64×64` với `stride=2`, phép chiếu `1×1` bỏ qua 3/4 số điểm ảnh lân cận trên lưới chẵn/lẻ (hiệu ứng *aliasing* khi downsample), trong khi `Conv3×3(stride=2)` đóng vai trò bộ lọc chống răng cưa (*anti-aliasing projection*) giữ thông tin viền nốt tốt hơn mà chỉ tăng ~1,1M tham số (vẫn rất nhẹ). *(Trạng thái: 🔧 thêm khóa tùy chọn `shortcut_kernel`, mặc định `3` ở Phase 0B).*
+
+---
+
+### `N5` [TB | T] — Cổng chú ý `AttentionModule` ở Decoder không chặn miền giá trị (`att_sigmoid: false` vs `true`) và khởi tạo $\gamma = 0$ làm chậm nhịp học đầu của `AAC`
+
+- **Điểm mù**:
+  1. Trong ResUNet++ gốc của Debesh Jha, lớp cuối của `AttentionModule` có hàm kích hoạt `Sigmoid` để đưa hệ số cổng về $(0, 1)$, nhưng Figure 1 của bài báo không vẽ `Sigmoid` ở khối này (dù có vẽ `Sigmoid` ở đầu ra cuối mạng).
+  2. Trong `PAM` và `CAM`, tham số $\gamma$ khởi tạo bằng `0` nên ở bước đầu tiên $\mathrm{PAM}(x) = \mathrm{CAM}(x) = x \implies \nabla_w L = 0$ (`test_grad_flow.py` đã chứng minh); `AAC` chỉ bắt đầu dịch chuyển khỏi $(0.5, 0.5)$ sau khi $\gamma$ tách khỏi `0` vài bước cập nhật.
+- **Phương án ĐƯỢC CHỌN (TỐT NHẤT)**: Giữ nguyên mặc định `model.attention.att_sigmoid: false` (bám sát Figure 1 100%) và `gamma = 0` (đảm bảo tính đồng nhất residual lúc khởi tạo, tránh nổ kích hoạt ở `64×64`), nhưng theo dõi sát `train_mean_w1`, `train_mean_w2` trong `train_log.csv`. Nếu ở Phase 7 thấy `Laplacian` dao động mạnh hoặc `w` đứng yên ở `0.500` quá 15 epoch, kiểm tra ngay biến thể `--set model.attention.att_sigmoid=true`. *(Trạng thái: ✅ đã hỗ trợ sẵn trong code & tests).*
+
+---
+
+### `N6` [Cao | T + E] — Trọng tâm 3D cố định (`3D Centroid`) vs Trọng tâm 2D theo từng lát (`2D Slice Centroid`) khi cắt patch `64×64`
+
+- **Điểm mù**: Khi một nốt phổi phát triển xiên góc hoặc bám dọc mạch máu qua nhiều lát cắt `z`, trọng tâm 2D của mặt cắt trên các lát rìa có thể lệch khỏi trọng tâm 3D của toàn khối nốt. Trong Table 10 (`t10_C1_patch.png` … `t10_C5_patch.png`), các nốt minh họa đều nằm rất cân đối ở vùng tâm patch.
+- **Các phương án đề xuất**:
+  - *Phương án N6-A*: Lấy tâm 2D riêng biệt trên từng lát (`center_of_mass(m[z])`). *Nhược điểm*: Mọi nốt trên cả tập train và test đều bị ghim cứng tại đúng tọa độ pixel `(32, 32)` với phương sai vị trí bằng `0`, dễ làm nhánh `PAM` (Position Attention) học vẹt thiên kiến vị trí giữa ảnh (*center-pixel shortcut bias*) thay vì học biên giới hình thái thực sự!
+  - *Phương án N6-B (**ĐƯỢC CHỌN — TỐT NHẤT**)*: **Dùng trọng tâm 3D cố định (`common.center_mode: "3d"`) làm chuẩn chính thức**, đồng thời thêm hỗ trợ `common.center_mode ∈ {"3d", "2d"}` vào `configs/data.yaml` & `extract_scan_patches` và đo độ lệch tâm cực đại `max(|cx_2d - cx_3d|, |cy_2d - cy_3d|)` trong Phase 1 Survey.
+- **Lý giải lý thuyết**: Trọng tâm 3D bảo toàn tính nhất quán không gian dọc trục $Z$ của khối u (một hộp bao 3D `64×64×Z_nodule` duy nhất) và tạo ra độ dịch chuyển tự nhiên nhỏ (1–6 pixel) giữa các lát cắt, đóng vai trò điều chuẩn không gian tự nhiên chống học vẹt tâm ảnh, trong khi kích thước nốt trung bình (~12–22 pixel) vẫn nằm trọn vẹn bên trong khung `64×64`. *(Trạng thái: 🔧 bổ sung khóa `center_mode: "3d"` ở Phase 0B).*
+
+---
+
+### `N7` [Cao | E + T] — Ngưỡng lọc đường kính `3.0 mm` trên LIDC-IDRI: Bản chất của `NCI IDC DICOM-SEG` và sai lệch giữa `diam_3d_mm` vs `diam_2d_mm`
+
+- **Điểm mù & Phát hiện y khoa**:
+  - Theo giao thức gốc của LIDC-IDRI (Armato et al., *Med. Phys.* 2011 [13]), bác sĩ chẩn đoán hình ảnh **chỉ vẽ đường viền phân đoạn (contour $\to$ sinh ra tệp `SEG_*.dcm`) cho các tổn thương được phân loại là `Nodule >= 3 mm` trên mặt phẳng lát cắt trục**; các tổn thương `< 3 mm` chỉ lưu 1 điểm tọa độ tâm duy nhất, hoàn toàn không có tệp `SEG_*.dcm`!
+  - Tuy nhiên, khi gộp đồng thuận 50% (`votes >= ceil(0.5 * R)`) trên các ca CT lát mỏng, thể tích phần giao 3D có thể nhỏ hơn từng bác sĩ vẽ riêng lẻ, làm đường kính cầu tương đương 3D `diam_3d_mm` rơi nhẹ xuống `2.5 – 2.99 mm` dù đường kính ngang lớn nhất `diam_2d_mm` hoặc đánh giá gốc của bác sĩ vẫn $\ge 3.0\text{ mm}$!
+- **Phương án ĐƯỢC CHỌN (TỐT NHẤT)**: Tại Phase 1 Survey, lập bảng đối chiếu số lượng nốt và tổng số patch LIDC ứng với 3 chế độ lọc đường kính: (a) `min_diameter_mm = 0.0` (giữ mọi cụm DICOM-SEG có consensus khác rỗng — tôn trọng phân loại `≥ 3 mm` gốc của bác sĩ LIDC), (b) `diam_2d_mm >= 3.0`, và (c) `diam_3d_mm >= 3.0`; chọn chế độ khớp sát nhất với mốc `15.128` patch của Table 4! *(Trạng thái: 🔧 bổ sung `lidc.diameter_metric: "3d" | "2d"` và thống kê cả mốc `0.0` ở Phase 0B/Phase 1).*
+
+---
+
+### `N8` [TB-Cao | T] — Nguy cơ sập `BatchNorm2d` khi batch cuối epoch lẻ đúng 1 mẫu (`len(train_ds) % batch_size == 1`)
+
+- **Điểm mù kỹ thuật**: `make_loaders` hiện đặt `drop_last=False` cho cả `train_loader`. Nếu số patch tập train sau khi tách `val` vô tình chia `batch_size = 16` dư `1` (ví dụ `8.801` mẫu), batch cuối cùng của mọi epoch có kích thước `(1, C, 64, 64)`:
+  - Nếu bật `aspp.gap: true` (`AdaptiveAvgPool2d(1) → Conv → ReLU → BatchNorm2d` trên tensor `(1, C, 1, 1)`), PyTorch sẽ ném ngoại lệ `ValueError` làm sập tiến trình train ngay cuối epoch 1!
+  - Kể cả khi `aspp.gap: false`, thống kê phương sai batch của `BatchNorm2d` trên đúng 1 mẫu đơn lẻ gây nhiễu lớn cho running stats và bước cập nhật trọng số cuối epoch.
+- **Phương án ĐƯỢC CHỌN (TỐT NHẤT)**: Trong `src/data/dataset.py::make_loaders`, với `split == "train"`, đặt `drop_last = (len(ds) > batch_size and len(ds) % batch_size == 1)` (chỉ bỏ đúng 1 mẫu lẻ ở mỗi epoch ngẫu nhiên khi `N % B == 1`, giữ nguyên 100% các trường hợp khác và giữ `drop_last=False` tuyệt đối cho `val`/`test`). *(Trạng thái: 🔧 cập nhật trong `dataset.py` ở Phase 0B).*
+
+---
+
+### `N9` [Rất cao | Vận hành & Chi phí] — Bẫy nghẽn I/O Google Drive FUSE trên `267.852` tệp nhỏ LIDC-IDRI & Chiến lược bảo toàn ngân sách `160 Colab Compute Units`
+
+- **Điểm mù vận hành**:
+  1. Theo `scan_report.txt`, bộ dữ liệu gốc gồm **3.588 tệp LUNA16 (111,58 GB)** và **267.852 tệp nhỏ LIDC-IDRI (121,70 GB, 100% tệp < 1 MB)**. Trên Google Drive FUSE (`/content/drive`), việc giải nén rồi đọc hàng trăm nghìn tệp nhỏ chịu độ trễ mạng 20–100 ms/lần mở tệp, thường kéo dài **6–15+ giờ**, dễ chạm ngưỡng giới hạn API của Google Drive (`Errno 5: Input/output error` / khóa quota 24h) và làm tiêu hao vô ích **15–30 Compute Units**.
+  2. Ngoài ra, metadata của 3 notebook GPU (`10`, `11`, `12`) hiện đang để mặc định `"gpuType": "A100", "machine_shape": "hm"` (**~5,5 – 6,8 units/giờ**), trong khi ảnh `64×64` chỉ cần **~2,5 – 3,5 GB VRAM** và **< 2 GB System RAM**! Do CPU `pred_edt` và Python overhead chiếm tỷ trọng cố định ở ảnh nhỏ `64×64`, **A100 chỉ nhanh hơn L4 khoảng `1,3–1,5×` nhưng lại đắt gấp `~3×` Compute Units!**
+- **Các phương án đề xuất**:
+  - *Phương án N9-A (Cũ)*: Giải nén toàn bộ ra Drive và đọc qua FUSE trên Colab; train bằng A100 High-RAM. *Nhược điểm*: Nguy cơ treo FUSE rất cao, có thể ngốn 80–120 units chỉ riêng phần phục dựng.
+  - *Phương án N9-B (**ĐƯỢC CHỌN LÀM NHÁNH CHÍNH CHO DỮ LIỆU — TỐT NHẤT**)*: **Kiến trúc Tiền xử lý Hybrid (Local HDD→SSD = 0 Units) + Huấn luyện L4/T4 Standard RAM + Tự động ngắt Runtime (`runtime.unassign()`)**:
+    1. **Khâu dữ liệu (Phase 1 & Phase 5)**: Tận dụng bản dữ liệu gốc đã giải nén sẵn trên ổ cứng cục bộ `D:\GG_1\COMPUTER SCIENCE\NAM4_HK1_(2026-2027)\CT208E\DATASET\{LIDC-IDRI, LUNA16}`! Chạy `build_index`, `preprocess_luna16` (~30 phút) và `preprocess_lidc` (~1,5–2,5 giờ, có resume `_DONE` và thanh `tqdm` + ETA) ngay trên laptop `i3-1005G1 + 20 GB RAM` với `--workers 2` (tránh giật đầu đọc HDD 5200rpm), ghi đầu ra `.h5` sang ổ SSD `E:\`! Tổng sản phẩm đóng gói (`train/val/test.h5` nén gzip của cả 2 bộ + `index`) chỉ nặng **~500 – 600 MB**, upload lên Google Drive mất **2–3 phút**, tốn **ĐÚNG 0,0 Compute Units**! *(Vẫn giữ nguyên phương án dự phòng Colab SSD-Batch giải nén từ zip vào `/content/` theo lô nếu sinh viên muốn chạy trên Colab).*
+    2. **Khâu huấn luyện (Phase 6 → Phase 9)**: Mặc định chọn **GPU `L4` (Standard RAM, ~1,8–2,2 units/giờ)** hoặc **`T4` (Standard RAM, bật `--amp`, ~1,2–1,4 units/giờ)** thay vì `A100 High-RAM`; gắn cơ chế tự động `drive.flush_and_unmount()` + `runtime.unassign()` ngay sau khi `RUN_QUEUE` hoàn tất để không mất 1 phút treo máy nhàn rỗi nào!
+- **Lý giải lý thuyết & kinh tế**: Đưa tác vụ tuần tự đọc đĩa dung lượng lớn nhưng nhẹ tính toán (NumPy/SciPy 2D crop) về máy Local có sẵn 20 GB RAM giúp triệt tiêu 100% độ trễ mạng FUSE, trong khi ghép cặp mô hình nhỏ (~6,6M tham số, `64×64`) với GPU tầm trung `L4/T4` đạt điểm ngọt tối đa trên đường cong *Pareto Tốc độ – Chi phí*, giúp hoàn thành **toàn bộ 17–21 runs phục dựng chỉ với ~18 – 28 / 160 Compute Units** (giữ lại > 130 units dự phòng!).
+
+---
+
+## A. Bài báo tự mâu thuẫn (Giữ nguyên mã định danh lịch sử & cập nhật v3.0)
+
+| ID | Vị trí | Mâu thuẫn | SPECS v3.0 chọn | Ảnh hưởng | Trạng thái |
 |---|---|---|---|---|---|
-| A1 | Figure 1 vs Mermaid | ~~Figure 1 vẽ RCM3 → ATT1~~ — Soi ảnh gốc `fig1_caaf_unet_architecture.png` thấy mũi tên tới `ATT1` **đã xuất phát từ `RCM2`** (16×16); lỗi chỉ ở Mermaid `caaf_unet_architecture.md` (đã sửa) | ATT1 nhận **RCM2** (16→8), khớp Figure 1 gốc và ResUNet++ | TB | ✅ |
-| A2 | §2.1 | "Decoder fuses bridge output (8×8×256) with the deepest encoder features (8×8×256)" — mâu thuẫn với Figure 1 (`ATT1` dùng MaxPool nhận `RCM2`) | như A1 (theo Figure 1) | TB | ✅ |
-| A3 | **§2.2 và §2.1** | §2.2: decoder dùng *"AAF-based upsampling blocks"*; §2.1: *"refining them through the AF module"*. Nhưng Figure 1 vẽ **Attention Module kiểu ResUNet++**, không phải AAF | Theo **Figure 1**: Attention Module ở decoder, AAF chỉ có ở encoder | **Cao** (đổi kiến trúc decoder) | ✅ SPECS §3.6 (biến thể khác để cho S4) |
-| A4 | Figure 1 §2 | conv_Attention vẽ "Conv2D(k=1, **p=1**)" → output lệch 2 pixel | `p=0` | Thấp | ✅ |
-| A5 | §2.2 và Alg. 1 | §2.2 nói AAC nhận "downsampled version of the **input**" (C=1 → FC C/2 = 0). Alg. 1 nhận feature map có C kênh | AAC nhận **F0** (C=32) | TB | ✅ |
-| A6 | Eq. 19 và Eq. 21 (cũng Eq. 25 và 28) | Sobel/Laplacian loss: lấy **tổng** (Eq. 19/25) hay **trung bình** (Eq. 21/28) | Trung bình. **E**: Fig. 2a/b bắt đầu ~0.7 | TB | ✅ |
-| A7 | Eq. 16–17 và Eq. 30 | Hai bộ kernel Sobel trái dấu nhau | Không ảnh hưởng (chỉ dùng độ lớn gradient) | Thấp | ✅ |
-| A8 | §2.5.4 | Gọi là "Hausdorff, penalizes the **largest** deviation" (Eq. 29 dùng max), nhưng công thức thật (Eq. 33) là **trung bình** khoảng cách (~ASSD) | Theo Eq. 33–38 (trung bình) | TB | ✅ — ghi trong README |
-| A9 | Alg. 5 và text | Alg. 5 cho P **nhị phân**, text nói *"fully differentiable"*. Nếu `d_GP` detach hoàn toàn thì Hausdorff chỉ phạt FP (không phạt FN) | Mặc định `hausdorff_mode=soft_pg_detach_gp` (log riêng `d_pg`, `d_gp`, `empty_pred_frac`). **X (S3)**: so với 2 chiều khả vi (`bidir_soft` / `karimi_sq`) | **Cao** | 🟡 — **X** (S3) |
-| A10 | §2.6.3 và Table 6 | Exp. 2 ghi "LIDC-IDRI", nhưng Table 6 ghi **LUNA16**, 1.200 ca | Chạy LUNA16 (bắt buộc), LIDC (tùy chọn) | TB | ✅ |
-| A11 | §4.1 | "Greatest Dice of 90.88% and lowest Miss Rate of 7.62%" — 90.88 của LUNA16, 7.62 của LIDC | Lấy số trong bảng làm chuẩn | Thấp | ✅ |
-| A12 | §2.1 và Fig. 1 | ASPP: text có nhắc **GAP**, hình không vẽ | `gap: false`, cho bật qua config | TB | 🟡 — **X** nếu dư GPU |
-| A13 | Đánh số bảng | §3.4.1 gọi bảng MEF là Table 8 (thật ra Table 9); §4.3 gọi Table 7 (thật ra Table 8) | Bỏ qua | Thấp | ✅ |
+| A1 | Figure 1 vs Mermaid cũ | Soi ảnh gốc `fig1_caaf_unet_architecture.png` thấy mũi tên tới `ATT1` đã xuất phát từ `RCM2` (`16×16`) | `ATT1` nhận **`RCM2`** (`16→8`), khớp Figure 1 gốc và ResUNet++ | TB | ✅ |
+| A2 | §2.1 | Văn bản ghi "fuses bridge output (8×8×256) with deepest encoder features (8×8×256)" — mâu thuẫn với `MaxPool(2,2)` của `ATT1` trên Figure 1 | Theo Figure 1 (`ATT1` nhận `x3` từ `RCM2`) | TB | ✅ |
+| A3 | **§2.1 & §2.2 vs Fig. 1** | §2.2 ghi *"AAF-based upsampling blocks"*, nhưng Figure 1 vẽ rõ **`Attention Module` kiểu ResUNet++** | Theo **Figure 1**: `AttentionModule` ở decoder, `AAF` chỉ ở encoder (biến thể khác để ở `S4`) | **Cao** | ✅ |
+| A4 | Figure 1 §2 | `conv_Attention` ghi `Conv2D(k=1, p=1)` làm lệch kích thước +2 px | Sửa thành `padding=0` | Thấp | ✅ |
+| A5 | §2.2 & Alg. 1 | §2.2 nói AAC nhận bản giảm mẫu của `X` (`C=1` $\Rightarrow C/2 = 0$), Alg. 1 nhận feature map $C$ kênh | AAC nhận **`F0 = stem(x)` (`C=32`)** | TB | ✅ |
+| A6 | Eq. 19/25 vs Eq. 21/28 | Sobel/Laplacian lấy tổng hay trung bình theo pixel | Lấy **trung bình** (**E**: Fig. 2a/b bắt đầu ~0,7) | TB | ✅ |
+| A7 | Eq. 16–17 vs Eq. 30 | Hai bộ kernel Sobel ngược dấu nhau | Không ảnh hưởng vì lấy độ lớn căn bậc hai | Thấp | ✅ |
+| A8 | §2.5.4 | Gọi là Hausdorff (max, Eq. 29) nhưng công thức thực thi (Eq. 33–38) là trung bình khoảng cách có hướng (~ASSD) | Theo đúng Eq. 33–38 (trung bình) | TB | ✅ |
+| A9 | Alg. 5 & văn bản | Alg. 5 ghi $P$ nhị phân, văn bản ghi *"fully differentiable"* (xem phân tích sâu tại **`N2`**) | Chuyển mặc định sang **`bidir_soft`** ($G(1-P)D_P$, đồng nhất Eq. 33 trên nhị phân & có đạo hàm phạt FN); giữ `soft_pg_detach_gp` và `karimi_sq` cho `S3` | **Rất cao** | 🔧 (`N2`) |
+| A10 | §2.6.3 vs Table 6 | Exp. 2 ghi "LIDC-IDRI", nhưng Table 6 ghi **LUNA16, 1.200 ca** | Chạy LUNA16 (bắt buộc) + LIDC (khuyến nghị chạy đủ nếu dư units) | TB | ✅ |
+| A11 | §4.1 | Ghép nhầm Dice `90.88%` (LUNA16) với Miss Rate `7.62%` (LIDC) trong cùng câu | Lấy số liệu từng ô trong Table 5 làm chuẩn | Thấp | ✅ |
+| A12 | §2.1 vs Fig. 1 | Văn bản nhắc thêm nhánh GAP trong ASPP, Figure 1 không vẽ | Mặc định `aspp.gap: false` theo Figure 1, hỗ trợ bật qua config | TB | ✅ |
+| A13 | Đánh số bảng | §3.4.1 và §4.3 gọi lệch số thứ tự Table 8 / Table 9 | Bỏ qua lỗi chế bản | Thấp | ✅ |
 
-## B. Dữ liệu — bài báo không tiết lộ
+## B. Dữ liệu — Bài báo không tiết lộ
 
-| ID | Hạng mục | Bài báo nói | SPECS chọn | Ảnh hưởng | Cách chốt | Trạng thái |
-|---|---|---|---|---|---|---|
-| B1 | **Cách chia train/test** | Chỉ có số lượng (Table 4), không nói chia theo bệnh nhân hay theo slice | Theo **bệnh nhân** (0% rò rỉ) | **Cao**: chia theo slice có thể tăng Dice vài điểm do rò rỉ | **X** (S1 ở mục H) | 🟡 |
-| B2 | Tập validation | Không có | 10% bệnh nhân lấy từ phần còn lại sau khi tách test | TB | D | ✅ |
-| B3 | Chọn **nốt** nào (LIDC) | Không nói | Gom cụm DICOM-SEG theo `Nodule <K>`, `min_readers` (chốt ở P1), `diameter_mm ≥ 3.0` | **Cao** | **E** P1 (khớp gần 15.128 patch) | 🟡 |
-| B4 | Gộp 4 bác sĩ thành một mask | Không nói | Consensus 50%: `votes >= ceil(0.5 * n_readers)` | **Cao** | D (có thể **X**: 25/50/75%) | 🟡 |
-| B5 | Mask của LUNA16 | LUNA16 không có mask | Lấy trực tiếp từ **DICOM-SEG trong `data/raw/LIDC-IDRI`** khớp `ReferencedSeriesSequence` + tọa độ thế giới với `data/raw/LUNA16/annotations.csv` (không cần `pylidc`, không mở CT DICOM LIDC) | **Cao** | **E** P1 (kiểm tra khớp 1.186 nốt & tổng gần 11.000 patch) | 🟡 |
-| B6 | Patch: lấy slice nào | "nodule-containing patches" | Mọi slice có `area_nodule_px ≥ min_mask_area_px` | TB | **E** P1.4 (thử {1, 5, 10}) | 🟡 |
-| B7 | **Tâm patch** | Không nói | Trọng tâm 3D của mask nốt, cố định cho mọi slice | **Cao** | D (có thể **X**: S5 jitter ±8 px) | 🟡 |
-| B8 | Nốt khác lọt vào patch | Không nói | Gộp mask mọi nốt đạt chuẩn (`include_other_nodules: true`) | TB | D + đếm tỉ lệ ở P1.6 | 🟡 |
-| B9 | Cửa sổ HU / chuẩn hóa | Không nói | `[-1000, 400] → [0, 1]`, đối chiếu `[-1000, 150]` ở P1.7 | TB | **E** P1.7 | 🟡 |
-| B10 | Resample spacing | Không nói | `resample_mm: null` (giữ spacing gốc) | TB-Cao | D + thống kê spacing ở P1.7 | 🟡 |
-| B11 | Augmentation | Không nói | Tắt mặc định; hỗ trợ D4 (giữ nguyên EDT) qua cờ `--augment` | TB | D | ✅ |
-| B12 | Chọn đúng 1.200 patch test | Không nói | Lấy theo bệnh nhân; phần dư của bệnh nhân ranh giới đưa vào `dropped` | Thấp | D | ✅ |
-| B13 | Số train thực tế (13.928 / 9.800) | Không rõ có gồm val hay trừ dropped | Báo cáo số thực tế trong README | Thấp | D | ✅ |
-| B14 | MEF-PN35 | Dữ liệu nội bộ | Không phục dựng được | — | — | ✅ |
-| B15 | Ánh xạ hệ tọa độ & `Direction`/`IOP` giữa DICOM-SEG và `.mhd` LUNA16 | Không nói | `TransformPhysicalPointToContinuousIndex` + nhánh tổng quát `world_to_voxel_batch`; kiểm chứng trên **toàn bộ 888 scan / 1.186 nốt** và vẽ chồng 5 scan ở P1.5 | **Cao** | **E** P1.5 | 🟡 |
-| B16 | Bệnh nhân LIDC có >1 scan CT | Thực tế kiểm chứng có **8/1.010 bệnh nhân có 2 `CT_*` scan** (tổng 1.018 scan) | Key thư mục interim theo `series_uid`; liên kết SEG → CT qua `ReferencedSeriesSequence`; `patch_id` chứa `s{scan_idx:02d}` | TB | D | ✅ SPECS §5.2 |
-| B17 | Nốt lớn vượt 64×64 (`touches_border`) | Không nói | Ghi cột `touches_border`, thống kê tỉ lệ ở P1.8 và ghi README | TB | **E** P1.8 | 🟡 |
-
-## C. Kiến trúc — bài báo không tiết lộ
-
-| ID | Hạng mục | Bài báo nói | SPECS chọn | Ảnh hưởng | Trạng thái |
+| ID | Hạng mục | SPECS v3.0 chọn | Ảnh hưởng | Cách chốt | Trạng thái |
 |---|---|---|---|---|---|
-| C1 | Cấu trúc PAM/CAM | "Dual-attention", trích DANet [12] | DANet gốc: PAM `Q,K = C/8`; `γ` khởi tạo 0, có residual | TB | ✅ |
-| C2 | AAF sau phép trộn | Fig. 1: chỉ có Conv3×3 | Chỉ Conv3×3, không BN/ReLU | Thấp | ✅ |
-| C3 | Q,K,V của AAC có bias không | Eq. 3 không có bias | `bias=False` | Thấp | ✅ |
-| C4 | Stride / downsampling | "while downsampling" | Conv stride 2 trong RCM, shortcut Conv3×3 stride 2 + BN | TB | ✅ |
-| C5 | Upsample | ConvTranspose2d | `k=2, s=2` | Thấp | ✅ |
-| C6 | Kênh & kích hoạt `conv_Attention` | Không nói | 1 kênh, không sigmoid mặc định (ResUNet++) | TB | ✅ |
-| C7 | Skip lấy trước hay sau AAF | Fig. 1: "Residual Combination" | Trước AAF | TB | ✅ |
-| C8 | **Baseline ResUNet++** | Chỉ trích [11] | SE (reduction 8), **dùng chung decoder ConvTranspose** với CAAF | TB | 🟡 — ghi README |
-| C9 | "Position/Channel + ResUnet" | Chỉ có tên | Thay SE bằng PAM/CAM + Conv3×3 | TB | ✅ |
-| C10 | Khởi tạo trọng số, BN momentum | Không nói | Mặc định của PyTorch | Thấp | ✅ |
-| C11 | Dropout | Không nói | Không dùng | Thấp | ✅ |
-| C12 | Số kênh ra của `UpSample` | §2.1 ghi 16×16×128 | Giữ nguyên `ch → ch` (`256→256`) theo ResUNet++ | Thấp-TB | ✅ |
-| C13 | `AttentionModule` decoder không có Sigmoid | Fig. 1 không vẽ Sigmoid | Mặc định `att_sigmoid: false`, có cờ config để bật nếu cần | TB | ✅ |
-| C14 | Bão hòa Softmax `CAM` ở 64×64 (`N=4096`) | Không nêu chi tiết | **Đã đo trong `test_grad_flow.py`**: xác suất lớn nhất trung bình của softmax là `~0.999` (gần one-hot do `N=4096`), nhưng tỉ lệ gradient qua nhánh attention / nhánh value vẫn đạt `0.84` (nhánh attention vẫn học được, không bị triệt tiêu). Ghi nhận lại vào README; không tự ý đổi công thức DANet gốc | TB | ✅ đã đo ở Đợt 5 |
+| B1 | Cách chia train/test | Chia theo **bệnh nhân (`patient`)**, 0% rò rỉ | **Cao** | **X** (`S1`) | ✅ |
+| B2 | Tập validation | 10% số bệnh nhân còn lại sau khi tách 1.200 patch test | TB | D | ✅ |
+| B3 | Chọn nốt LIDC-IDRI | Cụm DICOM-SEG `Nodule <K>`, khảo sát `min_readers` & `min_diameter_mm ∈ {0.0, 3.0}` (`3d` vs `2d`, xem **`N7`**) ở Phase 1 | **Cao** | **E** P1 | 🔧/🟡 (`N7`) |
+| B4 | Gộp đa bác sĩ | Đồng thuận 50%: `votes >= max(1, ceil(0.5 * n_readers))` | **Cao** | D | ✅ |
+| B5 | Mask của LUNA16 | Ánh xạ trực tiếp `DICOM-SEG` của LIDC sang lưới `.mhd` + khớp 1-1 `annotations.csv` (xem thêm **`N1`**) | **Rất cao** | **E** P1 | 🟡 (`N1`) |
+| B6 | Chọn lát cắt patch | Mọi lát có `area_nodule_px >= min_mask_area_px` (chốt ở P1 giữa `{1, 5, 10}`) | TB | **E** P1 | 🟡 |
+| B7 | Tâm cắt patch `64×64` | Mặc định trọng tâm 3D cố định (`center_mode: "3d"`), hỗ trợ `"2d"` (xem **`N6`**) và jitter `±8 px` (`S5`) | **Cao** | D + **E** P1 | 🔧 (`N6`) |
+| B8 | Nốt khác lọt vào patch | `include_other_nodules: true` (gộp mask các nốt đạt chuẩn trong scan) | TB | **E** P1 | 🟡 |
+| B9 | Cửa sổ HU | Mặc định `[-1000, 400] → [0, 1]`, kiểm chứng đối chiếu `[-1000, 150]` ở P1 | TB | **E** P1 | 🟡 |
+| B10 | Resample spacing | Mặc định `resample_mm: null` (giữ spacing gốc), xác nhận qua phân bố PixelSpacing ở P1 | TB-Cao | **E** P1 | 🟡 |
+| B11 | Augmentation | Tắt mặc định (`augment: false`); hỗ trợ nhóm đẳng cự D4 bảo toàn EDT | TB | D | ✅ |
+| B12 | Đúng 1.200 patch test | Lấy theo bệnh nhân; phần dư của bệnh nhân ranh giới đưa vào `dropped` | Thấp | D | ✅ |
+| B13 | Số mẫu train thực tế | Ghi số thực tế vào `README.md` và thuyết minh rõ ở báo cáo Niên luận (xem **`N1`**) | TB | D | ✅ |
+| B14 | Tập lâm sàng MEF-PN35 | Dữ liệu nội bộ BV ĐHYD TP.HCM, không công khai → không phục dựng; thay minh họa C1–C5 bằng các ca tương đương lọc từ LUNA16/LIDC | — | — | ✅ |
+| B15 | Hệ tọa độ SEG ↔ `.mhd` | `TransformPhysicalPointToContinuousIndex` + nhánh tổng quát `world_to_voxel_batch`; kiểm tra 100% 601 scan dương tính ở P1 | **Cao** | **E** P1 | 🟡 |
+| B16 | Bệnh nhân LIDC có >1 scan | Định danh theo `series_uid` + `scan_idx` trong `patch_id` | TB | D | ✅ |
+| B17 | Nốt lớn chạm biên `64×64` | Lưu cờ `touches_border`, thống kê tỉ lệ ở P1 | TB | **E** P1 | 🟡 |
 
-## D. Loss — bài báo không tiết lộ
+## C. Kiến trúc — Bài báo không tiết lộ
 
-| ID | Hạng mục | SPECS chọn | Ảnh hưởng | Trạng thái |
+| ID | Hạng mục | SPECS v3.0 chọn | Ảnh hưởng | Trạng thái |
 |---|---|---|---|---|
-| D1 | Dice theo mẫu hay theo batch; ε | Theo mẫu, `eps = 1e-6` | TB | ✅ |
-| D2 | Hệ số λ trong BAL | `1.0` (Eq. 14 không có hệ số) | TB | ✅ |
-| D3 | Padding Sobel/Laplacian | Zero padding (`padding=1`) | Thấp | ✅ |
-| D4 | Hausdorff: `D_P` khi `P_b` rỗng | Cắt trần `64·√2` (`90.51`), log riêng `d_pg`, `d_gp`, `empty_pred_frac` | TB | ✅ |
-| D5 | Hausdorff: đơn vị khoảng cách | Pixel (**E**: Fig. 2c bắt đầu ~2.4) | TB | ✅ |
-| D6 | **Loss của Table 7** (baseline, PA, CA, PCAM) | Chỉ Dice (**E**: PCAM T7 = 85.96 khác mọi PCAM T6) | **Cao** | ✅ |
+| C1 | Cấu trúc PAM / CAM | Theo DANet gốc (`pam_reduction=8`, `γ` khởi tạo `0`, softmax tính ở `fp32`) | TB | ✅ |
+| C2 | AAF sau phép trộn | `Conv3×3` không kèm BN/ReLU theo Figure 1 | Thấp | ✅ |
+| C3 | Bias của Q, K, V trong AAC | `qkv_bias: false` theo Eq. 3 | Thấp | ✅ |
+| C4 | Nhánh tắt & giảm mẫu RCM | `Conv(stride=2)` ở nhánh chính + shortcut `Conv(stride=2) + BN` (`shortcut_kernel: 3`, tùy chọn `1` — xem **`N4`**) | TB | 🔧 (`N4`) |
+| C5 | Upsample | `ConvTranspose2d(ch, ch, kernel_size=2, stride=2)` | Thấp | ✅ |
+| C6, C13 | Kênh & kích hoạt `conv_Attention` | 1 kênh, mặc định `att_sigmoid: false` theo Figure 1 (xem **`N5`**) | TB | ✅ |
+| C7 | Điểm lấy skip connection | Lấy **trước** khối AAF (`x1, x2, x3`) theo Figure 1 | TB | ✅ |
+| C8 | Baseline `ResUNet++` | Dùng `SEBlock(reduction=8)` ở encoder, dùng chung decoder với CAAF để cô lập đúng hiệu quả khối chú ý encoder | TB | ✅ |
+| C9 | `Position/Channel + ResUNet` | `aaf.mode = "pa"` / `"ca"` (giữ `Conv3×3` đầu ra của AAF) | TB | ✅ |
+| C10, C11 | Khởi tạo & Dropout | Khởi tạo mặc định PyTorch; không dùng Dropout | Thấp | ✅ |
+| C12 | Kênh ra của `UpSample` | Giữ nguyên `ch → ch` | Thấp | ✅ |
+| C14 | Độ bão hòa `CAM` ở `64×64` | Đã kiểm chứng trong `test_grad_flow.py`: tỉ lệ gradient nhánh attention / value đạt `0.84`, học bình thường | TB | ✅ |
 
-## E. Huấn luyện — bài báo không tiết lộ
+## D, E, F. Loss, Huấn luyện & Đánh giá
 
-| ID | Hạng mục | Bài báo nói | SPECS chọn | Ảnh hưởng | Cách chốt | Trạng thái |
-|---|---|---|---|---|---|---|
-| E1 | Batch size | Không | `16` | TB | P6.6 (VRAM) | 🟡 |
-| E2 | Weight decay, betas | "AdamW" | `0.01`, `(0.9, 0.999)` | Thấp-TB | D | ✅ |
-| E3 | **Checkpoint báo cáo** | Không có val; 100 epoch | `last` (chính), `best` (tham khảo S2) | TB-Cao | **X** S2 | 🟡 |
-| E4 | Seed, số lần chạy | std là giữa các patch | `42` + 2 seed phụ (`7`, `123`) cho `caaf_hausdorff` | TB | D | ✅ |
-| E5 | Mixed precision | Không | `amp: false` mặc định | Thấp | P6.6 | 🟡 |
-| E6 | "Training loss" ở Fig. 2 | Không nói rõ | Tổng loss, trung bình có trọng số theo batch trong epoch | Thấp | D | ✅ |
-| E7 | DataLoader | Không | `shuffle=True`, `drop_last=False` | Thấp | D | ✅ |
-
-## F. Đánh giá — bài báo không tiết lộ
-
-| ID | Hạng mục | SPECS chọn | Ảnh hưởng | Trạng thái |
+| ID | Hạng mục | SPECS v3.0 chọn | Ảnh hưởng | Trạng thái |
 |---|---|---|---|---|
-| F1 | Ngưỡng nhị phân | `0.5` | TB | ✅ |
-| F2 | Metric theo patch hay gộp toàn tập | Theo patch (**E**: std ±16–22 & Fig. 3 theo patch) | TB | ✅ |
-| F3 | `std` dùng `ddof` | `ddof=1` | Thấp | ✅ |
-| F4 | Patch dự đoán rỗng | Dice = 0 (giữ trong trung bình) | TB | ✅ |
-| F5 | "Mean w1/w2" | Trung bình theo mẫu trên 1.200 patch test | Thấp | ✅ |
-| F6 | Grad-CAM: lớp và mục tiêu | Chọn `--layer {aaf1,aaf2,aaf3}` (mặc định `aaf1`), mục tiêu `Σ(logits · pred_bin)` (fallback `Σ(logits · prob)` khi rỗng) | Thấp | 🟡 |
+| D1–D5 | Dice theo mẫu (`eps=1e-6`), `λ=1.0`, zero-pad, `empty_value=90.51`, đơn vị pixel | Đã hiện thực hóa đầy đủ trong `src/losses/` và kiểm thử bằng tay ở `test_losses.py` | TB | ✅ |
+| D6 | Loss của Table 7 & lỗ hổng Ablation | Table 7 dùng `dice` cho 4 dòng đầu; **bổ sung thêm `configs/caaf_dice.yaml`** để tách biệt hoàn toàn đóng góp của `AAC` và `Hausdorff` (xem **`N1`**) | **Cao** | 🔧 (`N1`) |
+| E1–E7 | `batch_size=16`, AdamW `1e-4` (`wd=0.01`), `StepLR(30, 0.1)` (+ dự phòng `plateau`/`cosine` **`N3`**), `ckpt=last` (+ `best` ở `S2`), 3 seeds, bảo vệ `drop_last` khi `N % B == 1` (**`N8`**) | Chuẩn hóa trong `base.yaml`, `train.py` và `dataset.py` | TB-Cao | 🔧 (`N3, N8`) |
+| F1–F6 | Ngưỡng `0.5`, metric theo patch, `std ddof=1`, dự đoán rỗng `Dice=0`, `mean_w1/w2`, Grad-CAM `aaf1..3` | Đã hiện thực hóa đầy đủ trong `metrics.py`, `evaluate.py`, `report.py`, `visualize.py` | TB | ✅ |
 
-## G. Các vấn đề kỹ thuật / vận hành đã được giải quyết trong SPECS v2.0
+## G. Tiến trình giải quyết kỹ thuật qua các phiên bản
 
-| ID | Điểm | Giải quyết trong SPECS v2.0 / PLAN v2.0 | Trạng thái |
+| Phiên bản | Các hạng mục đã giải quyết |
+|---|---|
+| v1.0 → v2.1 (`G1–G16`) | Hoàn thiện toàn bộ khung mã nguồn `src/`, `configs/`, 5 `notebooks/`, 12 tệp `tests/` (306 passed local), bỏ hoàn toàn `pylidc`, đọc trực tiếp IDC DICOM-SEG, hợp đồng AST `test_notebooks_contract.py`, SHA-256 `manifest.json`, checkpoint atomic. |
+| **v3.0 (`G17–G20`)** | **G17**: Phát hiện và chốt giải pháp cho 9 điểm mù mới (`N1–N9`). **G18**: Thiết kế kiến trúc Tiền xử lý Hybrid (Local HDD→SSD 0 Compute Units + dự phòng Colab SSD-Batch) tránh bẫy 267k file Drive FUSE. **G19**: Chuẩn hóa bắt buộc thanh tiến trình `tqdm` + ước lượng `ETA` trên toàn bộ pipeline và tự ngắt runtime Colab bảo vệ quỹ 160 units. **G20**: Lập ma trận phân công đa tác tử (`Claude Code` / `Gemini Antigravity` / `Sinh viên`) và hệ thống Cổng kiểm soát `CP-0B → CP-9`. |
+
+## H. Danh mục Thử nghiệm Độ nhạy (Phase 8b — Kích hoạt có điều kiện)
+
+Chỉ kích hoạt nếu kết quả ở Cổng Phase 7 / Phase 8 lệch > 3 điểm % so với bài báo hoặc còn dư dả Compute Units muốn làm sâu sắc thêm chương Thực nghiệm của cuốn Niên luận:
+
+| ID | Điểm mù kiểm chứng | Cấu hình chạy thử (trên LUNA16, `caaf_hausdorff`) | Chi phí ước tính (L4) |
 |---|---|---|---|
-| G1–G6, G8 | Cờ tắt CLI, `ct_utils`, A3, B6/B8, C10/C11, ngưỡng ±3/±5, SE reduction=8 | Đã hoàn thiện từ v1.1 | ✅ |
-| G7 | Câu hỏi mở còn lại (xác nhận đường dẫn Drive sau khi mount trên Colab, `REPO_URL`, loại GPU Colab Pro, Table 6 trên LIDC) | PLAN cuối tài liệu (không chặn P0–P1) | 🟡 cần xác nhận trước P6 |
-| G9–G14 | Lưu `dataset` vào `config_resolved.yaml`, đơn vị CSV `[0,1]` / JSON `%`, `preds.npz` float16, PyTorch 2.6+ (`weights_only=False`), `best.pt` weights-only, cắt trùng `train_log.csv`, `manifest.json` SHA-256, 100% CLI trên notebook | Đã tích hợp đầy đủ từ v1.2 | ✅ |
-| G15 | **Thực tế dữ liệu trên đĩa & bỏ `pylidc`** | Dữ liệu đặt tại `data/raw/LIDC-IDRI` (bản NCI IDC DICOM-SEG `CT_*` + `SEG_*`) và `data/raw/LUNA16` (`subset0..9` + `annotations.csv`). Chuyển sang đọc trực tiếp `pydicom` + `SimpleITK`, loại bỏ hoàn toàn `pylidc` / `SQLAlchemy<2` / `numpy<2` | ✅ (v2.1) |
-| G16 | **Luồng xử lý dữ liệu Colab-first & tổ chức SPECS theo Phase** | Tổ chức lại `SPECS.md` theo đúng **Phase 0 → Phase 9** với pseudocode thuật toán rõ ràng cho LIDC, LUNA16, `make_splits`, model, loss, train/eval/viz; chuyển Phase 1 & Phase 5 lên **Colab Pro CPU High-RAM** xử lý trực tiếp trên Drive (ghi `.h5` ở `/content/` rồi copy 1 lần sang Drive → 0 giờ upload từ local) | ✅ (v2.0) |
-
-## H. Thử nghiệm độ nhạy đề xuất (Phase 8b — tùy chọn)
-
-Chỉ chạy nếu kết quả Phase 7/8 lệch nhiều hoặc còn dư compute. Mỗi thử nghiệm là 1 run trên LUNA16 với `caaf_hausdorff`.
-
-| ID | Điểm mơ hồ | Thử nghiệm | Chi phí |
-|---|---|---|---|
-| S1 | B1 (cách chia) | `SPLIT_MODE="slice"` → `data/processed_s1_slice/luna16/` | 1 run + 1 bộ `.h5` |
-| S2 | E3 (checkpoint) | Evaluate cả `last.pt` và `best.pt` (`CKPTS=["last", "best"]`) | 0 GPU train |
-| S3 | A9 (gradient Hausdorff) | `loss.hausdorff_mode=bidir_soft` (hoặc `karimi_sq`, phạt cả FN) | 1 run |
-| S4 | A3 (decoder) | Thay Attention Module ở decoder bằng AAF | 1 run + thêm mã |
-| S5 | B7 (tâm patch) | `center_jitter_px: 8` → `data/processed_s5_jitter/luna16/` | 1 run + 1 bộ `.h5` |
-
-Nếu kết quả bám sát bài báo ở Phase 7 thì có thể bỏ toàn bộ mục H. Nếu lệch nhiều thì ưu tiên S2 → S1 → S3.
+| **S2** | `E3` (`last.pt` vs `best.pt`) | Chạy `11_colab_evaluate.ipynb` với `CKPTS = ["last", "best"]` | **0,05 unit** (~2 phút, không train lại) |
+| **S3** | `N2 / A9` (`bidir_soft` vs `soft_pg_detach_gp` vs `karimi_sq`) | `--set loss.hausdorff_mode=soft_pg_detach_gp` (đối chứng với chuẩn mới `bidir_soft`) | **~0,6 unit** (~18 phút) |
+| **S1** | `B1` (Chia theo bệnh nhân vs chia theo lát có rò rỉ) | `SPLIT_MODE = "slice"` $\to$ `data/processed_s1_slice/luna16/` | **~0,6 unit** (~18 phút) |
+| **S6** | `N3` (`StepLR` vs `ReduceLROnPlateau` theo dấu vết Fig. 2) | `--set train.scheduler.name=plateau` | **~0,6 unit** (~18 phút) |
+| **S5** | `B7 / N1` (Cắt dịch tâm `center_jitter_px: 8` kiểu BCBIC) | `center_jitter_px: 8` $\to$ `data/processed_s5_jitter/luna16/` | **~0,6 unit** (~18 phút) |
+| **S4** | `A3` (`AttentionModule` vs `AAF` ở Decoder) | Bật nhánh thử nghiệm AAF trong decoder (nếu cần) | **~0,7 unit** (~20 phút + thêm code) |

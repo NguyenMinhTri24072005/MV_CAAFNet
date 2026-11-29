@@ -1,223 +1,240 @@
-# PLAN — Kế hoạch phục dựng mã nguồn CAAF-ResUNet
+# PLAN — Lộ trình tổng thể phục dựng CAAF-ResUNet (Niên luận ngành KHMT — CT208E)
 
 | Mục | Giá trị |
 |---|---|
-| Đặc tả kỹ thuật | `docs/PLANNING/SPECS.md` (tổ chức 1-1 theo **Phase 0 → Phase 9** + Phụ lục A–C) |
-| Lý do của các quyết định | `docs/SPEC_REVIEW.md` |
-| Sổ điểm mơ hồ | `docs/PLANNING/OPEN_ISSUES.md` |
-| Phiên bản | **v2.1 — 2026-11-21** (đồng bộ 1-1 với `SPECS.md` v2.1: chạy khảo sát & tiền xử lý trên **Colab Pro CPU High-RAM trực tiếp trên Google Drive**; cập nhật đường dẫn dữ liệu thô chuẩn trong `data/raw/{LIDC-IDRI,LUNA16}`) |
-
-## Mục tiêu
-
-1. Viết lại toàn bộ mã nguồn theo bài báo: mô hình CAAF-ResUNet, 3 boundary loss, pipeline dữ liệu LIDC-IDRI (DICOM-SEG) & LUNA16 (`.mhd` + DICOM-SEG), train/evaluate/thống kê/hình.
-2. Tái lập **Table 5, 6, 7** và **Figure 2, 3** trên LUNA16 và LIDC-IDRI. Riêng Table 9/A1 (MEF-PN35) không làm được vì là dữ liệu nội bộ.
-3. Mọi giả định được ghi lại. Mọi kết quả truy vết được về commit và config cụ thể.
-
-## Tiêu chí thành công
-
-Đây là mục tiêu, không phải cam kết, vì bài báo thiếu nhiều chi tiết.
-
-| Loại | Tiêu chí |
-|---|---|
-| **Định tính** (bắt buộc) | (a) Hausdorff ≥ Sobel > Laplacian về Dice trên LUNA16. (b) CAAF > PCAM-static với p < 0.05 (paired t-test, 1.200 patch). (c) Mean w2 > w1 (AAC ưu tiên CA). (d) CAAF-Hausdorff > baseline ResUNet++. |
-| **Định lượng** (mong muốn) | Dice của từng ô trong Table 5–7 lệch không quá **±3 điểm %** so với bài báo. *Ngưỡng ±3 do nhóm tự đặt, bài báo không có cơ sở cho con số này.* |
-| **Kỹ thuật** (bắt buộc) | Toàn bộ `pytest` pass; mọi run có `config_resolved.yaml` và `commit.txt`; tập test cố định 1.200 patch mỗi bộ; 0% rò rỉ bệnh nhân. |
-
-## Phân bố nơi chạy (Colab-first, không upload dữ liệu lớn từ local)
-
-| Nơi | Việc |
-|---|---|
-| **Local Windows** (CPU i3, 20 GB RAM, Python 3.12.10) | Phase 0, 2; viết mã Phase 1–9; chạy `pytest` nhẹ (`test_config`, `test_ct_utils`); debug thử `--limit 3` nếu cần; `git push` lên GitHub; xem `reports/` mirror về từ Drive |
-| **Colab Pro (CPU High-RAM)** | **Phase 1 (khảo sát & lập `data/index/`)** và **Phase 5 (tiền xử lý LUNA16 & LIDC, chia tập, đóng gói `.h5` qua `/content/` rồi copy 1 lần sang Drive)** |
-| **Colab Pro (GPU)** | Phase 3–4 (`pytest` mô hình/loss/metric), Phase 6, 7, 8, 8b, 9 |
+| Đề tài | Phục dựng & Kiểm chứng mô hình **CAAF-ResUNet** (*Medicina* 2025, 61, 1126) cho phân đoạn nốt phổi trên ảnh CT (LUNA16 & LIDC-IDRI) |
+| Học phần | Niên luận ngành Khoa học máy tính (`CT208E`) — Trường CNTT&TT, Đại học Cần Thơ |
+| Đặc tả kỹ thuật | `docs/PLANNING/SPECS.md` (**v3.0** — ánh xạ 1-1 theo từng Phase + Phụ lục A, B, C) |
+| Sổ điểm mù kỹ thuật | `docs/PLANNING/OPEN_ISSUES.md` (**v3.0** — gồm `A*–G*` và **9 điểm mù mới `N1–N9`**) |
+| Phiên bản | **v3.0 — 2026-11-29** (cập nhật theo đúng trạng thái mã nguồn thực tế, cấu hình máy Local `i3-1005G1 / 20GB RAM / SSD+HDD`, ngân sách **160 Colab Pro Compute Units**, chuẩn `tqdm + ETA`, hệ thống Cổng Checkpoint và phân công `Claude Code` / `Gemini` / `Sinh viên`) |
 
 ---
 
-## Phase 0 — Môi trường và repo (Local)
+## 1. Kiểm kê hiện trạng dự án (Baseline Audit trước khi vào bước dữ liệu)
 
-| # | Việc | Ghi chú |
+Khác với bản kế hoạch cũ cách đây 1 tuần (viết khi kho mã mới chỉ là khung trống), hiện trạng thực tế của kho mã nguồn tại ổ SSD `E:\COMPUTER SCIENCE\NAM4_HK1_(2026-2027)\CT208E\MV_CAAFNet` như sau:
+
+| Hạng mục | Trạng thái hiện tại | Đánh giá mức độ hoàn thiện |
 |---|---|---|
-| 0.1 | **Tạo lại `.venv` bằng Python 3.12.10** | `.venv` hiện tại là Python 3.13.12, không khớp `.python-version`. Khuyến nghị đặt venv ở ổ cục bộ ngoài `D:\GG_1` (hoặc xóa `.venv` cũ rồi chạy `uv venv --python 3.12.10`) để tránh Google Drive Desktop đồng bộ hàng nghìn file nhỏ. |
-| 0.2 | Tách `requirements.txt` thành `requirements-local.txt` và `requirements-colab.txt` (`SPECS` §0.1); cài bản local | **Không** cần `pylidc` / `SQLAlchemy<2` / `numpy<2` vì đọc trực tiếp IDC DICOM-SEG bằng `pydicom` + `SimpleITK`. |
-| 0.3 | Bổ sung `.gitignore`: `.venv/`, `desktop.ini`, `data/`, `experiments/`, `*.pt`, `*.h5`, `*.npz`, `.ipynb_checkpoints/` | Thư mục nằm trong `D:\GG_1` (mirror Drive) nên có `desktop.ini`. |
-| 0.4 | `git init`, commit khung; tạo repo GitHub **private**; push | Token lưu trong **Colab Secrets** (`GH_TOKEN`), dùng qua `GIT_ASKPASS`, không in ra output. |
-| 0.5 | Tạo `src/__init__.py`, `notebooks/`; thay `scripts/colab_setup.ipynb` bằng bộ 5 notebook Colab (`SPECS` Phụ lục B); dọn các `scripts/run_*.sh` cũ | Khớp CLI Phụ lục A. |
-| 0.6 | Cập nhật `configs/base.yaml`, 10 config thực nghiệm và tạo `configs/data.yaml` (`SPECS` §0.3) | Trỏ đúng `MV_CAAFNet/data/raw/LIDC-IDRI` và `MV_CAAFNet/data/raw/LUNA16`; đổi `loss: <str>` thành `loss: {name: ...}`; thêm `dataset: null`, `hausdorff_mode`, `att_sigmoid`. |
-
-**Hoàn thành khi**: Python 3.12.10 chạy sạch `import numpy, scipy, h5py, pydicom, SimpleITK, yaml`; repo đã push lên GitHub; Colab clone được bằng `GH_TOKEN` và thấy sẵn `data/raw/{LIDC-IDRI, LUNA16}` trên Drive.
+| **Môi trường Local & Git** | `.venv` Python `3.12.10` trên SSD `E:\`, đã tách `requirements-{local,colab}.txt`, có `configs/paths.yaml`, push GitHub private | **95%** — rất sạch; đã tách khỏi đồng bộ tự động Google Drive Desktop |
+| **Mã nguồn lõi (`src/`)** | Đã viết đầy đủ `utils.py`, `models/*`, `losses/*`, `metrics.py`, `data/*`, `train.py`, `evaluate.py`, `stats_test.py`, `report.py`, `visualize.py` (~4.200 dòng Python, tiếng Việt chuẩn) | **92%** — kiến trúc phần mềm rất tốt; cần bổ sung gói **Hardening Phase 0B** (`tqdm + ETA`, lấp điểm mù `N1–N9`, `caaf_dice.yaml`) |
+| **Kiểm thử tự động (`tests/`)** | 12 tệp kiểm thử (`306 passed, 25 skipped` trên Local `.venv`, gồm cả hợp đồng AST `test_notebooks_contract.py`) | **95%** — 25 bài test `torch` đang skip trên Local sẽ được chạy nghiệm thu trên Colab GPU |
+| **5 Colab Notebooks** | Đã có `00`, `01`, `10`, `11`, `12` tại `notebooks/` + `Unzipping_datasets.ipynb` | **88%** — cần đổi metadata GPU mặc định từ `A100 High-RAM` sang `L4/T4 Standard` và gắn cơ chế tự ngắt phiên tránh đốt oan Compute Units |
+| **Dữ liệu & Thực nghiệm** | Bản gốc nằm tại `D:\GG_1\...\DATASET\{LIDC-IDRI, LUNA16}` (233 GB) và bản nén trên Google Drive. **Chưa chạy Index, Preprocess, Split, Pack `.h5`, Train, Eval** | **0% chạy thực tế** — bắt đầu thực thi ngay sau khi hoàn tất **Phase 0B** |
 
 ---
 
-## Phase 1 — Khảo sát dữ liệu & Lập chỉ mục (Colab Pro CPU High-RAM) — *cổng quyết định*
+## 2. Chiến lược Nền tảng & Dự toán Ngân sách `160 Colab Compute Units`
 
-Dữ liệu thô đã kiểm chứng nằm sẵn trong `data/raw/` (tự đồng bộ Google Drive qua `D:\GG_1`):
-- LIDC-IDRI (IDC DICOM-SEG): `data/raw/LIDC-IDRI` (1.010 bệnh nhân, 1.018 `CT_*` scan, các thư mục `SEG_*/*.dcm`).
-- LUNA16: `data/raw/LUNA16` (`subset0..9/*.mhd/.raw`, 888 scan, `annotations.csv` 1.186 nốt / 601 scan).
+### 2.1 Nguyên tắc chọn nền tảng tối ưu theo đặc thù phần cứng
 
-| # | Việc | Spec |
+1. **Tại sao xử lý dữ liệu thô (Phase 1 & Phase 5) nên ưu tiên chạy trên Máy Local (`D:\` HDD $\to$ `E:\` SSD) thay vì Google Drive FUSE?**
+   - `LIDC-IDRI` có **267.852 tệp nhỏ (< 1 MB)**. Giải nén và đọc 267.852 tệp qua Google Drive FUSE trên Colab mất **6–15+ giờ**, rất dễ dính lỗi `Input/output error` (khóa quota Drive 24h) và tiêu tốn vô ích 15–30 Compute Units.
+   - Trong khi đó, dữ liệu gốc **đã nằm sẵn trên ổ `D:\` của máy bạn** (quét toàn bộ cây thư mục chỉ mất 82 giây). Tiền xử lý thực chất chỉ là đọc tuần tự từng ca CT vào RAM (mỗi ca ~200 MB, quá nhẹ so với **20 GB RAM** hiện có) + cắt mảng 2D bằng NumPy/SciPy. Chỉ cần giới hạn `--workers 2` (để đầu đọc cơ học HDD 5200rpm không bị giật seek) và ghi đầu ra `.h5` sang SSD `E:\`, máy `i3-1005G1` hoàn thành trọn vẹn với **chi phí = 0,0 Compute Units**! Tổng dung lượng toàn bộ các tệp `.h5` sau đóng gói của cả 2 bộ dữ liệu chỉ nặng **~500 – 600 MB**, upload lên Google Drive trong **2–3 phút**!
+   - *(Phương án dự phòng Colab SSD-Batch vẫn được đặc tả đầy đủ trong `SPECS.md` §5.8 nếu bạn muốn chạy trên Colab CPU mà không chạm vào Drive FUSE).*
+
+2. **Tại sao Huấn luyện (Phase 6 → Phase 9) nên chọn GPU `L4` (hoặc `T4 + AMP`) ở chế độ `Standard RAM`, TUYỆT ĐỐI tránh `A100 High-RAM`?**
+   - Đầu vào của `CAAF-ResUNet` là patch nhỏ `64×64` (~6,6M tham số), toàn bộ `.h5` nạp vào RAM chỉ tốn **~0,5 GB RAM**, và `batch_size = 16` chỉ chiếm **~2,5 – 3,5 GB VRAM** $\Rightarrow$ bật `High-RAM` không tăng thêm tốc độ nhưng tốn thêm Compute Units mỗi giờ.
+   - Với batch nhỏ `16 × 1 × 64 × 64` kèm bước tính `pred_edt` trên CPU (~2,5–3,5 ms/batch), GPU `A100` (~5,5–6,5 units/giờ) bị nghẽn bởi điều phối CPU/Python nên chỉ nhanh hơn `L4` (~1,8–2,2 units/giờ) khoảng `1,3–1,5×` nhưng **đốt Compute Units gấp `~3×`**! Do đó, **`L4 Standard RAM`** là lựa chọn số 1 (và **`T4 Standard RAM` bật `--amp`** là lựa chọn số 2 cực kỳ tiết kiệm khi Colab hết L4).
+
+### 2.2 Bảng dự toán Thời gian & Compute Units cho toàn bộ dự án
+
+| Giai đoạn | Nội dung thực hiện | Nền tảng tối ưu | Thời gian ước tính | Tiêu thụ Compute Units | Số dư còn lại (từ 160) |
+|---|---|---|---|---:|---:|
+| **Phase 0B** | Nâng cấp code: gắn `tqdm + ETA`, lấp 9 điểm mù `N1–N9`, thêm `caaf_dice.yaml`, chạy `pytest` local | **Local SSD `E:\`** (CPU i3) | 45 – 60 phút | **0,0** | **160,0** |
+| **Phase 1** | Lập chỉ mục `build_index` + Khảo sát phân bố LIDC/LUNA16 + Kiểm tra chồng ảnh 5 scan & chốt `data.yaml` | **Local** (`D:\` $\to$ `E:\`, `--workers 2`) *(Dự phòng: Colab CPU)* | 15 – 25 phút | **0,0** *(hoặc ~0,3)* | **160,0** |
+| **Phase 5A** | Tiền xử lý **LUNA16** (601 scan dương tính) + `make_splits` + `pack_h5` $\to$ upload ~200 MB `.h5` lên Drive | **Local** (`D:\` $\to$ `E:\`, `--workers 2`) | 25 – 40 phút | **0,0** | **160,0** |
+| **Phase 6** | Chạy `pytest` đầy đủ (cả 25 test `torch`) + Đo tham số/VRAM/EDT + Smoke test 11 configs + Overfit 1 batch + Test `--resume` | **Colab GPU `T4` / `L4`** (Standard RAM) | 25 – 35 phút | **~1,0** | **159,0** |
+| **Phase 7** | **2 Run kiểm chứng Cổng quyết định** trên LUNA16 (100 epoch/run): `baseline_resunetpp` & `caaf_hausdorff` + Eval | **Colab GPU `L4`** (Standard RAM) | 35 – 45 phút | **~1,5** | **157,5** |
+| **Phase 8A** | **Hoàn tất trọn bộ LUNA16** (10 run × 100 epoch: `caaf_{sobel,laplacian,dice}`, `pcam_{sobel,laplacian,hausdorff,dice}`, `pa`, `ca` + 2 seeds phụ `s7, s123`) | **Colab GPU `L4`** (`RUN_QUEUE` + tự ngắt runtime) | 2,8 – 3,5 giờ | **~6,5** | **151,0** |
+| **Phase 5B** | Tiền xử lý **LIDC-IDRI** (~883 scan có SEG) + `make_splits` + `pack_h5` $\to$ upload ~320 MB `.h5` lên Drive | **Local** (`D:\` $\to$ `E:\`, `--workers 2`, chạy nền có `_DONE`) *(hoặc Colab SSD-Batch)* | 1,5 – 2,5 giờ *(hoặc 25p Colab)* | **0,0** *(hoặc ~1,5)* | **151,0** |
+| **Phase 8B** | **Hoàn tất bộ LIDC-IDRI** (5 run chính: `caaf_{hausdorff,sobel,laplacian,dice}`, `pcam_dice` + 3 run tùy chọn Table 6 `pcam_{sobel,laplacian,hausdorff}` = 8 run × 100 epoch) | **Colab GPU `L4`** (`RUN_QUEUE` + tự ngắt runtime) | 3,5 – 4,5 giờ | **~8,5** | **142,5** |
+| **Phase 8C** | *(Tùy chọn)* **Thử nghiệm độ nhạy `S2, S3, S1, S6`** trên LUNA16 để viết sâu chương Bàn luận Niên luận | **Colab GPU `L4`** | 1,0 – 1,3 giờ | **~2,5** | **140,0** |
+| **Phase 9** | Evaluate toàn bộ (`last` + `best`), Paired t-test, xuất bảng Table 5–7, vẽ Figure 2, Figure 3, lọc C1–C5 vẽ Diffmap + Grad-CAM 3 tầng | **Colab GPU `T4` / `L4`** | 30 – 45 phút | **~1,2** | **138,8** |
+| **Dự phòng** | Hao hụt khởi tạo phiên / chạy lại nếu điều chỉnh siêu tham số (~25% biên an toàn) | Colab Pro | — | **~5,2** | **~133,6** |
+| **TỔNG KẾT** | **Phục dựng hoàn chỉnh 100% bài báo trên cả 2 bộ dữ liệu + Ablation mở rộng** | **Hybrid Local + Colab L4** | **~11 – 14 giờ máy** | **~21 – 26,5 Units** | **Còn dư > 133 Units!** |
+
+---
+
+## 3. Phân công Nhiệm vụ Đa tác tử (`Claude Code` vs `Gemini` vs `Sinh viên`)
+
+Để tận dụng tối đa gói công cụ bạn đang có, dự án áp dụng mô hình **3 vai trò chuyên môn hóa**:
+
+| Vai trò | Công cụ / Con người | Thế mạnh cốt lõi & Trách nhiệm chính |
 |---|---|---|
-| 1.1 | Viết `src/data/build_index.py` (chỉ đọc **header** `stop_before_pixels=True`) và chạy qua `notebooks/00_colab_data_survey.ipynb` trên **Colab CPU High-RAM** → tạo `data/index/{ct_scans.csv, seg_index.csv, luna16_scans.csv, index_summary.json}` trên Drive | §1.2 |
-| 1.2 | Kiểm tra tính toàn vẹn: 100% tệp `SEG` parse được `Nodule <K>` (hoặc xử lý ca dị biệt); 601/601 `series_uid` dương tính của LUNA16 đều có `SEG` trong `seg_index.csv`; kiểm tra 8 bệnh nhân LIDC có 2 scan | §1.1, §1.3 |
-| 1.3 | Thống kê LIDC: số bệnh nhân, số scan, số cụm nốt theo `n_readers ∈ {1,2,3,4}`, phân bố `diameter_mm` (3D vs max-2D), diện tích mask theo lát | §1.3 |
-| 1.4 | Ước lượng tổng số patch LIDC theo `min_readers ∈ {1,2,3,4}` và `min_mask_area_px ∈ {1,5,10}` → chọn cấu hình gần **15.128** (13.928 + 1.200) nhất | §1.3 (B3, B6) |
-| 1.5 | **B15**: Kiểm tra ánh xạ tọa độ + khớp cụm DICOM-SEG ↔ `annotations.csv` trên **toàn bộ 888 scan / 1.186 nốt LUNA16** (tỉ lệ khớp 1-1, số ca 0-khớp/đa-khớp, số scan có `Direction`/`IOP` khác đơn vị); vẽ chồng mask lên `.mhd` ở **5 scan** (gồm ca `Direction != I` nếu có) để kiểm tra bằng mắt | §1.3, §5.3 |
-| 1.6 | **B8**: đếm tỉ lệ patch có `n_other_nodules > 0` (< 2% thì giữ `include_other_nodules: true`, cao hơn thì ghi chú vào README) | §1.3 |
-| 1.7 | **B9, B10**: histogram HU trong mask trên mẫu 50 scan (chọn `[-1000, 400]` vs `[-1000, 150]`); thống kê `spacing_x/y` (giữ `resample_mm: null` nếu đa số < 1 mm) | §1.3 |
-| 1.8 | **B17**: thống kê tỉ lệ patch có `touches_border = True` (nốt vượt 64×64 khi `resample_mm: null`) | §1.3 |
-
-**Hoàn thành khi**: `data/index/` đã lưu trên Drive; đã chốt `min_readers`, `clevel`, `min_mask_area_px`, `include_other_nodules`, `hu_window`, `resample_mm` trong `configs/data.yaml` (cập nhật B3–B17 trong `OPEN_ISSUES.md`); ánh xạ LUNA16 đạt tỉ lệ khớp cao và đã xác minh bằng mắt 5 scan.
-
-**Cổng quyết định**: nếu số patch lệch > 20% so với Table 4 thì ghi nguyên nhân vào `README.md` rồi mới đi tiếp (không cố ép số).
+| **Kiến trúc sư & Kiểm toán khoa học (`GEMINI`)** | **Gemini AI Pro** (trong Antigravity) | Ngữ cảnh rộng + đọc trực tiếp ảnh y khoa/đồ thị: (1) Thiết kế & duy trì `PLAN.md`, `SPECS.md`, `OPEN_ISSUES.md`; (2) Duyệt **Cổng Checkpoint (`CP`)** qua log & ảnh trực quan (kiểm tra mask chồng lát CT ở `CP-1`, lưới 32 patch ở `CP-5`, đường cong hội tụ & trọng số `w1/w2` ở `CP-7`, Grad-CAM & bảng thống kê ở `CP-9`); (3) Chẩn đoán nguyên nhân toán học nếu kết quả lệch và hỗ trợ viết thuyết minh Niên luận. |
+| **Kỹ sư Thực thi Mã nguồn & Kiểm thử (`CLAUDE`)** | **Claude Code Pro** (Opus) | Chỉnh sửa đa tệp chính xác, tuân thủ chặt `CLAUDE.md` và hợp đồng AST: (1) Thực thi trọn gói **Phase 0B** (gắn `tqdm + ETA` đồng bộ, cập nhật `bidir_soft`, `caaf_dice.yaml`, `center_mode`, `drop_last`, `scheduler`, auto-disconnect notebook); (2) Viết & chạy `pytest` đảm bảo 0 lỗi hồi quy; (3) Sửa bug cục bộ nhanh nếu phát sinh lỗi runtime trên Colab. |
+| **Chủ nhiệm Đề tài & Vận hành Thực nghiệm (`SINH VIÊN`)** | **Bạn (User)** | Điều phối trung tâm & kiểm chứng thực địa: (1) Quản lý `git commit / push`, `GH_TOKEN`, theo dõi số dư Compute Units; (2) Khởi chạy các lệnh tiền xử lý Local (`D:\` $\to$ `E:\`), upload `.h5` (~550 MB) lên Google Drive; (3) Vận hành Colab Notebooks (`10`, `11`, `12`) trên GPU `L4/T4`, dán kết quả tại mỗi Cổng `CP` cho `GEMINI` kiểm toán, chọn ca lâm sàng tiêu biểu `C1–C5` và viết báo cáo cuối kỳ. |
 
 ---
 
-## Phase 2 — Hạ tầng chung (Local)
+## 4. Kế hoạch chi tiết từng Giai đoạn & Hệ thống Cổng Checkpoint (`CP`)
 
-| # | Việc | Spec |
-|---|---|---|
-| 2.1 | `src/utils.py`: `load_config` (base + deep-merge + `--set`, khóa lạ → `KeyError`), `add_common_args`, `add_train_shortcuts` (11 cờ tắt), `apply_overrides`, `make_run_name` (tất định, loại `seed` khỏi hash), `seed_everything`, `get_logger`, `save_checkpoint`/`load_checkpoint` (atomic, lazy torch import, `weights_only=False`), `git_commit` | §2.1 |
-| 2.2 | `tests/test_config.py` | §2.2, Phụ lục C |
+### Phase 0B — Cứng hóa Mã nguồn, Tích hợp Điểm mù `N1–N9` & Thanh tiến trình `tqdm + ETA` (Local)
 
-**Hoàn thành khi**: `pytest tests/test_config.py` pass ngay trên máy local (không cần torch).
+> **Mục tiêu**: Hoàn thiện 100% các nâng cấp kỹ thuật v3.0 trên máy Local trước khi chạm vào dữ liệu thật, đảm bảo mọi lệnh chạy đều có thanh tiến trình + đồng hồ ước lượng thời gian hoàn thành (ETA) và bảo vệ ngân sách Colab.
+
+| Mã việc | Nội dung công việc chi tiết | Phụ trách | Nền tảng | Ước tính |
+|---|---|---|---|---|
+| **0B.1** | Tạo `configs/caaf_dice.yaml` (`caaf_resunet + adaptive + dice` — giải quyết **`N1`**); cập nhật `T7_CONFIGS` trong `src/report.py` và danh sách config trong `tests/test_shapes.py`. | `CLAUDE` | Local | 10 phút |
+| **0B.2** | Cập nhật `configs/base.yaml`: đổi mặc định `loss.hausdorff_mode: bidir_soft` (**`N2`**), thêm `model.shortcut_kernel: 3` (**`N4`**) và `train.progress_bar: true`; cập nhật `src/models/blocks.py` nhận `shortcut_kernel ∈ {1, 3}` và `src/train.py` nhận thêm `scheduler.name ∈ {"steplr", "plateau", "cosine"}` (**`N3`**). | `CLAUDE` | Local | 15 phút |
+| **0B.3** | Cập nhật `configs/data.yaml` & `src/data/preprocess_lidc.py`: thêm `common.center_mode: "3d"` (`"3d" \| "2d"`, **`N6`**) và `lidc.diameter_metric: "3d"` (`"3d" \| "2d"`, **`N7`**); cập nhật `src/data/dataset.py::make_loaders` bật `drop_last` an toàn khi `len(train_ds) % batch_size == 1` (**`N8`**). | `CLAUDE` | Local | 15 phút |
+| **0B.4** | **Chuẩn hóa `tqdm + ETA` toàn hệ thống (`SPECS` §0.4)**: gắn thanh tiến trình có tốc độ & ETA vào (a) quét `.mhd` trong `build_index.py`, (b) `merge_by_scan` trong `preprocess_lidc.py`, (c) vòng lặp EDT & sao chép file kèm MB/s trong `pack_h5.py`, (d) batch bar gọn (`leave=False`, `mininterval=2.0`) + **Rolling Epoch ETA** (`ETA còn XXp YYs`) trong `train.py`, (e) `predict` trong `evaluate.py`, (f) `plot_gradcam` trong `visualize.py`. | `CLAUDE` | Local | 20 phút |
+| **0B.5** | Bổ sung script nhẹ `tools/local_survey_and_prep.py` (hoặc tài liệu lệnh chuẩn trong `CLAUDE.md`) để chạy khảo sát Phase 1 trực tiếp trên Local (`D:\` $\to$ `E:\`) xuất ra cùng bộ báo cáo & ảnh như `00_colab_data_survey.ipynb`. | `CLAUDE` | Local | 15 phút |
+| **0B.6** | Tối ưu 5 Notebooks (`notebooks/*.ipynb`): đổi metadata `"gpuType"` từ `"A100"`/`"hm"` sang `"L4"` Standard RAM (**`N9`**), thêm hiển thị thời gian + tốc độ copy `.h5` và cell cuối tự động `drive.flush_and_unmount()` + `runtime.unassign()` (bật/tắt qua biến an toàn mà vẫn giữ nguyên hợp đồng `test_notebooks_contract.py` / cập nhật đồng bộ Phụ lục B nếu thêm biến). | `CLAUDE` | Local | 15 phút |
+| **0B.7** | Cập nhật `CLAUDE.md` đồng bộ v3.0; viết bổ sung unit tests cho `bidir_soft` mặc định, `caaf_dice`, `center_mode`, `drop_last`, `scheduler`; chạy `.venv\Scripts\pytest.exe -q`. | `CLAUDE` $\to$ `GEMINI` review | Local | 10 phút |
+| **0B.8** | Kiểm tra `git diff`, commit và `git push origin main`. | `SINH VIÊN` | Local | 5 phút |
+
+- **Cổng kiểm soát `CP-0B` (Bắt buộc vượt qua trước Phase 1)**:
+  - **Tiêu chí ĐẠT**: Toàn bộ `pytest -q` trên Local xanh 100% (> 315 passed, 0 failed); đủ 11 tệp config thực nghiệm; chạy thử `--help` của cả 10 CLI script sạch lỗi.
+  - **Người duyệt**: `GEMINI` kiểm tra diff cấu hình + `SINH VIÊN` xác nhận push GitHub thành công.
 
 ---
 
-## Phase 3 — Mô hình (Viết ở Local, chạy `pytest` trên Colab Pro GPU)
+### Phase 1 — Lập chỉ mục & Khảo sát dữ liệu thực địa (`build_index` + Survey Gate)
 
-| # | Tệp | Spec | Test |
+> **Mục tiêu**: Quét header một lần duy nhất cho cả hai bộ dữ liệu, đo đạc thực nghiệm các điểm mù `N1, N6, N7, B3–B17` và chốt cứng `configs/data.yaml`.
+> **Nền tảng khuyến nghị**: **Máy Local** đọc từ `D:\GG_1\COMPUTER SCIENCE\NAM4_HK1_(2026-2027)\CT208E\DATASET\{LIDC-IDRI, LUNA16}`, xuất chỉ mục vào `E:\...\MV_CAAFNet\data\index`, tốn **0 Compute Units** (~15–25 phút). *(Nhánh phụ: `00_colab_data_survey.ipynb` trên Colab CPU nếu đã giải nén sẵn trên Drive).*
+
+| Mã việc | Nội dung công việc chi tiết | Phụ trách | Nền tảng | Ước tính |
+|---|---|---|---|---|
+| **1.1** | Chạy `python -m src.data.build_index` với `--workers 2` trỏ vào `D:\GG_1\...\DATASET\{LIDC-IDRI, LUNA16}` $\to$ sinh `ct_scans.csv`, `seg_index.csv`, `luna16_scans.csv`, `index_summary.json` (có thanh `tqdm` + ETA). | `SINH VIÊN` | Local (0 unit) | 5 – 8 phút |
+| **1.2** | Chạy khảo sát định lượng: (a) Kiểm tra 1.018 CT scan LIDC, 888 scan / 1.186 nốt LUNA16, 0 lỗi `ref_in_patient_ct`; (b) Bảng đếm lát LIDC theo `min_readers ∈ {1..4}` × `min_mask_area_px ∈ {1,5,10}` × `min_diameter_mm ∈ {0.0, 3.0}` (**`N7`**); (c) Tỉ lệ khớp 1-1 `annotations.csv` của LUNA16 và đối chiếu số lượng patch LUNA16 chuẩn vs toàn bộ SEG (**`N1`**). | `SINH VIÊN` | Local (0 unit) | 8 – 12 phút |
+| **1.3** | Xuất ảnh chồng mask consensus lên lát `.mhd` cho **5 scan LUNA16** (ưu tiên scan có `Direction != I`), kèm histogram HU trong mask của 50 scan mẫu (`B9`), phân bố `PixelSpacing` (`B10`), độ lệch tâm `3d vs 2d` (**`N6`**) và tỉ lệ `touches_border` (`B17`). | `SINH VIÊN` | Local (0 unit) | 5 phút |
+| **1.4** | Gửi `index_summary.json`, bảng thống kê và 5 ảnh chồng mask cho `GEMINI` kiểm toán; chốt các khóa cuối cùng vào `configs/data.yaml`, cập nhật trạng thái `🟡 → ✅` trong `OPEN_ISSUES.md`, commit + push + upload thư mục nhẹ `data/index/` (~3 MB) lên Google Drive. | `GEMINI` + `SINH VIÊN` | Local $\to$ Drive | 10 phút |
+
+- **Cổng kiểm soát `CP-1` (Data Decision Gate)**:
+  - **Tiêu chí ĐẠT**:
+    1. `luna16`: đủ `888` scan, `1.186` nốt, tỉ lệ khớp 1-1 với `DICOM-SEG` **$\ge 95\%$**; 5 ảnh chồng mask trùng khít hoàn toàn với nốt thật trên ảnh CT (không lật/lệch trục).
+    2. `lidc`: đủ `1.018` scan; chọn được tổ hợp `(min_readers, min_diameter_mm, min_mask_area_px)` hợp lý và giải trình rõ số lượng mẫu.
+    3. Chốt dứt điểm `hu_window`, `resample_mm`, `center_mode`, `include_other_nodules` trong `configs/data.yaml`.
+  - **Xử lý nếu KHÔNG ĐẠT**: Nếu phát hiện bất kỳ scan nào có `Direction != I` bị lệch mask trên ảnh chồng $\to$ giao `CLAUDE` kiểm tra lại phép biến đổi `world_to_voxel_batch` trước khi qua Phase 5.
+
+---
+
+### Phase 5A — Tiền xử lý, Chia tập & Đóng gói `.h5` cho **LUNA16** (Ưu tiên số 1)
+
+> **Chiến lược cuốn chiếu thông minh**: Làm xong trọn vẹn dữ liệu **LUNA16** trước để kiểm chứng toàn bộ luồng GPU (Phase 6 $\to$ Phase 7 $\to$ Phase 8A) trước khi dành 2 giờ xử lý bộ lớn LIDC-IDRI!
+
+| Mã việc | Nội dung công việc chi tiết | Phụ trách | Nền tảng | Ước tính |
+|---|---|---|---|---|
+| **5A.1** | Chạy thử nháp `--limit 5` cho `preprocess_luna16` trên Local để xác nhận tốc độ đọc `.mhd` trên HDD `D:\`, định dạng output và thanh `tqdm` + ETA. | `SINH VIÊN` | Local (0 unit) | 2 phút |
+| **5A.2** | Chạy toàn bộ `python -m src.data.preprocess_luna16` (`--workers 2`, đọc từ `D:\`, ghi `data/interim/luna16` trên SSD `E:\`, có `_DONE` resume). | `SINH VIÊN` | Local (0 unit) | 20 – 30 phút |
+| **5A.3** | Chạy `make_splits` (`--mode patient`, đúng `1.200` test patches, `0%` rò rỉ bệnh nhân) và `pack_h5` $\to$ sinh `data/processed/luna16/{train,val,test}.h5` + `manifest.json` (SHA-256) + vẽ lưới kiểm tra **32 patch**. | `SINH VIÊN` | Local (0 unit) | 3 – 5 phút |
+| **5A.4** | Kiểm toán lưới 32 patch & thống kê `luna16.json`; sau khi duyệt, upload thư mục `data/processed/luna16/` (~180–250 MB) lên Google Drive `DRIVE_ROOT/data/processed/luna16/`. | `GEMINI` duyệt $\to$ `SINH VIÊN` upload | Local $\to$ Drive | 5 phút |
+
+- **Cổng kiểm soát `CP-5A`**:
+  - **Tiêu chí ĐẠT**: `verify_manifest` báo SHA-256 `OK` 100%; `test.h5` có đúng `1.200` mẫu; `patient_overlap == {train_val: 0, train_test: 0, val_test: 0}`; trên lưới 32 patch, viền đỏ ôm sát nốt phổi, `dist == 0` bên trong mask, `image ∈ [0, 1]`.
+
+---
+
+### Phase 6 — Nghiệm thu Kiểm thử GPU, Smoke Test 11 Configs & Sanity Overfit (Colab GPU)
+
+| Mã việc | Nội dung công việc chi tiết | Phụ trách | Nền tảng | Ước tính |
+|---|---|---|---|---|
+| **6.1** | Mở `10_colab_train.ipynb` trên **Colab GPU `T4` hoặc `L4` (Standard RAM)**: chạy `RUN_PYTEST = True` (nghiệm thu toàn bộ > 330 unit tests kể cả 25+ bài test `torch`) + `LOG_MODEL_PARAMS = True` (xuất `reports/model_params.md`, đo VRAM đỉnh batch 16 và tỷ trọng thời gian CPU EDT). | `SINH VIÊN` | Colab T4/L4 (**~0,3 unit**) | 8 – 10 phút |
+| **6.2** | Chạy `SMOKE_ALL_CONFIGS = True` (`--max-batches 2 --epochs 2` + `evaluate` cho toàn bộ **11 configs**) và `OVERFIT_STEPS = 150` trên `caaf_hausdorff`. | `SINH VIÊN` | Colab T4/L4 (**~0,4 unit**) | 10 – 12 phút |
+| **6.3** | Kiểm tra `--resume`: chạy thử 3 epoch ra thư mục nháp, ngắt cell, chạy lại với `--resume --epochs 5` xác nhận nối mượt từ epoch 4 và xóa thư mục nháp; chốt `batch_size` (`16` hoặc `32`) & `amp` dựa trên tốc độ giây/epoch thực tế. | `SINH VIÊN` + `GEMINI` | Colab T4/L4 (**~0,3 unit**) | 8 phút |
+
+- **Cổng kiểm soát `CP-6` (Pipeline Readiness Gate)**:
+  - **Tiêu chí ĐẠT**: 100% `pytest` pass trên GPU (0 failed, 0 skipped); cả 11 config chạy smoke + evaluate không lỗi; **Overfit 1 batch sau 150 bước đạt `Dice > 95%`**; VRAM đỉnh < 12 GB; tỷ trọng thời gian `BoundaryAwareLoss` (Hausdorff EDT) ghi nhận rõ ràng.
+  - **Xử lý nếu KHÔNG ĐẠT**: Nếu Overfit 1 batch < 90% hoặc NaN $\to$ dừng tuyệt đối không train thật, gửi log cho `GEMINI` & `CLAUDE` kiểm tra luồng gradient / chuẩn hóa ảnh.
+
+---
+
+### Phase 7 — 2 Run Kiểm chứng Cổng Quyết định trên LUNA16 (Colab GPU `L4`)
+
+| Mã việc | Nội dung công việc chi tiết | Phụ trách | Nền tảng | Ước tính |
+|---|---|---|---|---|
+| **7.1** | Huấn luyện đủ **100 epoch** cho 2 mốc neo trên LUNA16 (`seed=42`) qua `RUN_QUEUE`: (1) `baseline_resunetpp` và (2) `caaf_hausdorff` (`bidir_soft`). | `SINH VIÊN` | Colab `L4` (**~1,3 units**) | 35 – 40 phút |
+| **7.2** | Chạy `11_colab_evaluate.ipynb` (`CKPTS = ["last", "best"]`) cho 2 run trên và gửi `train_log.csv` + `results.json` cho `GEMINI` phân tích. | `SINH VIÊN` $\to$ `GEMINI` | Colab `L4` (**~0,2 unit**) | 5 phút |
+
+- **Cổng kiểm soát `CP-7` (Scientific Go/No-Go Gate — Quan trọng nhất trước khi chạy hàng loạt)**:
+  - **Tiêu chí ĐẠT**:
+    1. `caaf_hausdorff` vượt rõ rệt `baseline_resunetpp` về Dice (kỳ vọng bài báo: ~`90.88%` vs ~`83.89%`, chấp nhận biên dao động hợp lý `±3–4%` do khác cách chia tập không rò rỉ).
+    2. Đường cong `train_loss` của `caaf_hausdorff` bắt đầu ở vùng `~1.5 – 2.5` và giảm đều về `~0.30 – 0.50` (khớp hình thái Figure 2c).
+    3. Trọng số động `AAC` hội tụ bất đối xứng đúng quy luật bài báo: **`mean_w2 (CA) > mean_w1 (PA)`** (bài báo: `w2 ≈ 0.74, w1 ≈ 0.26`).
+  - **Xử lý nếu KHÔNG ĐẠT**: Nếu `Dice` lệch > 5% hoặc `w1, w2` kẹt cứng ở `(0.5, 0.5)` $\to$ `GEMINI` phân tích `train_log.csv` (`d_pg`, `d_gp`, `empty_pred_frac`, `last` vs `best`), chỉ định thử nghiệm chẩn đoán mục tiêu trước khi mở khóa Phase 8.
+
+---
+
+### Phase 8A — Chạy Ma trận Thực nghiệm đầy đủ trên **LUNA16** (Colab GPU `L4`)
+
+Chia làm **2 phiên `RUN_QUEUE` gọn gàng** (mỗi phiên ~1,5 – 1,8 giờ trên `L4`, tự ngắt runtime khi xong):
+
+| Phiên | Danh sách Run trong `RUN_QUEUE` (`dataset="luna16"`, 100 epoch/run) | Phục vụ Bảng / Mục tiêu | Ước tính (`L4`) |
 |---|---|---|---|
-| 3.1 | `src/models/blocks.py` (`StemBlock`, `ResidualConvModule`, `AttentionModule`, `SEBlock`, `UpSample`) | §3.1 | `test_shapes` |
-| 3.2 | `src/models/aspp.py` (`Conv → ReLU → BN`, tùy chọn `gap`) | §3.2 | `test_shapes` |
-| 3.3 | `src/models/attention.py` (`PAM`, `CAM`, softmax fp32) | §3.3 | `test_shapes`, `test_grad_flow` |
-| 3.4 | `src/models/aac.py` (Alg. 1, Eq. 1–9) | §3.4 | `test_aac` |
-| 3.5 | `src/models/aaf.py` (`pa | ca | static | adaptive`) | §3.5 | `test_aaf_modes` |
-| 3.6 | `src/models/caaf_resunet.py` (`ResUNetFamily`, `build_model`) & `src/models/resunetpp.py` | §3.6 | `test_shapes`, `test_aaf_modes`, `test_grad_flow` |
+| **Phiên 8A.1** (5 runs) | `caaf_sobel_s42`, `caaf_laplacian_s42`, `pcam_sobel_s42`, `pcam_laplacian_s42`, `pcam_hausdorff_s42` | Hoàn tất toàn bộ **Table 5 & Table 6** trên LUNA16 | ~1,6 giờ (**~3,2 units**) |
+| **Phiên 8A.2** (5 runs) | `pa_resunet_s42`, `ca_resunet_s42`, `pcam_dice_s42`, **`caaf_dice_s42`** (*mới — `N1`*), `caaf_hausdorff_s7`, `caaf_hausdorff_s123` *(tổng 6 runs nhẹ, phần lớn không tốn EDT)* | Hoàn tất **Table 7 mở rộng** + **Phương sai 3 Seeds (`s42, s7, s123`)** | ~1,6 giờ (**~3,3 units**) |
 
-**Hoàn thành khi**: mọi test mô hình pass trên Colab (`10_colab_train.ipynb` `RUN_PYTEST=True`); có bảng số tham số 5 biến thể trong `reports/model_params.md`; xác nhận gradient `CAM` ở 64×64 không bão hòa và ghi lại VRAM đỉnh batch 16.
+- **Cổng kiểm soát `CP-8A`**: Đủ **13 thư mục run chuẩn** trong `DRIVE_ROOT/experiments/luna16/`, mỗi thư mục đủ `100` dòng trong `train_log.csv`, có `last.pt` và `best.pt`, cùng mã `commit.txt` cố định.
 
 ---
 
-## Phase 4 — Loss, EDT và Metric (Viết ở Local, chạy `pytest` trên Colab Pro GPU)
+### Phase 5B & Phase 8B — Mở rộng sang bộ dữ liệu đầy đủ **LIDC-IDRI**
 
-| # | Tệp | Spec | Test |
+| Mã việc | Nội dung công việc chi tiết | Phụ trách | Nền tảng | Ước tính |
+|---|---|---|---|---|
+| **5B.1** | Chạy `preprocess_lidc` (`--workers 2`, đọc từ `D:\`, ghi sang SSD `E:\`, có `_DONE` từng scan — có thể chia 2 lần bật máy nếu bận) + `make_splits` (`1.200` test, 0% rò rỉ) + `pack_h5` + kiểm tra lưới 32 patch + upload `data/processed/lidc/` (~320 MB) lên Drive. *(Nếu ổ `E:\` thiếu chỗ trống cho `interim`, đặt `--out-dir` tạm sang một thư mục trên `D:\` rồi `pack_h5` ra `E:\`).* | `SINH VIÊN` $\to$ `GEMINI` duyệt `CP-5B` | Local (**0,0 unit**) | 1,5 – 2,5 giờ |
+| **8B.1** | **Phiên LIDC Chính (5 runs bắt buộc)**: `caaf_hausdorff_s42`, `caaf_sobel_s42`, `caaf_laplacian_s42`, `pcam_dice_s42`, `caaf_dice_s42` (100 epoch/run). | `SINH VIÊN` | Colab `L4` (**~5,2 units**) | ~2,5 giờ |
+| **8B.2** | **Phiên LIDC Mở rộng (3 runs Table 6 trên LIDC — giải quyết mâu thuẫn `A10` của bài báo)**: `pcam_sobel_s42`, `pcam_laplacian_s42`, `pcam_hausdorff_s42`. *(Chỉ chạy khi số dư Compute Units > 50 — theo dự toán lúc này bạn vẫn còn ~145 units nên hoàn toàn dư sức chạy để báo cáo Niên luận dày dặn vượt trội!).* | `SINH VIÊN` | Colab `L4` (**~3,3 units**) | ~1,6 giờ |
+
+- **Cổng kiểm soát `CP-8B`**: Đủ **5 (hoặc 8) run chuẩn** trên `experiments/lidc/`, không gộp chung hay train chéo với `luna16`.
+
+---
+
+### Phase 8C *(Tùy chọn có điều kiện)* — Phân tích Độ nhạy chuyên sâu (`S2, S3, S1, S6`)
+
+> Điểm cộng lớn cho điểm **A+ Niên luận ngành KHMT**: Không chỉ dừng ở "chạy lại bài báo", mà chứng minh bằng số liệu tác động của các điểm mù kỹ thuật!
+
+| Thử nghiệm | Lệnh / Tham số thực hiện (trên LUNA16) | Giá trị học thuật đem lại cho cuốn Niên luận | Chi phí (`L4`) |
 |---|---|---|---|
-| 4.1 | `src/losses/dice.py`, `sobel.py`, `laplacian.py` | §4.2 | `test_losses`, `test_grad_flow` |
-| 4.2 | `src/data/compute_edt.py` + `src/losses/hausdorff_edt.py` (đủ 3 mode: `soft_pg_detach_gp`, `bidir_soft`, `karimi_sq`, log riêng `d_pg`/`d_gp`/`empty_pred_frac`) | §4.1, §4.2 | `test_edt`, `test_losses`, `test_grad_flow` |
-| 4.3 | `src/losses/bal.py` (`BoundaryAwareLoss`) | §4.2 | `test_losses` |
-| 4.4 | `src/metrics.py` (`confusion`, 5 metric, quy ước `[0,1]` CSV / `%` JSON) | §4.3 | `test_metrics` |
-
-**Hoàn thành khi**: mọi test pass trên Colab; đo thời gian `hausdorff_edt_loss` trên batch 16 (nếu > 30% thời gian 1 bước train → ghi R6).
+| **S2** (`last` vs `best`) | Đánh giá cả `CKPTS = ["last", "best"]` ở `11_colab_evaluate.ipynb` | Đo mức độ overfitting ở epoch 100 khi không dùng early stopping | **~0,05 unit** |
+| **S3** (`bidir_soft` vs `soft_pg_detach_gp`) | 1 run `caaf_hausdorff` với `EXTRA_SET = ["loss.hausdorff_mode=soft_pg_detach_gp"]` | Chứng minh thực nghiệm định lý đồng nhất nhị phân & hiệu quả giảm Miss Rate của đạo hàm chiều FN (**`N2`**) | **~0,6 unit** |
+| **S1** (`patient` vs `slice` split) | Tạo `data/processed_s1_slice/luna16` (`--mode slice`) + 1 run `caaf_hausdorff` | Định lượng chính xác bao nhiêu % Dice bị thổi phồng nếu chia dữ liệu rò rỉ bệnh nhân (`B1`) | **~0,6 unit** |
+| **S6** (`StepLR` vs `ReduceLROnPlateau`) | 1 run `caaf_hausdorff` với `EXTRA_SET = ["train.scheduler.name=plateau"]` | Kiểm chứng giả thuyết từ hình dạng bậc thang của Figure 2 (**`N3`**) | **~0,6 unit** |
 
 ---
 
-## Phase 5 — Pipeline tiền xử lý, chia tập & đóng gói HDF5 (Viết ở Local, chạy trên Colab Pro CPU High-RAM)
+### Phase 9 — Đánh giá Toàn diện, Kiểm định Thống kê, Hình ảnh & Hoàn thiện Báo cáo
 
-| # | Việc | Spec |
-|---|---|---|
-| 5.0 | `src/data/ct_utils.py` (chuyển thể từ `medical_prep.py`, trục `(Z,Y,X)`, no-mutate, atomic write, `_DONE`) + `tests/test_ct_utils.py` (chạy pass ngay ở local) | §5.1, Phụ lục C |
-| 5.1 | `src/data/preprocess_lidc.py` (đọc CT DICOM + DICOM-SEG theo `ct_scans.csv`/`seg_index.csv`, resume theo `_DONE`, hỗ trợ `--limit`) | §5.2 |
-| 5.2 | `src/data/preprocess_luna16.py` (đọc `.mhd` + DICOM-SEG **không mở CT DICOM LIDC**, ánh xạ tọa độ tổng quát `Direction`/`IOP`, khớp 1-1 `annotations.csv`, xuất `match_report.csv`, hỗ trợ `--limit`) | §5.3 |
-| 5.3 | `src/data/make_splits.py` (chia theo `patient` 0% rò rỉ, đúng 1.200 test + `dropped`, hỗ trợ `--mode slice` cho S1) | §5.4 |
-| 5.4 | `src/data/pack_h5.py` (nén `gzip opts=4` trên `/content/processed_tmp/`, ghi kèm `patches.csv`, `<ds>.json`, `manifest.json` SHA-256, rồi `--copy-to-drive-dir` 1 lần sang Drive + verify SHA-256) | §5.5 |
-| 5.5 | `src/data/dataset.py` (`H5SegDataset`, augmentation D4 giữ EDT, `make_loaders`) + `tests/test_data.py` | §5.6, Phụ lục C |
-| 5.6 | Viết & chạy `notebooks/01_colab_preprocess.ipynb` trên **Colab CPU High-RAM**: thử `LIMIT_SCANS=5` trước → kiểm tra output → chạy toàn bộ **LUNA16** (~15–25 phút) rồi **LIDC-IDRI** (có resume `_DONE` nếu ngắt phiên) → đóng gói `.h5` thẳng lên Drive → vẽ lưới 32 patch kiểm tra mỗi bộ | §5.7, Phụ lục B |
+| Mã việc | Nội dung công việc chi tiết | Phụ trách | Nền tảng | Ước tính |
+|---|---|---|---|---|
+| **9.1** | Chạy `11_colab_evaluate.ipynb` với `RUN_DIRS = "ALL"`, `CKPTS = ["last", "best"]` $\to$ sinh đầy đủ `per_patch_metrics.csv`, `results.json`, `preds.npz` cho mọi run. | `SINH VIÊN` | Colab `T4`/`L4` (**~0,5 unit**) | 15 phút |
+| **9.2** | Chạy `12_colab_stats_figures.ipynb`: gọi `src.report --include-sensitivity` (xuất `compare_table{5,6,7}.md`, `seed_variance.md`, `sensitivity.md`), `src.stats_test` (paired t-test + Wilcoxon), lọc bán tự động 6 ca tiêu biểu tương đương `C1, C2, C3a, C3b, C4, C5` từ `patches.csv`, và gọi `src.visualize` xuất trọn bộ Figure 2 (`loss`), Figure 3 (`dotplot`), `diffmap` và `gradcam` trên cả 3 tầng `aaf1, aaf2, aaf3` + phân bố `weights`. | `SINH VIÊN` | Colab `T4`/`L4` (**~0,7 unit**) | 20 – 25 phút |
+| **9.3** | Tải thư mục `DRIVE_ROOT/reports/` về máy Local `E:\...\MV_CAAFNet\reports\`; `GEMINI` kiểm toán chéo toàn bộ bảng số liệu, kiểm định thống kê và chất lượng hình ảnh trực quan. | `SINH VIÊN` + `GEMINI` | Local (0 unit) | 20 phút |
+| **9.4** | Cập nhật hoàn chỉnh `README.md` (hướng dẫn tái lập đầu-cuối, bảng giả định `[P]/[A]/[F]`, kết quả đối chiếu Table 5–7, phân tích điểm mù `N1–N9`, giới hạn `MEF-PN35`) và đóng gói phục vụ viết quyển báo cáo Niên luận CT208E. | `CLAUDE` + `GEMINI` + `SINH VIÊN` | Local (0 unit) | 45 phút |
 
-**Hoàn thành khi**:
-- Đủ 6 tệp `.h5` + 2 `manifest.json` + `patches.csv` + `<ds>.json` nằm sẵn ở `DRIVE_ROOT/data/processed/{luna16,lidc}/` (khớp SHA-256; không phải chờ upload từ local).
-- `test.h5` có đúng 1.200 mẫu mỗi bộ; mọi `patch_id` duy nhất kể cả 8 bệnh nhân có 2 scan; 0% rò rỉ bệnh nhân (assert).
-- Đã kiểm tra bằng mắt 32 patch mỗi bộ (mask khớp nốt, `dist == 0` trong mask) và ghi bảng số lượng + phân bố vào `README.md`.
+- **Cổng nghiệm thu cuối cùng `CP-9` (Final Acceptance Criteria)**:
+  1. **Định tính khoa học**: (a) `Hausdorff ≥ Sobel > Laplacian` trên LUNA16; (b) `CAAF > PCAM tĩnh` với `p < 0.05` trên paired t-test 1.200 patch; (c) `mean_w2 > mean_w1` nhất quán (AAC ưu tiên chú ý kênh); (d) Chuỗi Ablation `ResUNet++ < PCAM < CAAF` rõ ràng.
+  2. **Định lượng**: Sai lệch $\Delta$ so với bài báo được định lượng đầy đủ kèm giải thích khoa học thuyết phục (nhờ bộ thí nghiệm Ablation `caaf_dice` và độ nhạy `S1–S6`).
+  3. **Kỹ thuật & Truy vết**: 100% kiểm thử xanh, 0% rò rỉ bệnh nhân ở các bảng chính, mọi con số trong báo cáo đều truy ngược được về `config_resolved.yaml`, `commit.txt` và `manifest.json` (SHA-256).
 
 ---
 
-## Phase 6 — Train/evaluate & Smoke test (Colab Pro GPU)
+## 5. Sơ đồ Phụ thuộc & Quy trình Vận hành Chuẩn (SOP)
 
-| # | Việc | Spec |
-|---|---|---|
-| 6.1 | `src/train.py` (11 cờ tắt, `make_run_name`, `dataset` vào `config_resolved.yaml`, weighted epoch avg, `last.pt` atomic, `best.pt` weights-only, `--resume` cắt trùng `train_log.csv`, `--max-batches`, `--overfit-steps`) | §6.1 |
-| 6.2 | `src/evaluate.py` (đọc `dataset` từ `config_resolved.yaml`, CSV `[0,1]`, JSON `%`, `preds.npz` float16 + `pred_bin` uint8) | §6.2 |
-| 6.3 | `notebooks/10_colab_train.ipynb`, `11_colab_evaluate.ipynb` (đủ 100% tham số CLI ở cell đầu) | Phụ lục B |
-| 6.4 | Smoke test: `RUN_PYTEST=True`, `SMOKE_ALL_CONFIGS=True` → chạy `pytest -q` rồi `--max-batches 2 --epochs 2` cho **cả 10 config** trên LUNA16 + evaluate | §6.3 |
-| 6.4b | **Sanity check 1-batch overfit**: `caaf_hausdorff` / LUNA16 với `OVERFIT_STEPS=150` → Dice trên batch đạt **> 95%** | §6.3 |
-| 6.5 | Resume check: train 3 epoch, ngắt runtime, chạy lại `RESUME=True` → tiếp tục epoch 4, `train_log.csv` không trùng dòng | §6.3 |
-| 6.6 | Benchmark 1 epoch đủ dữ liệu trên GPU đang có → chốt `batch_size`, `amp`, và lập lịch Phase 8 | §6.3 |
-
----
-
-## Phase 7 — Run kiểm chứng (Colab Pro GPU) — *cổng quyết định*
-
-| # | Run | Kỳ vọng (bài báo) |
-|---|---|---|
-| 7.1 | `baseline_resunetpp` / LUNA16 / 100 epoch | Dice ≈ 83.89% |
-| 7.2 | `caaf_hausdorff` / LUNA16 / 100 epoch | Dice ≈ 90.88%, w1 ≈ 0.26 |
-
-**Cổng quyết định** (ngưỡng ±5 điểm % tự đặt): nếu 7.1 lệch > 5 điểm % hoặc đường loss bất thường → dừng lại kiểm tra dữ liệu và metric trước khi chạy Phase 8. Kiểm tra thêm `w` của 7.2 (rủi ro R5).
-
----
-
-## Phase 8 — Chạy đủ thực nghiệm (Colab Pro GPU)
-
-| Ưu tiên | Dataset | Config | Bảng |
-|---|---|---|---|
-| ✓ | LUNA16 | `baseline_resunetpp`, `caaf_hausdorff` | T5, T7 |
-| 1 | LUNA16 | `caaf_sobel`, `caaf_laplacian` | T5 |
-| 2 | LUNA16 | `pcam_sobel`, `pcam_laplacian`, `pcam_hausdorff` | T6 |
-| 3 | LUNA16 | `pa_resunet`, `ca_resunet`, `pcam_dice` | T7 |
-| 4 | LIDC | `caaf_hausdorff`, `caaf_sobel`, `caaf_laplacian` | T5 |
-| 5 | LIDC | `pcam_dice` | T7 |
-| 6 | LUNA16 | `caaf_hausdorff` seed 7, seed 123 | seed variance |
-| 7 (tùy chọn) | LIDC | `pcam_sobel`, `pcam_laplacian`, `pcam_hausdorff` | T6 trên LIDC |
-
-- **16 run bắt buộc + 3 tùy chọn** (100 epoch/run). Dùng `RUN_QUEUE` trong `10_colab_train.ipynb` để chạy nối tiếp nhiều run trong một phiên Colab Pro.
-- Theo dõi ở `reports/runs.md`. **Không đổi mã giữa Phase 8**; nếu bắt buộc sửa bug thì gắn tag mới và chạy lại các run ảnh hưởng.
-
-### Phase 8b — Thử nghiệm độ nhạy (tùy chọn)
-| Thứ tự | ID | Nội dung | Chi phí |
-|---|---|---|---|
-| 1 | S2 | Evaluate thêm `best.pt` (`CKPTS=["last","best"]`) | 0 GPU train |
-| 2 | S1 | `SPLIT_MODE="slice"` → `data/processed_s1_slice/luna16/`, chạy `caaf_hausdorff` | 1 run |
-| 3 | S3 | `EXTRA_SET=["loss.hausdorff_mode=bidir_soft"]` (hoặc `karimi_sq`) | 1 run |
-| 4 | S4 | AAF trong decoder (thêm mã) | 1 run |
-| 5 | S5 | `center_jitter_px: 8` → `data/processed_s5_jitter/luna16/` | 1 run |
-
----
-
-## Phase 9 — Thống kê, Hình ảnh & Báo cáo (Colab Pro GPU → tự mirror về Local)
-
-| # | Việc | Spec |
-|---|---|---|
-| 9.1 | `src/stats_test.py`, `src/report.py` (`--ckpt`, `--seed`, `--include-sensitivity`, hằng số đầy đủ Table 5–7) | §9.1, §9.2 |
-| 9.2 | `src/visualize.py` (`loss`, `dotplot`, `diffmap`, `gradcam` `--layer aaf1/2/3`, `weights`) | §9.3 |
-| 9.3 | `notebooks/12_colab_stats_figures.ipynb` → sinh `reports/compare_table{5,6,7}.md`, `seed_variance.md`, `reports/figures/*` trên Drive (tự mirror về `D:\GG_1`) | Phụ lục B |
-| 9.4 | Lọc bán tự động ứng viên từ `patches.csv` (`diameter_mm`, `mean_hu`, `min_hu`, `solidity`, `touches_border`) chọn 5–6 ca tương tự C1–C5 vẽ `diffmap` + `gradcam` | §5.1, §9.3 |
-| 9.5 | Hoàn thiện `README.md`: cách chạy, bảng giả định `[A]/[F]`, số liệu thực tế, đánh giá tiêu chí (a)–(d), giới hạn MEF-PN35 | |
-
----
-
-## Phụ thuộc giữa các phase
-
+```mermaid
+flowchart TD
+    P0B["Phase 0B (Local - CLAUDE)<br/>tqdm+ETA, caaf_dice, bidir_soft,<br/>drop_last, notebook L4 + auto-unassign"] --> CP0B{"CP-0B:<br/>pytest xanh 100%?"}
+    CP0B -->|Đạt| P1["Phase 1 (Local HDD->SSD - 0 unit)<br/>build_index + Khảo sát + 5 ảnh overlay"]
+    P1 --> CP1{"CP-1 (GEMINI duyệt):<br/>Chốt configs/data.yaml"}
+    CP1 -->|Đạt| P5A["Phase 5A (Local - 0 unit)<br/>Preprocess + Split + Pack LUNA16 (~200MB)"]
+    P5A --> CP5A{"CP-5A:<br/>SHA-256 & 32 patches OK?"}
+    CP5A -->|Upload .h5 lên Drive| P6["Phase 6 (Colab T4/L4 ~1.0u)<br/>Pytest Torch + Smoke 11 cfg + Overfit >95%"]
+    P6 --> CP6{"CP-6:<br/>Overfit >95% & Resume OK?"}
+    CP6 -->|Đạt| P7["Phase 7 (Colab L4 ~1.5u)<br/>2 Run kiểm chứng: baseline & caaf_hausdorff"]
+    P7 --> CP7{"CP-7 (GEMINI duyệt):<br/>Hội tụ đúng & w2 > w1?"}
+    CP7 -->|Đạt| P8A["Phase 8A (Colab L4 ~6.5u)<br/>11 Run còn lại trên LUNA16"]
+    CP7 -->|Song song ở Local| P5B["Phase 5B (Local - 0 unit)<br/>Preprocess + Split + Pack LIDC (~320MB)"]
+    P5B --> P8B["Phase 8B (Colab L4 ~8.5u)<br/>5-8 Run trên LIDC-IDRI"]
+    P8A --> P8C["Phase 8C (Tùy chọn ~2.5u)<br/>Độ nhạy S2, S3, S1, S6"]
+    P8B --> P9["Phase 9 (Colab T4/L4 ~1.2u)<br/>Evaluate ALL + Stats + Figures + Báo cáo"]
+    P8C --> P9
 ```
-P0 ─► P1 (Colab CPU) ─► P5 (Colab CPU) ──────────┐
-P0 ─► P2 ─► P3 (test GPU) ─► P4 (test GPU) ─► P6 ◄┘ ─► P7 ─► P8 ─► P9
-```
-*(Có thể viết mã P2–P4 ở local song song trong lúc Colab CPU High-RAM chạy P1 hoặc P5.)*
 
-## Rủi ro & Giảm thiểu
-
-| # | Rủi ro | Ảnh hưởng | Giảm thiểu |
-|---|---|---|---|
-| R1 | Drive FUSE bị throttle hoặc Colab CPU ngắt giữa chừng khi đọc 244.000 file DICOM LIDC | Chậm/gián đoạn P5 LIDC | Lập `data/index/` 1 lần (chỉ đọc header); dùng `workers=2..4`; lưu marker `_DONE` từng `series_uid` để resume tức thì; LUNA16 không mở CT DICOM LIDC nên chạy rất nhanh |
-| R2 | Số patch lệch nhiều so với Table 4 | Khó so sánh trực tiếp | Chốt `min_readers`/`min_mask_area_px` ở P1; ghi số thực tế vào README |
-| R3 | Lệch/lật trục khi ánh xạ DICOM-SEG sang `.mhd` LUNA16 | Mask sai vị trí | Dùng `TransformPhysicalPointToContinuousIndex` + nhánh tổng quát `IOP`/`Direction`; kiểm chứng 100% 888 scan & vẽ chồng 5 scan ở P1.5 |
-| R4 | Thiếu VRAM GPU do PAM 64×64 | OOM khi train | Bật `amp` hoặc giảm `batch_size`; đo ở P6.6 |
-| R5 | AAC kẹt ở (0.5, 0.5) hoặc one-hot | Không tái lập w Table 5 | Kiểm tra gradient tới AAC ở P3 (`test_grad_flow`); báo cáo trung thực |
-| R6 | EDT bằng scipy trên CPU làm chậm Hausdorff loss | Tăng thời gian train | Đo ở P4; nếu > 30% thời gian step thì cân nhắc tối ưu |
-| R7 | Colab GPU ngắt phiên giữa 100 epoch | Mất tiến độ | `last.pt` ghi atomic mỗi epoch, `best.pt` chỉ lưu weights; `--resume` cắt trùng `train_log.csv`; dùng `RUN_QUEUE` |
-| R8 | Kết quả lệch > 3 điểm % so với bài báo | Không đạt mục tiêu định lượng | Ưu tiên tiêu chí định tính (a)–(d); chạy S2 → S1 → S3 ở Phase 8b để giải thích |
-| R9 | Phiên bản Python/torch trên Colab đổi giữa các run | Khó tái lập | Lưu `env.json` & `env_history.jsonl` cho mỗi run |
-
-## Câu hỏi còn mở (không chặn Phase 0–1, cần xác nhận trước Phase 6)
-
-1. ~~Vị trí dữ liệu và đồng bộ Drive~~ — **Đã xác minh trên đĩa**: dữ liệu thô nằm ngay trong `data/raw/LIDC-IDRI` (IDC DICOM-SEG) và `data/raw/LUNA16` (đã `.gitignore`, mirror Drive qua `D:\GG_1`); chạy khảo sát & tiền xử lý trực tiếp trên **Colab Pro CPU High-RAM**.
-2. Đường dẫn thực tế của thư mục `CT208E` sau khi mount Google Drive trên Colab (`/content/drive/MyDrive/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E` hay có thư mục gốc khác?).
-3. URL repo GitHub private (`REPO_URL`) và loại GPU Colab Pro thường cấp (A100, L4 hay T4).
-4. Có chạy Table 6 trên cả LIDC (thêm 3 run tùy chọn) không?
+### Quy tắc Vàng bảo vệ dữ liệu & 160 Compute Units hàng ngày
+1. **Không bao giờ sửa code trực tiếp trên Colab**: Mọi thay đổi sửa ở Local SSD `E:\` $\to$ chạy `.venv\Scripts\pytest.exe -q` $\to$ `git commit && git push` $\to$ Colab tự `git pull`.
+2. **Kiểm tra ổ SSD `E:\` trước khi chạy Local Preprocess**: Đảm bảo `E:\` còn trống tối thiểu **5 GB** cho LUNA16 và **8 GB** cho LIDC-IDRI (sau khi đóng gói `.h5` và upload lên Drive xong có thể xóa thư mục tạm `data/interim/` để giải phóng ngay SSD).
+3. **Luôn kiểm tra loại Runtime trước khi bấm Run trên Colab**: Chọn **`L4 GPU` + TẮT `High-RAM`** (hoặc `T4 GPU` + `--amp`); luôn bật cờ tự ngắt phiên `runtime.unassign()` ở cuối `RUN_QUEUE` khi treo máy chạy dài hơn 30 phút.
+4. **Đóng băng mã nguồn trong Phase 8**: Không tự ý sửa `src/models/` hay `src/losses/` giữa các run của cùng một bảng; nếu bắt buộc vá lỗi thì gắn git tag mới và chạy lại các run bị ảnh hưởng.
