@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import logging
 import math
 import platform
 import random
@@ -319,9 +320,11 @@ def overfit(cfg: dict, loaders: dict, device: torch.device, steps: int, logger) 
             dice = float(_batch_dice(out["prob"].detach(), batch["mask"], threshold).mean())
             logger.info("overfit bước %4d | loss %.4f | dice_loss %.4f | Dice(batch) %.2f%%", step, parts["total"],
                         parts["dice"], 100 * dice)
-    verdict = "ĐẠT" if dice > 0.95 else "CHƯA ĐẠT"
-    logger.info("overfit kết thúc: Dice(batch) = %.2f%% → %s ngưỡng 95%%", 100 * dice, verdict)
-    return 0
+    passed = dice > 0.95  # NaN → False
+    level = logging.INFO if passed else logging.ERROR
+    logger.log(level, "overfit kết thúc: Dice(batch) = %.2f%% → %s ngưỡng 95%%", 100 * dice,
+               "ĐẠT" if passed else "CHƯA ĐẠT")
+    return 0 if passed else 1  # mã thoát khác 0 để notebook / CI dừng khi không học thuộc được 1 batch
 
 
 # ---------------------------------------------------------------------------
