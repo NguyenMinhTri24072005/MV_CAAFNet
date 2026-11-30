@@ -4,8 +4,17 @@
 Mọi phép tính ở **fp32** (tắt autocast cục bộ; `prob = sigmoid(logits.float())` khi có logits),
 kể cả khi bật AMP ở forward của mô hình.
 
-    total, parts = criterion(model_out, {"mask": G, "dist": D_G})
-    parts = {"dice", "boundary", "total", "d_pg", "d_gp", "empty_pred_frac"}  (3 khóa cuối NaN nếu không phải Hausdorff)
+Hiệu chỉnh [F] P6-BUG1 (CP6-FIX-v2, `docs/ISSUES/CP6_ISSUE_REPORT_2026-11-30.md`):
+- `loss.bce_weight` (α, mặc định 0.0 nếu config thiếu khóa; `base.yaml` đặt 0.1): cộng thêm `α·BCEWithLogits`
+  làm neo đạo hàm logit `∂/∂z = α(σ(z) − G)/HW` — không bị thừa số `σ(z)(1 − σ(z))` triệt tiêu ở vùng bão hòa,
+  và vẫn đẩy đốm dương tính giả xuống khi `TP = 0` (nơi SoftDice và `d_PG` có đạo hàm ≈ 0).
+- `loss.boundary_warmup_epochs` (mặc định 0 nếu thiếu khóa; `base.yaml` đặt 5): hệ số nhân biên
+  `warmup_scale(epoch) = min(1, epoch / warmup)` do `train.py` truyền vào `forward(..., boundary_scale=...)`
+  ở pha train; `validate` luôn dùng `boundary_scale = 1.0`.
+
+    total, parts = criterion(model_out, {"mask": G, "dist": D_G}, boundary_scale=1.0)
+    parts = {"dice", "boundary", "bce", "boundary_scale", "total", "d_pg", "d_gp", "empty_pred_frac"}
+    (3 khóa cuối NaN nếu không phải Hausdorff; `boundary` là giá trị CHƯA nhân λ·boundary_scale)
 """
 from __future__ import annotations
 
@@ -13,6 +22,7 @@ import math
 from typing import Any, Mapping
 
 import torch
+import torch.nn.functional as F
 from torch import nn
 
 from src.losses.dice import dice_loss
@@ -38,8 +48,25 @@ class BoundaryAwareLoss(nn.Module):
         if self.hausdorff_mode not in HAUSDORFF_MODES:
             raise ValueError(f"loss.hausdorff_mode phải thuộc {HAUSDORFF_MODES}, nhận {self.hausdorff_mode!r}")
         self.empty_value = float(lc["hausdorff_empty_value"])
+        # [F] P6-BUG1 — `.get` để tương thích ngược với config rút gọn cũ (thiếu khóa → tắt)
+        self.bce_weight = float(lc.get("bce_weight", 0.0))
+        if not (self.bce_weight >= 0.0 and math.isfinite(self.bce_weight)):
+            raise ValueError(f"loss.bce_weight phải là số hữu hạn >= 0, nhận {self.bce_weight!r}")
+        self.boundary_warmup_epochs = int(lc.get("boundary_warmup_epochs", 0))
+        if self.boundary_warmup_epochs < 0:
+            raise ValueError(f"loss.boundary_warmup_epochs phải >= 0, nhận {self.boundary_warmup_epochs!r}")
         self.sobel = SobelLoss(float(lc["sobel_eps"])) if self.name == "dice+sobel" else None
         self.laplacian = LaplacianLoss() if self.name == "dice+laplacian" else None
+
+    def warmup_scale(self, epoch: int) -> float:
+        """Hệ số nhân biên ở epoch `epoch` (đánh số từ 1): `min(1, max(0, epoch / warmup))`.
+
+        Với warmup = 5: epoch 1..5 → 0.2, 0.4, 0.6, 0.8, 1.0; epoch ≥ 5 → 1.0. Trả 1.0 nếu `loss.name == dice`
+        (không có thành phần biên) hoặc warmup ≤ 0 (tắt).
+        """
+        if self.name == "dice" or self.boundary_warmup_epochs <= 0:
+            return 1.0
+        return min(1.0, max(0.0, float(epoch) / float(self.boundary_warmup_epochs)))
 
     @staticmethod
     def _prob(out: Any) -> torch.Tensor:
@@ -49,13 +76,19 @@ class BoundaryAwareLoss(nn.Module):
             return out["prob"].float()
         return out.float()
 
-    def forward(self, out: Any, batch: Mapping[str, torch.Tensor]) -> tuple[torch.Tensor, dict[str, float]]:
+    def forward(self, out: Any, batch: Mapping[str, torch.Tensor], *,
+                boundary_scale: float = 1.0) -> tuple[torch.Tensor, dict[str, float]]:
         nan = float("nan")
         ref = batch["mask"]
         with torch.autocast(device_type=ref.device.type, enabled=False):
             prob = self._prob(out)
             mask = batch["mask"].float()
             l_dice = dice_loss(prob, mask, self.dice_eps)
+            # BCE ở fp32: ưu tiên dạng logits (ổn định số, không bão hòa); nếu chỉ có prob thì kẹp tránh log(0)
+            if isinstance(out, Mapping) and out.get("logits") is not None:
+                l_bce = F.binary_cross_entropy_with_logits(out["logits"].float(), mask)
+            else:
+                l_bce = F.binary_cross_entropy(prob.clamp(1e-6, 1.0 - 1e-6), mask)
             extra = {"d_pg": nan, "d_gp": nan, "empty_pred_frac": nan}
             if self.name == "dice":
                 boundary = torch.zeros((), device=prob.device, dtype=torch.float32)
@@ -67,10 +100,13 @@ class BoundaryAwareLoss(nn.Module):
                 boundary, extra = hausdorff_edt_loss(
                     prob, mask, batch["dist"].float(), self.empty_value, self.hausdorff_mode
                 )
-            total = l_dice + self.lam * boundary
+            eff_lam = self.lam * float(boundary_scale)
+            total = l_dice + eff_lam * boundary + (self.bce_weight * l_bce if self.bce_weight > 0.0 else 0.0)
         parts = {
             "dice": float(l_dice.detach().item()),
             "boundary": float(boundary.detach().item()),
+            "bce": float(l_bce.detach().item()),
+            "boundary_scale": float(boundary_scale),
             "total": float(total.detach().item()),
             **extra,
         }

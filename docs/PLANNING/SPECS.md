@@ -144,6 +144,8 @@ loss:
   sobel_eps: 1.0e-8                        # [A] ε trong căn bậc hai
   hausdorff_mode: bidir_soft               # [F] N2/A9: bidir_soft (đồng nhất Eq.33 nhị phân + có đạo hàm FN) | soft_pg_detach_gp | karimi_sq
   hausdorff_empty_value: 90.51             # [A] 64·√2, dùng khi P nhị phân rỗng
+  bce_weight: 0.1                          # [F] P6-BUG1: neo đạo hàm logit BCEWithLogits chống bão hòa sigmoid & điểm dừng giả TP=0
+  boundary_warmup_epochs: 5                # [F] P6-BUG1: tăng tuyến tính hệ số biên 0→1 trong 5 epoch đầu, từ epoch 5→100 bằng 1.0
 data:
   patch_size: 64                           # [P]
   augment: false                           # [A] bài báo không nhắc augmentation
@@ -206,10 +208,11 @@ common:
   center_jitter_px: 0            # [A] 0 = tâm cố định; 8 = jitter ±8 px cho S5 (Phase 8C)
   workers: 2                     # [A] 2 cho HDD 5200rpm local & Google Drive FUSE (tránh nghẽn seek/throttle)
   progress_bar: true             # [A] bật thanh tiến trình tqdm + ETA
+  exclude_label_anomaly: true    # [F] P1-BUG1: loại bỏ 90 tệp thuật toán máy tính QIN CT challenge
 lidc:
   clevel: 0.5                    # [A] đồng thuận >= max(1, ceil(clevel * n_readers))
   min_readers: 1                 # [A] chốt ở Phase 1
-  min_diameter_mm: 3.0           # [A] N7: đối chiếu {0.0, 3.0} ở Phase 1
+  min_diameter_mm: 0.0           # [F] N7: chốt ở Phase 1 — giữ trọn 2.651 cụm DICOM-SEG / 14.696 lát
   diameter_metric: "3d"          # [A] N7: "3d" (cầu tương đương) | "2d" (mặt cắt ngang lớn nhất)
 luna16:
   annotations_csv: annotations.csv

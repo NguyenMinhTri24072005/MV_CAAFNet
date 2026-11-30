@@ -149,6 +149,7 @@ class TestTrainChain:
             cfg = load_config(rd / "config_resolved.yaml")
             assert cfg["dataset"] == "luna16" and cfg["train"]["epochs"] == 2 and cfg["train"]["batch_size"] == 4
             assert cfg["data"]["num_workers"] == 0
+            assert cfg["loss"]["bce_weight"] == 0.1 and cfg["loss"]["boundary_warmup_epochs"] == 5  # [F] P6-BUG1
             ov = json.loads((rd / "overrides.json").read_text(encoding="utf-8"))
             assert ov["run_name"] == f"{RUNS[key]}_s42" and ov["dataset"] == "luna16"
             log = read_log(rd)
@@ -157,6 +158,9 @@ class TestTrainChain:
             assert float(log[0]["lr"]) == pytest.approx(1e-4)
             assert all(np.isfinite(float(r["train_loss"])) and np.isfinite(float(r["val_dice"])) for r in log)
             assert np.isfinite(float(log[0]["d_pg"]))  # loss Hausdorff có log d_pg
+            text = (rd / "train.log").read_text(encoding="utf-8")
+            # warmup biên theo epoch (warmup = 5): epoch 1 → ×0.20, epoch 2 → ×0.40; có log bce
+            assert "bnd" in text and "×0.20, bce" in text and "×0.40, bce" in text, key
             last = torch.load(rd / "last.pt", map_location="cpu", weights_only=False)
             assert {"epoch", "model", "optimizer", "scheduler", "scaler", "best_val_dice", "rng", "cfg"} <= set(last)
             assert last["epoch"] == 2 and {"python", "numpy", "torch", "loader"} <= set(last["rng"])
@@ -177,6 +181,8 @@ class TestTrainChain:
         log = read_log(rd)
         assert [int(r["epoch"]) for r in log] == [1, 2, 3]
         assert float(log[2]["train_loss"]) != 9.0
+        # warmup biên không có trạng thái: resume ở epoch 3 tiếp đúng ×0.60
+        assert "×0.60, bce" in (rd / "train.log").read_text(encoding="utf-8")
         events = [json.loads(line)["event"] for line in (rd / "env_history.jsonl").read_text(encoding="utf-8").splitlines()]
         assert events == ["start", "resume"]
         assert load_config(rd / "config_resolved.yaml")["train"]["epochs"] == 3
@@ -209,6 +215,60 @@ class TestTrainChain:
         # 4 bước chưa đủ học thuộc batch → mã thoát 1 (Dice ≤ 95%) là hợp lệ; điều cần kiểm là run_dir không đổi
         assert train.main(train_argv(trained, "pcam", "--overfit-steps", "4")) in (0, 1)
         assert {p.name: p.stat().st_mtime_ns for p in rd.iterdir()} == snapshot
+
+    def test_overfit_with_lr_override(self, trained):
+        """`--lr` ghi đè → overfit dùng đúng lr/wd của config (không cosine); vẫn không tạo run_dir mới."""
+        from src import train
+
+        before = sorted(p.name for p in (trained["exp"] / "luna16").iterdir())
+        assert train.main(train_argv(trained, "caaf", "--overfit-steps", "3", "--lr", "0.0005")) in (0, 1)
+        assert sorted(p.name for p in (trained["exp"] / "luna16").iterdir()) == before
+
+    def test_lr_overridden_detection(self):
+        pytest.importorskip("torch")
+        from src import train
+
+        key = "train.optimizer.lr"
+        assert not train.lr_overridden_in({"shortcuts": {}, "changed": {}, "set": []})
+        assert not train.lr_overridden_in({"shortcuts": {}, "changed": {}, "set": ["train.optimizer.weight_decay=0"]})
+        assert train.lr_overridden_in({"shortcuts": {key: 1e-4}, "changed": {}, "set": []})  # --lr trùng config
+        assert train.lr_overridden_in({"shortcuts": {}, "changed": {key: {}}, "set": []})
+        assert train.lr_overridden_in({"shortcuts": {}, "changed": {}, "set": [f"{key}=1e-3"]})
+
+    def test_validate_always_full_boundary_scale(self):
+        """`validate` gọi criterion với boundary_scale = 1.0; `train_one_epoch` truyền đúng giá trị warmup."""
+        torch = pytest.importorskip("torch")
+        from src import train
+
+        seen: dict[str, list[float]] = {"scale": []}
+
+        class Crit:
+            def __call__(self, out, batch, *, boundary_scale=1.0):
+                seen["scale"].append(boundary_scale)
+                total = out["prob"].mean() * 0 + 1.0
+                nan = float("nan")
+                return total, {"total": 1.0, "dice": 1.0, "boundary": 0.0, "bce": 0.0, "d_pg": nan, "d_gp": nan,
+                               "empty_pred_frac": nan}
+
+        class Model(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.k = torch.nn.Parameter(torch.zeros(()))
+
+            def forward(self, x):
+                prob = torch.sigmoid(x + self.k)
+                return {"prob": prob, "logits": x + self.k, "w": None}
+
+        data = [{"image": torch.zeros(2, 1, 64, 64), "mask": torch.zeros(2, 1, 64, 64),
+                 "dist": torch.zeros(2, 1, 64, 64)}] * 2
+        model, dev = Model(), torch.device("cpu")
+        opt = torch.optim.SGD(model.parameters(), lr=0.1)
+        train.train_one_epoch(model, data, Crit(), opt, train.make_scaler(False), dev, False, None, None,
+                              boundary_scale=0.4)
+        assert seen["scale"] == [0.4, 0.4]
+        seen["scale"].clear()
+        train.validate(model, data, Crit(), dev, False, 0.5, None)
+        assert seen["scale"] == [1.0, 1.0]
 
     def test_scheduler_plateau(self, pipeline):
         """`train.scheduler.name=plateau` (N3): ReduceLROnPlateau, lưu/khôi phục state_dict qua last.pt."""

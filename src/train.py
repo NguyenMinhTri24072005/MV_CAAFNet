@@ -14,6 +14,11 @@ Bộ lập lịch LR (`train.scheduler.name`, N3): `steplr` [P] (mặc định),
 `val_loss`, cho S6) hoặc `cosine` (`CosineAnnealingLR(T_max=epochs, eta_min=1e-6)`); `scheduler.state_dict()` được
 lưu trong `last.pt` và khôi phục khi `--resume`.
 
+[F] P6-BUG1 (CP6-FIX-v2): pha train nhân thành phần biên với `criterion.warmup_scale(epoch)`
+(`loss.boundary_warmup_epochs`), còn `validate` luôn dùng `boundary_scale = 1.0`; `--overfit-steps` dùng lịch
+cosine `max(lr, 1e-3) → lr`, `weight_decay = 0` (trừ khi `--lr` ghi đè) và warmup biên theo bước trong 30% đầu.
+`train_boundary_loss` trong `train_log.csv` là giá trị biên thô (chưa nhân λ·warmup).
+
 Tiến độ (SPECS §0.4): thanh `tqdm` gọn cho từng epoch (`leave=False, mininterval=2.0`, ghi ra stderr nên không vào
 `train.log`; tắt bằng `--set train.progress_bar=false`) và ETA trượt theo trung bình 5 epoch gần nhất ở cuối dòng log.
 """
@@ -244,7 +249,8 @@ def _n_batches(loader, max_batches) -> int | None:
 # Một epoch
 # ---------------------------------------------------------------------------
 def train_one_epoch(model, loader, criterion, optimizer, scaler, device, amp: bool, grad_clip, max_batches,
-                    desc: str = "train", progress: bool = False) -> WeightedMean:
+                    desc: str = "train", progress: bool = False, boundary_scale: float = 1.0) -> WeightedMean:
+    """`boundary_scale` = `criterion.warmup_scale(epoch)` ([F] P6-BUG1); `train_boundary_loss` ghi giá trị biên thô."""
     model.train()
     acc = WeightedMean()
     bar = progress_iter(loader, total=_n_batches(loader, max_batches), desc=desc, unit="batch", enabled=progress,
@@ -255,7 +261,7 @@ def train_one_epoch(model, loader, criterion, optimizer, scaler, device, amp: bo
         batch = _to_device(raw, device)
         with torch.amp.autocast(device_type=device.type, enabled=amp):
             out = model(batch["image"])
-        total, parts = criterion(out, batch)  # fp32 bên trong criterion
+        total, parts = criterion(out, batch, boundary_scale=boundary_scale)  # fp32 bên trong criterion
         scaler.scale(total).backward()
         if grad_clip is not None:
             scaler.unscale_(optimizer)
@@ -266,8 +272,9 @@ def train_one_epoch(model, loader, criterion, optimizer, scaler, device, amp: bo
         bs = int(batch["image"].shape[0])
         w = out["w"]
         w_mean = w.detach().float().mean(dim=0).tolist() if w is not None else [None, None]
-        acc.add(bs, total=parts["total"], dice=parts["dice"], boundary=parts["boundary"], d_pg=parts["d_pg"],
-                d_gp=parts["d_gp"], empty_pred_frac=parts["empty_pred_frac"], w1=w_mean[0], w2=w_mean[1])
+        acc.add(bs, total=parts["total"], dice=parts["dice"], boundary=parts["boundary"], bce=parts["bce"],
+                d_pg=parts["d_pg"], d_gp=parts["d_gp"], empty_pred_frac=parts["empty_pred_frac"],
+                w1=w_mean[0], w2=w_mean[1])
     return acc
 
 
@@ -285,7 +292,8 @@ def validate(model, loader, criterion, device, amp: bool, threshold: float, max_
         batch = _to_device(raw, device)
         with torch.amp.autocast(device_type=device.type, enabled=amp):
             out = model(batch["image"])
-        _, parts = criterion(out, batch)
+        # luôn boundary_scale = 1.0: val_loss cùng thước đo ở mọi epoch (không trôi giả theo warmup → ReduceLROnPlateau)
+        _, parts = criterion(out, batch, boundary_scale=1.0)
         acc.add(int(batch["image"].shape[0]), total=parts["total"])
         dices.append(_batch_dice(out["prob"], batch["mask"], threshold))
     val_dice = float(np.concatenate(dices).mean()) if dices else float("nan")
@@ -295,31 +303,82 @@ def validate(model, loader, criterion, device, amp: bool, threshold: float, max_
 # ---------------------------------------------------------------------------
 # Overfit 1 batch (P6.4b)
 # ---------------------------------------------------------------------------
-def overfit(cfg: dict, loaders: dict, device: torch.device, steps: int, logger) -> int:
+OVERFIT_MIN_LR = 1e-3        # [F] P6-BUG1 / ISSUE-CP6-01c: LR đỉnh cho ngân sách ngắn --overfit-steps
+OVERFIT_WARMUP_FRAC = 0.3    # [F] khởi động biên theo bước trong 30% số bước đầu; 70% cuối chạy boundary_scale = 1.0
+
+
+def lr_overridden_in(overrides: dict) -> bool:
+    """True nếu người dùng chủ động đặt `train.optimizer.lr` (cờ `--lr` hoặc `--set train.optimizer.lr=...`).
+
+    `overrides` là dict của `make_run_name` (ghi ra overrides.json), nên tra trong `shortcuts`, `changed` và các
+    mục `--set` thô — kể cả khi giá trị đặt trùng config (khi đó `changed` không ghi nhận).
+    """
+    key = "train.optimizer.lr"
+    if key in (overrides.get("shortcuts") or {}) or key in (overrides.get("changed") or {}):
+        return True
+    return any(str(item).split("=", 1)[0].strip() == key for item in (overrides.get("set") or []))
+
+
+def overfit(cfg: dict, loaders: dict, device: torch.device, steps: int, logger, *,
+            lr_overridden: bool = False) -> int:
+    """Học thuộc đúng 1 batch train trong `steps` bước; mã thoát 0 nếu Dice(batch) > 95%, ngược lại 1.
+
+    [F] P6-BUG1 (CP6-FIX-v2): nếu không ghi đè LR thì dùng AdamW `lr = max(lr_cfg, 1e-3)`, `weight_decay = 0` và
+    `CosineAnnealingLR(T_max=steps, eta_min=lr_cfg)` để ngân sách ngắn (vd 150 bước) đủ đẩy biên độ logit; khi có
+    `--lr`/`--set train.optimizer.lr` thì tôn trọng đúng `lr` và `weight_decay` của config (không lập lịch).
+    Khởi động biên theo bước: `boundary_scale = min(1, step / max(1, int(0.3·steps)))` khi loss có thành phần biên
+    và `loss.boundary_warmup_epochs > 0`, nên 70% số bước cuối (gồm bước đánh giá `step == steps`) chạy đủ 1.0.
+    """
     batch = _to_device(next(iter(loaders["train"])), device)
     model = build_model(cfg).to(device)
     criterion = BoundaryAwareLoss(cfg).to(device)
     opt_cfg = cfg["train"]["optimizer"]
-    optimizer = torch.optim.AdamW(model.parameters(), lr=float(opt_cfg["lr"]),
-                                  weight_decay=float(opt_cfg["weight_decay"]), betas=tuple(opt_cfg["betas"]))
+    steps = int(steps)
+    if lr_overridden:
+        overfit_lr, weight_decay = float(opt_cfg["lr"]), float(opt_cfg["weight_decay"])
+    else:
+        overfit_lr, weight_decay = max(float(opt_cfg["lr"]), OVERFIT_MIN_LR), 0.0
+    optimizer = torch.optim.AdamW(model.parameters(), lr=overfit_lr, weight_decay=weight_decay,
+                                  betas=tuple(opt_cfg["betas"]))
+    scheduler = None
+    if not lr_overridden:
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, steps),
+                                                               eta_min=float(opt_cfg["lr"]))
     amp = bool(cfg["train"]["amp"]) and device.type == "cuda"
     scaler = make_scaler(amp)
     threshold = float(cfg["eval"]["threshold"])
-    logger.info("overfit: %d bước trên 1 batch (%d patch), loss=%s", steps, batch["image"].shape[0], cfg["loss"]["name"])
+    use_warmup = criterion.name != "dice" and criterion.boundary_warmup_epochs > 0
+    warmup_steps = max(1, int(OVERFIT_WARMUP_FRAC * steps))
+    n_patch = int(batch["image"].shape[0])
+    logger.info(
+        "overfit: %d bước trên 1 batch (%d patch), loss=%s | lr %.2e%s | wd %g | bce_weight %g | warmup biên %s",
+        steps, n_patch, cfg["loss"]["name"], overfit_lr,
+        f" → {float(opt_cfg['lr']):.2e} (cosine)" if scheduler is not None else " (cố định, --lr ghi đè)",
+        weight_decay, criterion.bce_weight, f"{warmup_steps} bước" if use_warmup else "tắt",
+    )
     dice = float("nan")
     for step in range(1, steps + 1):
         model.train()
+        b_scale = min(1.0, float(step) / warmup_steps) if use_warmup else 1.0
         with torch.amp.autocast(device_type=device.type, enabled=amp):
             out = model(batch["image"])
-        total, parts = criterion(out, batch)
+        total, parts = criterion(out, batch, boundary_scale=b_scale)
         scaler.scale(total).backward()
         scaler.step(optimizer)
         scaler.update()
         optimizer.zero_grad(set_to_none=True)
+        if scheduler is not None:
+            scheduler.step()
         if step == 1 or step % 25 == 0 or step == steps:
-            dice = float(_batch_dice(out["prob"].detach(), batch["mask"], threshold).mean())
-            logger.info("overfit bước %4d | loss %.4f | dice_loss %.4f | Dice(batch) %.2f%%", step, parts["total"],
-                        parts["dice"], 100 * dice)
+            per_patch = _batch_dice(out["prob"].detach(), batch["mask"], threshold)
+            dice = float(per_patch.mean())
+            zero = int((per_patch == 0).sum())
+            logger.info(
+                "overfit bước %4d | loss %.4f | dice %.4f | bnd %.4f (×%.2f) | bce %.4f | Dice(batch) %.2f%%"
+                " | min_dice %.2f%% | zero %d/%d",
+                step, parts["total"], parts["dice"], parts["boundary"], b_scale, parts["bce"], 100 * dice,
+                100 * float(per_patch.min()), zero, n_patch,
+            )
     passed = dice > 0.95  # NaN → False
     level = logging.INFO if passed else logging.ERROR
     logger.log(level, "overfit kết thúc: Dice(batch) = %.2f%% → %s ngưỡng 95%%", 100 * dice,
@@ -338,7 +397,8 @@ def main(argv: list[str] | None = None) -> int:
     loaders = make_loaders(cfg, args.data_dir, cfg["dataset"])
 
     if args.overfit_steps:
-        return overfit(cfg, loaders, device, int(args.overfit_steps), get_logger("train.overfit"))
+        return overfit(cfg, loaders, device, int(args.overfit_steps), get_logger("train.overfit"),
+                       lr_overridden=lr_overridden_in(overrides))
 
     run_dir = Path(args.out_dir) / cfg["dataset"] / run_name
     last_path, best_path = run_dir / "last.pt", run_dir / "best.pt"
@@ -412,8 +472,10 @@ def main(argv: list[str] | None = None) -> int:
         t0 = time.time()
         loaders["train"].dataset.set_epoch(epoch)
         epoch_lr = optimizer.param_groups[0]["lr"]  # ghi TRƯỚC scheduler.step()
+        b_scale = criterion.warmup_scale(epoch)  # [F] P6-BUG1: 0.2, 0.4, …, 1.0 rồi giữ 1.0 (warmup = 5)
         acc = train_one_epoch(model, loaders["train"], criterion, optimizer, scaler, device, amp, grad_clip,
-                              args.max_batches, desc=f"Ep {epoch}/{epochs} [train]", progress=progress)
+                              args.max_batches, desc=f"Ep {epoch}/{epochs} [train]", progress=progress,
+                              boundary_scale=b_scale)
         val_loss, val_dice = validate(model, loaders["val"], criterion, device, amp, threshold, args.max_batches,
                                       desc=f"Ep {epoch}/{epochs} [val]", progress=progress)
         scheduler_step(scheduler, val_loss)
@@ -445,10 +507,10 @@ def main(argv: list[str] | None = None) -> int:
         epoch_secs.append(time.time() - t0)  # tính cả thời gian ghi checkpoint
         eta_sec = (epochs - epoch) * (sum(epoch_secs) / len(epoch_secs))
         logger.info(
-            "epoch %3d/%d | lr %.2e | train %.4f (dice %.4f, bnd %.4f) | val %.4f | val Dice %.2f%%%s | w1 %.3f | %.1fs"
-            " | ETA còn %s",
-            epoch, epochs, epoch_lr, row["train_loss"], row["train_dice_loss"], row["train_boundary_loss"], val_loss,
-            100 * val_dice, " *" if improved else "", row["train_mean_w1"], row["seconds"], format_eta(eta_sec),
+            "epoch %3d/%d | lr %.2e | train %.4f (dice %.4f, bnd %.4f ×%.2f, bce %.4f) | val %.4f | val Dice %.2f%%%s"
+            " | w1 %.3f | %.1fs | ETA còn %s",
+            epoch, epochs, epoch_lr, row["train_loss"], row["train_dice_loss"], row["train_boundary_loss"], b_scale,
+            acc.mean("bce"), val_loss, 100 * val_dice, " *" if improved else "", row["train_mean_w1"], row["seconds"], format_eta(eta_sec),
         )
     logger.info("xong: best val Dice %.2f%% → %s", 100 * best_val, run_dir)
     return 0

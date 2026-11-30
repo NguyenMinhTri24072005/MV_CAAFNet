@@ -142,7 +142,7 @@
 
 ---
 
-## I2. Lỗi dữ liệu thực địa phát hiện ở Phase 1 (`P1-BUG1`, `P1-BUG2`) — Đã sửa & kiểm chứng trên dữ liệu thật
+## I2. Lỗi thực địa phát hiện ở Phase 1 (`P1-BUG1`, `P1-BUG2`) & Phase 6 (`P6-BUG1`) — Đã sửa & kiểm chứng trên dữ liệu thật
 
 Phát hiện bởi `Gemini 4 Carbon` khi phân tích trực tiếp `data/index/seg_index.csv` và `luna16_scans.csv` thực tế
 (`D:\...\DATASET\{LIDC-IDRI, LUNA16}`, 1.018 scan LIDC + 888 scan LUNA16); kiểm tra chéo & sửa bởi `Claude Sonnet 5.5`
@@ -187,6 +187,38 @@ vẹn `[1.1]` đều ✔ (xem `data/index/survey_summary.json::integrity_1_1`).
   gắn nhãn `Dir=I:False` (ưu tiên vẽ scan Prone), đường viền mask đỏ ôm khít nốt phổi, tâm 3D/2D và dấu `+`
   `annotations.csv` trùng khít (khoảng cách khớp 0,1–0,5 mm trên 3 ảnh kiểm tra trực tiếp) — không có dấu hiệu
   lật/lệch trục. Unit test: `tests/test_data.py::TestProneDcmqiBug`.
+
+### `P6-BUG1` — `Hausdorff` kẹt `Dice(batch) = 87,46%` (`14/16`) ở Sanity Overfit `CP-6`: bão hòa sigmoid + bất biến co giãn `d_PG` khi `TP = 0` + cú sốc biên đầu kỳ
+
+- **Phát hiện** (Colab `L4`, commit `4f3d106`, `configs/caaf_hausdorff.yaml`, LUNA16, `lr = 1e-4`; chi tiết
+  `docs/ISSUES/CP6_ISSUE_REPORT_2026-11-30.md`): `--overfit-steps 150` dừng ở `Dice(batch) = 29,75%`;
+  `--overfit-steps 800` hội tụ tiệm cận **`87,46% → 14/16 = 87,5%`** (`dice_loss → 2/16 = 0,125`): 14 patch học
+  thuộc (`Dice ≈ 99,95%`), **đúng 2 patch nốt nhỏ/kính mờ chết cứng ở `Dice = 0%`**. Smoke 11 config: ở epoch 1
+  `bnd ≈ 20` (gấp ~21 lần `dice_loss`), `val_loss` của `pcam_hausdorff` tới `67,1` (dự đoán rỗng → hằng
+  `empty_value = 90,51`), lệch xa thang `~1,6 – 2,4` của Figure 2c. Bước 300 có cú giật `loss 4,00 → 6,50` khi
+  1 patch tạm rơi về dự đoán rỗng.
+- **Nguyên nhân gốc (3 khiếm khuyết giải tích của `L_Dice + λ·L_Hausdorff` thuần xác suất)**:
+  1. *Cú sốc biên đầu kỳ*: `bnd ≫ dice_loss` ở các bước đầu khiến lớp `head` học bias âm lớn, đẩy nốt nhỏ (`≤ 5 px`)
+     / kính mờ xuống `z ≪ −10` trước khi Dice kịp tạo vùng giao.
+  2. *Bão hòa sigmoid*: loss chỉ phụ thuộc `P = σ(z)`, không có số hạng `−log σ(z)`, nên mọi đạo hàm theo logit
+     trên nốt thật bị nhân `σ(z)(1 − σ(z)) ≤ 4,5·10⁻⁵`, bị `AdamW` (mô-men chia sẻ với 14 patch khỏe + `wd`) chôn vùi.
+  3. *Điểm dừng giả khi `TP = 0`*: tại đốm dương tính giả cô lập, SoftDice có đạo hàm `≈ ε/(·)² ≈ 0`, `d_PG` bất
+     biến co giãn bậc 0 (`≈ d₀` dù `P` giảm từ 0,99 về 0,51) và `d_GP` không phụ thuộc `P` ngoài `G`.
+- **Sửa [F] (`CP6-FIX-v2`)**:
+  - `loss.bce_weight: 0.1` — `total = L_Dice + λ·s·L_boundary + 0,1·BCEWithLogits` (`src/losses/bal.py`);
+    đạo hàm neo `0,1·(σ(z) − G)/HW` không phụ thuộc độ sâu bão hòa, kéo nốt thật lên và dập đốm FP; `→ 0` khi
+    `P → G`, nên cuối kỳ tổng loss tiệm cận đúng `[P] Eq. 14`.
+  - `loss.boundary_warmup_epochs: 5` — hệ số biên `s = min(1, epoch/5)` (`0,2; 0,4; 0,6; 0,8; 1,0`) chỉ ở pha
+    train, `s = 1` từ epoch 5 → 100 (96% thời lượng) và **luôn `s = 1` trong `validate`** (thước đo `val_loss` đồng
+    nhất cho `ReduceLROnPlateau`). `train_boundary_loss` trong `train_log.csv` là giá trị biên thô (chưa nhân `λ·s`).
+  - `src/train.py::overfit()`: AdamW `lr = max(lr, 1e-3)`, `wd = 0`, cosine `→ lr` trong `steps` bước (trừ khi
+    `--lr`/`--set train.optimizer.lr` ghi đè); warmup biên theo bước trong 30% đầu; log thêm `bnd`, `bce`,
+    `min_dice`, `zero k/B`. Không đổi 20 tham số CLI. Đặt `--set loss.bce_weight=0.0 --set
+    loss.boundary_warmup_epochs=0` để quay về Eq. 14 thuần (vd làm ablation cho Chương Bàn luận).
+- **Kiểm chứng**: unit test `tests/test_losses.py::test_bce_anchor_prevents_dead_sigmoid_vanishing_grad` (ca nốt
+  2×2 ở `z = −15/−25` + đốm FP `z = +5`: không BCE thì `|∂L/∂z| < 10⁻⁵`; có BCE thì `> 2·10⁻⁵`, tăng ~12× / ~2,5·10⁵×
+  trên `G` và ~300× tại FP), `test_bal_warmup_scale_and_boundary_scale`, `test_e2e_pipeline.py` (train/resume ghi
+  `×0.20 → ×0.60`). Kết quả GPU (`--overfit-steps 150 > 95%`) chờ chạy lại tại Cổng `CP-6`.
 
 ---
 
