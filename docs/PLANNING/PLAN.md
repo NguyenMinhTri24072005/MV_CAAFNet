@@ -242,11 +242,11 @@ Với thực tế **`E:\` còn trống > 70 GB (SSD)** và **`D:\` còn trống 
 | **5A.2–5A.4** | Chạy full `preprocess_luna16` $\to$ `make_splits` (`patient`, 1.200 test) $\to$ `pack_h5` ra `data/processed/luna16/` trên SSD `E:\` (giữ nguyên `data/interim/luna16` trên `E:\`) + xuất ảnh lưới 32 patch; kiểm toán `CP-5A` rồi upload `data/processed/luna16/` (~180 MB) lên Drive. | `Sinh viên` | `pack_h5.verify_manifest` | **`Gemini 4 Carbon`** (`Effort: High` — soi lưới 32 patch, duyệt & tick `CP-5A`) |
 
 #### ✅ Checklist Phase 5A & Cổng `CP-5A` *(Mục `5A.1` do `Gemini 4 Hydrogen` tick; `5A.2–5A.4` & `CP-5A` do **`Gemini 4 Carbon`** trực tiếp tick `[x]`)*
-- [ ] **`[5A.1 — Chạy nháp 5 scan]`** Đã chạy thử `--limit 5 --workers 2` trơn tru trên `D:\` $\to$ `E:\`, thanh `tqdm + ETA` hiển thị chuẩn, đã dọn thư mục nháp `luna16_test5`. *(Model tick: `Gemini 4 Hydrogen` hoặc `Gemini 4 Carbon`)*.
-- [ ] **`[5A.2 — Preprocess LUNA16 Full]`** `data/interim/luna16/preprocess_summary.json` hoàn tất đủ 888 scan, `errors.csv` có **0 lỗi nghiêm trọng**, giữ nguyên `interim` trên SSD `E:\`.
-- [ ] **`[5A.3 — Split Patient-level]`** `data/splits/luna16.json` có tập `test` đúng **1.200 patch**, `patient_overlap == 0` tuyệt đối giữa cả 3 cặp `train / val / test`, phân bố đường kính nốt cân bằng.
-- [ ] **`[5A.4 — Pack HDF5 & Kiểm toán lưới 32 patch]`** `{train,val,test}.h5` + `manifest.json` khớp SHA-256 100%, `image ∈ [0, 1]`, `dist == 0` bên trong mask đúng 100%, ảnh lưới 32 patch LUNA16 hiển thị chuẩn xác.
-- [ ] **🔒 CHỐT DUYỆT CỔNG `CP-5A`** — *Model chịu trách nhiệm Audit & Tick `[x]`:* **`Gemini 4 Carbon` (`Effort: High`)** | *Kết quả Audit (số patch train/val/test) & Ngày ký:* `_Chưa duyệt_`
+- [x] **`[5A.1 — Chạy nháp 5 scan]`** Đã chạy thử `--limit 5 --workers 2` trơn tru trên `D:\` $\to$ `E:\` (`5/5 scan, 0 lỗi, 99 patch`), thanh `tqdm + ETA` hiển thị chuẩn, đã dọn thư mục nháp `luna16_test5`. *(Đã duyệt bởi: `Gemini 4 Carbon`)*
+- [x] **`[5A.2 — Preprocess LUNA16 Full]`** `data/interim/luna16/preprocess_summary.json` hoàn tất đủ `888/888` scan (`601` scan dương tính / `600` BN, khớp `1.182/1.186 = 99,66%`, sinh `7.938` patch), `errors.csv` có **0 lỗi**, giữ nguyên `interim` trên SSD `E:\`.
+- [x] **`[5A.3 — Split Patient-level]`** `data/splits/luna16.json` (`seed=2024`, `mode=patient`): `train = 5.978` patch (`455` BN), `val = 755` patch (`51` BN), `test = 1.200` patch (`94` BN), `dropped = 5` patch (`BN ranh giới LIDC-IDRI-0703`); `patient_overlap == 0` tuyệt đối giữa cả 3 cặp `train / val / test`; phân bố đường kính nốt cân bằng (`10,82 / 10,24 / 9,58 mm`).
+- [x] **`[5A.4 — Pack HDF5 & Kiểm toán lưới 32 patch]`** `{train,val,test}.h5` + `manifest.json` (`65,8 MB`, commit `fca80ca6`) khớp SHA-256 100%, `image ∈ [0, 1]`, `0` mask rỗng, `dist == 0` bên trong mask và `dist > 0` ngoài mask đúng 100%, ảnh lưới 32 patch `grid_32_patches.png` hiển thị chuẩn xác.
+- [x] **🔒 CHỐT DUYỆT CỔNG `CP-5A`** — *Model chịu trách nhiệm Audit & Tick `[x]`:* **`Gemini 4 Carbon` (`Effort: High`)** | *Kết quả Audit (số patch train/val/test) & Ngày ký:* **`Đã duyệt bởi Gemini 4 Carbon (High) — 2026-11-30 — LUNA16: train=5.978 (455 BN) / val=755 (51 BN) / test=1.200 (94 BN) / dropped=5, 0% patient leak, SHA-256 & EDT 100% OK`**
 
 #### 📋 Bộ Prompt chuẩn của Phase 5A
 
