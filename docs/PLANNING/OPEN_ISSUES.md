@@ -204,7 +204,7 @@ vẹn `[1.1]` đều ✔ (xem `data/index/survey_summary.json::integrity_1_1`).
      trên nốt thật bị nhân `σ(z)(1 − σ(z)) ≤ 4,5·10⁻⁵`, bị `AdamW` (mô-men chia sẻ với 14 patch khỏe + `wd`) chôn vùi.
   3. *Điểm dừng giả khi `TP = 0`*: tại đốm dương tính giả cô lập, SoftDice có đạo hàm `≈ ε/(·)² ≈ 0`, `d_PG` bất
      biến co giãn bậc 0 (`≈ d₀` dù `P` giảm từ 0,99 về 0,51) và `d_GP` không phụ thuộc `P` ngoài `G`.
-- **Sửa [F] (`CP6-FIX-v2 → CP6-FIX-v3`)**:
+- **Sửa [F] (`CP6-FIX-v2 → CP6-FIX-v3 → CP6-FIX-v4`)**:
   - `loss.bce_weight: 0.2` — `total = L_Dice + λ·s·L_boundary + 0,2·BCEWithLogits` (`src/losses/bal.py`);
     đạo hàm neo `0,2·(σ(z) − G)/HW` không phụ thuộc độ sâu bão hòa, vừa kéo nốt thật thoát vùng chết sigmoid (`zero = 0/16`
     ngay từ bước 25), vừa kìm quầng giãn `ASPP (rates = 6, 12, 18)` trước `head` không cho phình logit dương quá mức;
@@ -215,14 +215,26 @@ vẹn `[1.1]` đều ✔ (xem `data/index/survey_summary.json::integrity_1_1`).
   - `src/train.py::overfit()`: ở `CP6-FIX-v2` (`bce_weight = 0.1`, `CosineAnnealingLR(1e-3 → 1e-4)` toàn trình),
     mô hình đã xóa sạch lỗi chết patch (`zero = 0/16`, `min_dice = 82,76%`) nhưng dừng ở `Dice(batch) = 92,87%` tại
     bước 150 do 51% tích phân LR tiêu vào pha đầu và cosine bóp LR giảm 10× ở bước 100–150 (`Φ_refine = 0,0407`).
-    `CP6-FIX-v3` nâng cấp `overfit_lr_at()` thành lịch 3 pha (`warmup 10% → giữ đỉnh 2,5e-3 tới 65% → cosine về 2e-4`,
-    `wd = 0`, `grad_clip = 5,0`, trừ khi `--lr` ghi đè), kết hợp warmup biên `0,2 → 1,0` trong 20% bước đầu (`Φ_refine = 0,238`,
-    tăng **5,85×**) và đo trọng số sau bước cập nhật cuối cùng. Đặt `--set loss.bce_weight=0.0 --set
+    `CP6-FIX-v3` đổi sang lịch 3 pha (`warmup 10% → giữ đỉnh 2,5e-3 tới 65% → cosine về 2e-4`, `wd = 0`,
+    `grad_clip = 5,0`, trừ khi `--lr` ghi đè) + warmup biên `0,2 → 1,0` trong 20% bước đầu + đo trọng số sau bước cập
+    nhật cuối — nhưng trên Colab vẫn thoát mã `1`. Tái hiện trên CPU local (`luna16/train.h5`, seed 42) cho `94,46%`
+    và chỉ ra nguyên nhân: **giữ LR đỉnh 2,5e-3 suốt pha gọt biên làm Dice dao động ngược** `83,77% (bước 50) →
+    72,87% (75) → 71,16% (100, min_dice 8%)`, chỉ ~50 bước cosine cuối để lắng.
+    `CP6-FIX-v4` (chỉ sửa `overfit_lr_at()` + `OVERFIT_FLOOR_LR`): **warmup 10 bước `0,2·peak → peak` rồi cosine một nhịp
+    `2,5e-3 → 1e-5`, bỏ pha giữ đỉnh**; giữ nguyên `wd = 0`, `grad_clip = 5`, warmup biên, `bce_weight = 0,2`. Quét 9
+    biến thể trên CPU (seed 42): hạ đỉnh `1e-3 / 5e-4` chậm hẳn ở pha phình–co quầng (Dice bước 50 chỉ `49,7% / 33,0%`);
+    giữ đỉnh 30% vẫn dao động; sàn `2,5e-4` → `96,40%`; `β2 = 0,99` → `96,01%`; đỉnh `4e-3` → `90,10%` (patch #2 mất khối
+    chính); đỉnh `6e-3` → `96,52%`; `grad_clip = 1` / `β2 = 0,95` không cải thiện và làm patch #2 chết một phần. Lịch v4
+    cho `96,66%` (seed 42) và `97,11%` (seed 43), `zero 0/16`, thoát mã `0`. Trần ~96,7% của seed 42 là do **patch #2
+    (`LIDC-IDRI-0012_s00_n10_z080`, 18 px) gồm 2 thành phần cách nhau ~22 px (khối 14 px + mảnh 2×2)**: mọi lịch ổn định
+    đều bắt khối 14 px nhưng bỏ mảnh 4 px (bão hòa sigmoid, đúng cơ chế P6-BUG1) → patch #2 kẹt ở `2·14/(14+18) = 87,5%`
+    (`d_GP` của mảnh ≈ `4·22/18 / 16 ≈ 0,31` chiếm ~80% `bnd = 0,38` cuối kỳ). Đặt `--set loss.bce_weight=0.0 --set
     loss.boundary_warmup_epochs=0` để quay về Eq. 14 thuần.
 - **Kiểm chứng**: unit test `tests/test_losses.py::test_bce_anchor_prevents_dead_sigmoid_vanishing_grad` (ca nốt
   2×2 ở `z = −15/−25` + đốm FP `z = +5`: không BCE thì `|∂L/∂z| < 10⁻⁵`; có BCE `0,2` thì `> 4·10⁻⁵`, tăng ~25× / ~5·10⁵×
   trên `G` và ~600× tại FP), `test_bal_warmup_scale_and_boundary_scale`, `test_overfit_lr_schedule_profile`,
-  `test_e2e_pipeline.py` (train/resume ghi `×0.20 → ×0.60`). Kết quả GPU (`--overfit-steps 150 > 95%`) xác nhận tại Cổng `CP-6`.
+  `test_e2e_pipeline.py` (train/resume ghi `×0.20 → ×0.60`). CPU local (`torch 2.15.0+cpu`, venv tạm): `--overfit-steps
+  150` seed 42 = `96,66%`, seed 43 = `97,11%` (cả hai `zero 0/16`, mã thoát `0`). Kết quả GPU (`> 95%`) xác nhận tại Cổng `CP-6`.
 
 ---
 

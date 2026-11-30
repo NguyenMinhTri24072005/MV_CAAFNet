@@ -14,9 +14,9 @@ Bộ lập lịch LR (`train.scheduler.name`, N3): `steplr` [P] (mặc định),
 `val_loss`, cho S6) hoặc `cosine` (`CosineAnnealingLR(T_max=epochs, eta_min=1e-6)`); `scheduler.state_dict()` được
 lưu trong `last.pt` và khôi phục khi `--resume`.
 
-[F] P6-BUG1 (CP6-FIX-v2/v3): pha train nhân thành phần biên với `criterion.warmup_scale(epoch)`
+[F] P6-BUG1 (CP6-FIX-v2/v3/v4): pha train nhân thành phần biên với `criterion.warmup_scale(epoch)`
 (`loss.boundary_warmup_epochs`), còn `validate` luôn dùng `boundary_scale = 1.0`; `--overfit-steps` dùng lịch
-3 pha (warmup 10% → giữ đỉnh `max(lr, 2.5e-3)` tới 65% → cosine `→ 2e-4`), `weight_decay = 0` (trừ khi `--lr` ghi đè)
+warmup 10% → cosine một nhịp (`max(lr, 2.5e-3) → 1e-5`, không giữ đỉnh), `weight_decay = 0` (trừ khi `--lr` ghi đè)
 và warmup biên `0.2 → 1.0` trong 20% bước đầu. `train_boundary_loss` trong `train_log.csv` là giá trị biên thô.
 
 Tiến độ (SPECS §0.4): thanh `tqdm` gọn cho từng epoch (`leave=False, mininterval=2.0`, ghi ra stderr nên không vào
@@ -303,27 +303,26 @@ def validate(model, loader, criterion, device, amp: bool, threshold: float, max_
 # ---------------------------------------------------------------------------
 # Overfit 1 batch (P6.4b)
 # ---------------------------------------------------------------------------
-OVERFIT_PEAK_LR = 2.5e-3     # [F] P6-BUG1 (CP6-FIX-v3): LR đỉnh đủ tích phân Φ cho ngân sách ngắn 150 bước
-OVERFIT_FLOOR_LR = 2.0e-4    # [F] sàn cosine giai đoạn gọt viền cuối kỳ (không bóp nghẹt về 1e-4 quá sớm)
+OVERFIT_PEAK_LR = 2.5e-3     # [F] P6-BUG1: LR đỉnh đủ nhanh để qua pha phình → co quầng biên trong ~60 bước đầu
+OVERFIT_FLOOR_LR = 1.0e-5    # [F] CP6-FIX-v4: cosine về gần 0 (= đỉnh / 250) để trọng số lắng hẳn ở bước đo cuối
 OVERFIT_WARMUP_FRAC = 0.2    # [F] khởi động biên 0.2 → 1.0 trong 20% bước đầu; 80% bước cuối chạy đủ 1.0
-OVERFIT_GRAD_CLIP = 5.0      # [F] chặn xung đạo hàm cục bộ khi chạy ở LR đỉnh
+OVERFIT_GRAD_CLIP = 5.0      # [F] chặn xung đạo hàm khi 1 patch tạm rơi về dự đoán rỗng (`empty_value = 90.51`)
 
 
 def overfit_lr_at(step: int, steps: int, peak_lr: float, min_lr: float) -> float:
-    """Lịch LR 3 pha cho `overfit()` (bước `1..steps`): warmup 10% → giữ đỉnh tới 65% → cosine gọt viền về `min_lr`.
+    """Lịch LR cho `overfit()` (bước `1..steps`): warmup tuyến tính 10% (≤ 10 bước, `0.2·peak → peak`) rồi cosine
+    một nhịp về `min_lr` ở bước cuối — KHÔNG có pha giữ đỉnh.
 
-    Tránh 2 bẫy của `CosineAnnealingLR(1e-3 → 1e-4)` toàn trình: (1) nhảy bước 1 quá gắt trước khi mô-men `v_t`
-    của AdamW kịp ổn định (làm phình quầng giãn ASPP), và (2) bóp LR giảm 10× quá sớm ở bước 100..150 đúng lúc cần
-    kéo nốt 1–2 pixel rìa vượt ngưỡng 0.5.
+    [F] CP6-FIX-v4 (đo trên CPU, `luna16/train.h5`, seed 42): lịch 3 pha của v3 giữ `2.5e-3` tới 65% số bước làm
+    Dice(batch) dao động ngược `83.8% (bước 50) → 72.9% (75) → 71.2% (100)` đúng lúc bắt đầu gọt biên, chỉ còn
+    ~50 bước cosine để lắng (`94.46%` ở bước 150). Cosine ngay sau warmup giảm LR dần trong pha tinh chỉnh nên
+    Dice tăng đơn điệu từ bước ~50 (`87.1% → 92.9% → 95.5% → 96.5%` ở bước 70/80/100/120).
     """
     steps = max(1, int(steps))
     warmup = min(10, max(1, steps // 10))
-    hold = max(warmup, int(0.65 * steps))
     if step <= warmup:
         return peak_lr if warmup == 1 else peak_lr * (0.2 + 0.8 * (step - 1) / (warmup - 1))
-    if step <= hold:
-        return peak_lr
-    u = min(1.0, float(step - hold) / max(1, steps - hold))
+    u = min(1.0, float(step - warmup) / max(1, steps - warmup))
     return min_lr + 0.5 * (peak_lr - min_lr) * (1.0 + math.cos(math.pi * u))
 
 
@@ -343,11 +342,11 @@ def overfit(cfg: dict, loaders: dict, device: torch.device, steps: int, logger, 
             lr_overridden: bool = False) -> int:
     """Học thuộc đúng 1 batch train trong `steps` bước; mã thoát 0 nếu Dice(batch) > 95%, ngược lại 1.
 
-    [F] P6-BUG1 (CP6-FIX-v3): nếu không ghi đè LR thì dùng AdamW (`weight_decay = 0`) với lịch 3 pha `overfit_lr_at`
-    (`0.2·peak → peak = max(lr_cfg, 2.5e-3)` giữ tới 65% rồi cosine về `max(lr_cfg, 2e-4)`) để tích phân LR pha tinh
-    chỉnh biên tăng ~5.8× so với cosine đơn thuần; khi có `--lr`/`--set train.optimizer.lr` thì giữ cố định đúng `lr`
-    và `weight_decay` của config. Khởi động biên `0.2 → 1.0` trong 20% số bước đầu (khớp `warmup_scale(1) = 0.2`),
-    80% cuối chạy đủ `1.0`, và đánh giá lại sau cập nhật bước cuối `step == steps`.
+    [F] P6-BUG1 (CP6-FIX-v4): nếu không ghi đè LR thì dùng AdamW (`weight_decay = 0`) với lịch `overfit_lr_at`
+    (warmup `0.2·peak → peak = max(lr_cfg, 2.5e-3)` trong 10 bước rồi cosine một nhịp về `1e-5`); khi có
+    `--lr`/`--set train.optimizer.lr` thì giữ cố định đúng `lr` và `weight_decay` của config. Khởi động biên
+    `0.2 → 1.0` trong 20% số bước đầu (khớp `warmup_scale(1) = 0.2`), 80% cuối chạy đủ `1.0`, và đánh giá lại sau
+    cập nhật bước cuối `step == steps`.
     """
     batch = _to_device(next(iter(loaders["train"])), device)
     model = build_model(cfg).to(device)
@@ -360,7 +359,7 @@ def overfit(cfg: dict, loaders: dict, device: torch.device, steps: int, logger, 
         weight_decay = float(opt_cfg["weight_decay"])
     else:
         peak_lr = max(cfg_lr, OVERFIT_PEAK_LR)
-        floor_lr = min(peak_lr, max(cfg_lr, OVERFIT_FLOOR_LR))
+        floor_lr = min(peak_lr, OVERFIT_FLOOR_LR)
         weight_decay = 0.0
     optimizer = torch.optim.AdamW(model.parameters(), lr=peak_lr, weight_decay=weight_decay,
                                   betas=tuple(opt_cfg["betas"]))
@@ -374,7 +373,7 @@ def overfit(cfg: dict, loaders: dict, device: torch.device, steps: int, logger, 
     logger.info(
         "overfit: %d bước trên 1 batch (%d patch), loss=%s | lr %s | wd %g | bce_weight %g | warmup biên %s",
         steps, n_patch, cfg["loss"]["name"],
-        f"{peak_lr:.2e} (3-pha → {floor_lr:.2e})" if not lr_overridden else f"{peak_lr:.2e} (cố định, --lr ghi đè)",
+        f"{peak_lr:.2e} (warmup→cosine → {floor_lr:.2e})" if not lr_overridden else f"{peak_lr:.2e} (cố định, --lr ghi đè)",
         weight_decay, criterion.bce_weight, f"{warmup_steps} bước (0.2→1.0)" if use_warmup else "tắt",
     )
     dice = float("nan")

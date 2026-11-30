@@ -240,11 +240,14 @@ class TestTrainChain:
         from src import train
 
         peak, floor = train.OVERFIT_PEAK_LR, train.OVERFIT_FLOOR_LR
+        assert (peak, floor) == (2.5e-3, 1e-5)  # [F] CP6-FIX-v4
         lrs = [train.overfit_lr_at(t, 150, peak, floor) for t in range(1, 151)]
         assert lrs[0] == pytest.approx(0.2 * peak)
-        assert lrs[9] == pytest.approx(peak) and lrs[96] == pytest.approx(peak)  # giữ đỉnh tới 65%
+        assert lrs[9] == pytest.approx(peak)  # hết warmup 10 bước
+        # không có pha giữ đỉnh: giảm ngặt ngay từ bước 11 tới sàn ở bước cuối (cosine một nhịp)
+        assert all(b < a for a, b in zip(lrs[9:], lrs[10:]))
+        assert lrs[79] == pytest.approx(0.5 * (peak + floor))  # giữa nhịp cosine (bước 80)
         assert lrs[-1] == pytest.approx(floor)
-        assert sum(lrs[30:]) > 0.20  # tích phân LR pha tinh chỉnh biên > 5× lịch cosine cũ (0.0407)
         for small_t in (1, 2, 4):
             vals = [train.overfit_lr_at(t, small_t, peak, floor) for t in range(1, small_t + 1)]
             assert all(floor <= v <= peak for v in vals)
