@@ -14,10 +14,10 @@ Bộ lập lịch LR (`train.scheduler.name`, N3): `steplr` [P] (mặc định),
 `val_loss`, cho S6) hoặc `cosine` (`CosineAnnealingLR(T_max=epochs, eta_min=1e-6)`); `scheduler.state_dict()` được
 lưu trong `last.pt` và khôi phục khi `--resume`.
 
-[F] P6-BUG1 (CP6-FIX-v2): pha train nhân thành phần biên với `criterion.warmup_scale(epoch)`
+[F] P6-BUG1 (CP6-FIX-v2/v3): pha train nhân thành phần biên với `criterion.warmup_scale(epoch)`
 (`loss.boundary_warmup_epochs`), còn `validate` luôn dùng `boundary_scale = 1.0`; `--overfit-steps` dùng lịch
-cosine `max(lr, 1e-3) → lr`, `weight_decay = 0` (trừ khi `--lr` ghi đè) và warmup biên theo bước trong 30% đầu.
-`train_boundary_loss` trong `train_log.csv` là giá trị biên thô (chưa nhân λ·warmup).
+3 pha (warmup 10% → giữ đỉnh `max(lr, 2.5e-3)` tới 65% → cosine `→ 2e-4`), `weight_decay = 0` (trừ khi `--lr` ghi đè)
+và warmup biên `0.2 → 1.0` trong 20% bước đầu. `train_boundary_loss` trong `train_log.csv` là giá trị biên thô.
 
 Tiến độ (SPECS §0.4): thanh `tqdm` gọn cho từng epoch (`leave=False, mininterval=2.0`, ghi ra stderr nên không vào
 `train.log`; tắt bằng `--set train.progress_bar=false`) và ETA trượt theo trung bình 5 epoch gần nhất ở cuối dòng log.
@@ -303,8 +303,28 @@ def validate(model, loader, criterion, device, amp: bool, threshold: float, max_
 # ---------------------------------------------------------------------------
 # Overfit 1 batch (P6.4b)
 # ---------------------------------------------------------------------------
-OVERFIT_MIN_LR = 1e-3        # [F] P6-BUG1 / ISSUE-CP6-01c: LR đỉnh cho ngân sách ngắn --overfit-steps
-OVERFIT_WARMUP_FRAC = 0.3    # [F] khởi động biên theo bước trong 30% số bước đầu; 70% cuối chạy boundary_scale = 1.0
+OVERFIT_PEAK_LR = 2.5e-3     # [F] P6-BUG1 (CP6-FIX-v3): LR đỉnh đủ tích phân Φ cho ngân sách ngắn 150 bước
+OVERFIT_FLOOR_LR = 2.0e-4    # [F] sàn cosine giai đoạn gọt viền cuối kỳ (không bóp nghẹt về 1e-4 quá sớm)
+OVERFIT_WARMUP_FRAC = 0.2    # [F] khởi động biên 0.2 → 1.0 trong 20% bước đầu; 80% bước cuối chạy đủ 1.0
+OVERFIT_GRAD_CLIP = 5.0      # [F] chặn xung đạo hàm cục bộ khi chạy ở LR đỉnh
+
+
+def overfit_lr_at(step: int, steps: int, peak_lr: float, min_lr: float) -> float:
+    """Lịch LR 3 pha cho `overfit()` (bước `1..steps`): warmup 10% → giữ đỉnh tới 65% → cosine gọt viền về `min_lr`.
+
+    Tránh 2 bẫy của `CosineAnnealingLR(1e-3 → 1e-4)` toàn trình: (1) nhảy bước 1 quá gắt trước khi mô-men `v_t`
+    của AdamW kịp ổn định (làm phình quầng giãn ASPP), và (2) bóp LR giảm 10× quá sớm ở bước 100..150 đúng lúc cần
+    kéo nốt 1–2 pixel rìa vượt ngưỡng 0.5.
+    """
+    steps = max(1, int(steps))
+    warmup = min(10, max(1, steps // 10))
+    hold = max(warmup, int(0.65 * steps))
+    if step <= warmup:
+        return peak_lr if warmup == 1 else peak_lr * (0.2 + 0.8 * (step - 1) / (warmup - 1))
+    if step <= hold:
+        return peak_lr
+    u = min(1.0, float(step - hold) / max(1, steps - hold))
+    return min_lr + 0.5 * (peak_lr - min_lr) * (1.0 + math.cos(math.pi * u))
 
 
 def lr_overridden_in(overrides: dict) -> bool:
@@ -323,60 +343,69 @@ def overfit(cfg: dict, loaders: dict, device: torch.device, steps: int, logger, 
             lr_overridden: bool = False) -> int:
     """Học thuộc đúng 1 batch train trong `steps` bước; mã thoát 0 nếu Dice(batch) > 95%, ngược lại 1.
 
-    [F] P6-BUG1 (CP6-FIX-v2): nếu không ghi đè LR thì dùng AdamW `lr = max(lr_cfg, 1e-3)`, `weight_decay = 0` và
-    `CosineAnnealingLR(T_max=steps, eta_min=lr_cfg)` để ngân sách ngắn (vd 150 bước) đủ đẩy biên độ logit; khi có
-    `--lr`/`--set train.optimizer.lr` thì tôn trọng đúng `lr` và `weight_decay` của config (không lập lịch).
-    Khởi động biên theo bước: `boundary_scale = min(1, step / max(1, int(0.3·steps)))` khi loss có thành phần biên
-    và `loss.boundary_warmup_epochs > 0`, nên 70% số bước cuối (gồm bước đánh giá `step == steps`) chạy đủ 1.0.
+    [F] P6-BUG1 (CP6-FIX-v3): nếu không ghi đè LR thì dùng AdamW (`weight_decay = 0`) với lịch 3 pha `overfit_lr_at`
+    (`0.2·peak → peak = max(lr_cfg, 2.5e-3)` giữ tới 65% rồi cosine về `max(lr_cfg, 2e-4)`) để tích phân LR pha tinh
+    chỉnh biên tăng ~5.8× so với cosine đơn thuần; khi có `--lr`/`--set train.optimizer.lr` thì giữ cố định đúng `lr`
+    và `weight_decay` của config. Khởi động biên `0.2 → 1.0` trong 20% số bước đầu (khớp `warmup_scale(1) = 0.2`),
+    80% cuối chạy đủ `1.0`, và đánh giá lại sau cập nhật bước cuối `step == steps`.
     """
     batch = _to_device(next(iter(loaders["train"])), device)
     model = build_model(cfg).to(device)
     criterion = BoundaryAwareLoss(cfg).to(device)
     opt_cfg = cfg["train"]["optimizer"]
     steps = int(steps)
+    cfg_lr = float(opt_cfg["lr"])
     if lr_overridden:
-        overfit_lr, weight_decay = float(opt_cfg["lr"]), float(opt_cfg["weight_decay"])
+        peak_lr = floor_lr = cfg_lr
+        weight_decay = float(opt_cfg["weight_decay"])
     else:
-        overfit_lr, weight_decay = max(float(opt_cfg["lr"]), OVERFIT_MIN_LR), 0.0
-    optimizer = torch.optim.AdamW(model.parameters(), lr=overfit_lr, weight_decay=weight_decay,
+        peak_lr = max(cfg_lr, OVERFIT_PEAK_LR)
+        floor_lr = min(peak_lr, max(cfg_lr, OVERFIT_FLOOR_LR))
+        weight_decay = 0.0
+    optimizer = torch.optim.AdamW(model.parameters(), lr=peak_lr, weight_decay=weight_decay,
                                   betas=tuple(opt_cfg["betas"]))
-    scheduler = None
-    if not lr_overridden:
-        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, steps),
-                                                               eta_min=float(opt_cfg["lr"]))
     amp = bool(cfg["train"]["amp"]) and device.type == "cuda"
     scaler = make_scaler(amp)
     threshold = float(cfg["eval"]["threshold"])
+    grad_clip = float(cfg["train"]["grad_clip"]) if cfg["train"]["grad_clip"] is not None else OVERFIT_GRAD_CLIP
     use_warmup = criterion.name != "dice" and criterion.boundary_warmup_epochs > 0
     warmup_steps = max(1, int(OVERFIT_WARMUP_FRAC * steps))
     n_patch = int(batch["image"].shape[0])
     logger.info(
-        "overfit: %d bước trên 1 batch (%d patch), loss=%s | lr %.2e%s | wd %g | bce_weight %g | warmup biên %s",
-        steps, n_patch, cfg["loss"]["name"], overfit_lr,
-        f" → {float(opt_cfg['lr']):.2e} (cosine)" if scheduler is not None else " (cố định, --lr ghi đè)",
-        weight_decay, criterion.bce_weight, f"{warmup_steps} bước" if use_warmup else "tắt",
+        "overfit: %d bước trên 1 batch (%d patch), loss=%s | lr %s | wd %g | bce_weight %g | warmup biên %s",
+        steps, n_patch, cfg["loss"]["name"],
+        f"{peak_lr:.2e} (3-pha → {floor_lr:.2e})" if not lr_overridden else f"{peak_lr:.2e} (cố định, --lr ghi đè)",
+        weight_decay, criterion.bce_weight, f"{warmup_steps} bước (0.2→1.0)" if use_warmup else "tắt",
     )
     dice = float("nan")
     for step in range(1, steps + 1):
         model.train()
-        b_scale = min(1.0, float(step) / warmup_steps) if use_warmup else 1.0
+        cur_lr = peak_lr if lr_overridden else overfit_lr_at(step, steps, peak_lr, floor_lr)
+        for pg in optimizer.param_groups:
+            pg["lr"] = cur_lr
+        b_scale = (0.2 + 0.8 * min(1.0, float(step) / warmup_steps)) if use_warmup else 1.0
         with torch.amp.autocast(device_type=device.type, enabled=amp):
             out = model(batch["image"])
         total, parts = criterion(out, batch, boundary_scale=b_scale)
         scaler.scale(total).backward()
+        scaler.unscale_(optimizer)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
         scaler.step(optimizer)
         scaler.update()
         optimizer.zero_grad(set_to_none=True)
-        if scheduler is not None:
-            scheduler.step()
+        if step == steps:  # đo đúng trọng số SAU bước cập nhật cuối cùng với boundary_scale = 1.0 đầy đủ
+            with torch.no_grad(), torch.amp.autocast(device_type=device.type, enabled=amp):
+                out = model(batch["image"])
+                _, parts = criterion(out, batch, boundary_scale=1.0)
+            b_scale = 1.0
         if step == 1 or step % 25 == 0 or step == steps:
             per_patch = _batch_dice(out["prob"].detach(), batch["mask"], threshold)
             dice = float(per_patch.mean())
             zero = int((per_patch == 0).sum())
             logger.info(
-                "overfit bước %4d | loss %.4f | dice %.4f | bnd %.4f (×%.2f) | bce %.4f | Dice(batch) %.2f%%"
-                " | min_dice %.2f%% | zero %d/%d",
-                step, parts["total"], parts["dice"], parts["boundary"], b_scale, parts["bce"], 100 * dice,
+                "overfit bước %4d | lr %.2e | loss %.4f | dice %.4f | bnd %.4f (×%.2f) | bce %.4f"
+                " | Dice(batch) %.2f%% | min_dice %.2f%% | zero %d/%d",
+                step, cur_lr, parts["total"], parts["dice"], parts["boundary"], b_scale, parts["bce"], 100 * dice,
                 100 * float(per_patch.min()), zero, n_patch,
             )
     passed = dice > 0.95  # NaN → False

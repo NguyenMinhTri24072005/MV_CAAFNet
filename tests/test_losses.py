@@ -130,7 +130,7 @@ def test_bal_parts_and_total(cfg, name, shifted):
     p, g, d = shifted
     cfg["loss"]["name"] = name
     cfg["loss"]["lambda"] = 0.7
-    assert cfg["loss"]["bce_weight"] == 0.1  # base.yaml [F] P6-BUG1
+    assert cfg["loss"]["bce_weight"] == 0.2  # base.yaml [F] P6-BUG1 (CP6-FIX-v3)
     crit = BoundaryAwareLoss(cfg)
     logits = torch.logit(p.clamp(1e-4, 1 - 1e-4))
     out = {"logits": logits, "prob": torch.sigmoid(logits)}
@@ -241,15 +241,15 @@ def test_bce_anchor_prevents_dead_sigmoid_vanishing_grad(cfg, z_g, min_ratio_g):
         return z.grad[in_g], float(z.grad[0, 0, fp[0], fp[1]])
 
     g0_on_g, g0_fp = grads(0.0)
-    g1_on_g, g1_fp = grads(0.1)
+    g1_on_g, g1_fp = grads(cfg["loss"]["bce_weight"])  # mặc định base.yaml = 0.2
     # Không neo BCE: sigmoid bão hòa → đạo hàm trên nốt thật suy biến; đốm FP gần như bất biến
     assert g0_on_g.abs().max().item() < 1e-5
     assert abs(g0_fp) < 1e-6
     # Có neo BCE: kéo G lên (grad âm → gradient descent tăng z) và kéo FP xuống (grad dương)
-    assert (g1_on_g < 0).all() and g1_on_g.abs().min().item() > 2e-5
-    assert g1_fp > 2e-5
+    assert (g1_on_g < 0).all() and g1_on_g.abs().min().item() > 4e-5
+    assert g1_fp > 4e-5
     assert g1_on_g.abs().min().item() > min_ratio_g * g0_on_g.abs().max().item()
-    assert g1_fp > 100 * abs(g0_fp)
+    assert g1_fp > 200 * abs(g0_fp)
 
 
 def test_bal_fp32_under_autocast(cfg, shifted):

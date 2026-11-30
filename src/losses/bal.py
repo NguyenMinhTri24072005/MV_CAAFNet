@@ -4,8 +4,8 @@
 Mọi phép tính ở **fp32** (tắt autocast cục bộ; `prob = sigmoid(logits.float())` khi có logits),
 kể cả khi bật AMP ở forward của mô hình.
 
-Hiệu chỉnh [F] P6-BUG1 (CP6-FIX-v2, `docs/ISSUES/CP6_ISSUE_REPORT_2026-11-30.md`):
-- `loss.bce_weight` (α, mặc định 0.0 nếu config thiếu khóa; `base.yaml` đặt 0.1): cộng thêm `α·BCEWithLogits`
+Hiệu chỉnh [F] P6-BUG1 (CP6-FIX-v2/v3, `docs/ISSUES/CP6_ISSUE_REPORT_2026-11-30.md`):
+- `loss.bce_weight` (α, mặc định 0.0 nếu config thiếu khóa; `base.yaml` đặt 0.2): cộng thêm `α·BCEWithLogits`
   làm neo đạo hàm logit `∂/∂z = α(σ(z) − G)/HW` — không bị thừa số `σ(z)(1 − σ(z))` triệt tiêu ở vùng bão hòa,
   và vẫn đẩy đốm dương tính giả xuống khi `TP = 0` (nơi SoftDice và `d_PG` có đạo hàm ≈ 0).
 - `loss.boundary_warmup_epochs` (mặc định 0 nếu thiếu khóa; `base.yaml` đặt 5): hệ số nhân biên

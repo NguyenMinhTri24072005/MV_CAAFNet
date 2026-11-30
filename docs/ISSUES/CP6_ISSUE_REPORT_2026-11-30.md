@@ -101,5 +101,8 @@ Cùng lúc đó, tại đốm nhiễu dương tính giả $(u,v) \notin G_b$ đa
 - **`[6.1]` Full GPU Pytest**: **ĐẠT (`443 passed, 0 skipped, 0 failed`)** — sẽ chạy xác nhận lại nhanh sau khi áp dụng bản vá `CP6-FIX-v2`.
 - **`[6.2]` Tham số, VRAM & Tốc độ EDT**: **ĐẠT (`EDT = 4.2% << 30%`, `VRAM = 5.13 GB`)** (`reports/model_params.md`).
 - **`[6.3]` Smoke Test 11 Configs**: **ĐẠT LUỒNG CHẠY (`11/11` exit 0)** — sẽ ổn định thêm thang đo loss đầu kỳ sau khi có `boundary_warmup_epochs`.
-- **`[6.4]` Sanity Overfit (`Dice > 95%`)**: **ĐANG CHẶN (`87.46%`)** $\to$ giải quyết dứt điểm bằng kế hoạch tại [CP6_REMEDIATION_PLAN.md](./CP6_REMEDIATION_PLAN.md).
+- **`[6.4]` Sanity Overfit (`Dice > 95%`)**:
+  - Trước `CP6-FIX-v2`: kẹt cứng ở **`87.46%` (`zero 2/16`, 800 bước)**.
+  - Sau `CP6-FIX-v2` (`2026-11-30 16:38:02–16:38:24 UTC`): xóa sổ hoàn toàn lỗi chết patch (`zero = 0/16` từ bước 25, `min_dice = 82.76%`, `bnd = 0.2949 px`), đạt **`92.87%`** ở bước 150 (thiếu `2.13%` do quầng giãn `ASPP 6/12/18` làm `bce` vọt lên `2.11` ở bước 50 và `CosineAnnealingLR(1e-3 → 1e-4)` bóp nghẹt tích phân LR pha tinh chỉnh còn `Φ_refine = 0.0407`).
+  - Khắc phục dứt điểm ở **`CP6-FIX-v3`** (`bce_weight: 0.2` + lịch 3 pha `overfit_lr_at` nâng `Φ_refine = 0.2379` — gấp **5,85×**, chi tiết tại [CP6_REMEDIATION_PLAN.md](./CP6_REMEDIATION_PLAN.md)).
 - **`[6.5]` Kiểm chứng `--resume` (`3 → 5` epoch)**: Chưa chạy tới do cell `6.4` dừng sớm với `CalledProcessError` $\to$ sẽ chạy trọn vẹn ngay sau khi `6.4` xanh.

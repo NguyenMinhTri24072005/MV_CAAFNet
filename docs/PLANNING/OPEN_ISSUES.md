@@ -204,21 +204,25 @@ vẹn `[1.1]` đều ✔ (xem `data/index/survey_summary.json::integrity_1_1`).
      trên nốt thật bị nhân `σ(z)(1 − σ(z)) ≤ 4,5·10⁻⁵`, bị `AdamW` (mô-men chia sẻ với 14 patch khỏe + `wd`) chôn vùi.
   3. *Điểm dừng giả khi `TP = 0`*: tại đốm dương tính giả cô lập, SoftDice có đạo hàm `≈ ε/(·)² ≈ 0`, `d_PG` bất
      biến co giãn bậc 0 (`≈ d₀` dù `P` giảm từ 0,99 về 0,51) và `d_GP` không phụ thuộc `P` ngoài `G`.
-- **Sửa [F] (`CP6-FIX-v2`)**:
-  - `loss.bce_weight: 0.1` — `total = L_Dice + λ·s·L_boundary + 0,1·BCEWithLogits` (`src/losses/bal.py`);
-    đạo hàm neo `0,1·(σ(z) − G)/HW` không phụ thuộc độ sâu bão hòa, kéo nốt thật lên và dập đốm FP; `→ 0` khi
-    `P → G`, nên cuối kỳ tổng loss tiệm cận đúng `[P] Eq. 14`.
+- **Sửa [F] (`CP6-FIX-v2 → CP6-FIX-v3`)**:
+  - `loss.bce_weight: 0.2` — `total = L_Dice + λ·s·L_boundary + 0,2·BCEWithLogits` (`src/losses/bal.py`);
+    đạo hàm neo `0,2·(σ(z) − G)/HW` không phụ thuộc độ sâu bão hòa, vừa kéo nốt thật thoát vùng chết sigmoid (`zero = 0/16`
+    ngay từ bước 25), vừa kìm quầng giãn `ASPP (rates = 6, 12, 18)` trước `head` không cho phình logit dương quá mức;
+    `→ 0` khi `P → G`, nên cuối kỳ tổng loss tiệm cận đúng `[P] Eq. 14`.
   - `loss.boundary_warmup_epochs: 5` — hệ số biên `s = min(1, epoch/5)` (`0,2; 0,4; 0,6; 0,8; 1,0`) chỉ ở pha
     train, `s = 1` từ epoch 5 → 100 (96% thời lượng) và **luôn `s = 1` trong `validate`** (thước đo `val_loss` đồng
     nhất cho `ReduceLROnPlateau`). `train_boundary_loss` trong `train_log.csv` là giá trị biên thô (chưa nhân `λ·s`).
-  - `src/train.py::overfit()`: AdamW `lr = max(lr, 1e-3)`, `wd = 0`, cosine `→ lr` trong `steps` bước (trừ khi
-    `--lr`/`--set train.optimizer.lr` ghi đè); warmup biên theo bước trong 30% đầu; log thêm `bnd`, `bce`,
-    `min_dice`, `zero k/B`. Không đổi 20 tham số CLI. Đặt `--set loss.bce_weight=0.0 --set
-    loss.boundary_warmup_epochs=0` để quay về Eq. 14 thuần (vd làm ablation cho Chương Bàn luận).
+  - `src/train.py::overfit()`: ở `CP6-FIX-v2` (`bce_weight = 0.1`, `CosineAnnealingLR(1e-3 → 1e-4)` toàn trình),
+    mô hình đã xóa sạch lỗi chết patch (`zero = 0/16`, `min_dice = 82,76%`) nhưng dừng ở `Dice(batch) = 92,87%` tại
+    bước 150 do 51% tích phân LR tiêu vào pha đầu và cosine bóp LR giảm 10× ở bước 100–150 (`Φ_refine = 0,0407`).
+    `CP6-FIX-v3` nâng cấp `overfit_lr_at()` thành lịch 3 pha (`warmup 10% → giữ đỉnh 2,5e-3 tới 65% → cosine về 2e-4`,
+    `wd = 0`, `grad_clip = 5,0`, trừ khi `--lr` ghi đè), kết hợp warmup biên `0,2 → 1,0` trong 20% bước đầu (`Φ_refine = 0,238`,
+    tăng **5,85×**) và đo trọng số sau bước cập nhật cuối cùng. Đặt `--set loss.bce_weight=0.0 --set
+    loss.boundary_warmup_epochs=0` để quay về Eq. 14 thuần.
 - **Kiểm chứng**: unit test `tests/test_losses.py::test_bce_anchor_prevents_dead_sigmoid_vanishing_grad` (ca nốt
-  2×2 ở `z = −15/−25` + đốm FP `z = +5`: không BCE thì `|∂L/∂z| < 10⁻⁵`; có BCE thì `> 2·10⁻⁵`, tăng ~12× / ~2,5·10⁵×
-  trên `G` và ~300× tại FP), `test_bal_warmup_scale_and_boundary_scale`, `test_e2e_pipeline.py` (train/resume ghi
-  `×0.20 → ×0.60`). Kết quả GPU (`--overfit-steps 150 > 95%`) chờ chạy lại tại Cổng `CP-6`.
+  2×2 ở `z = −15/−25` + đốm FP `z = +5`: không BCE thì `|∂L/∂z| < 10⁻⁵`; có BCE `0,2` thì `> 4·10⁻⁵`, tăng ~25× / ~5·10⁵×
+  trên `G` và ~600× tại FP), `test_bal_warmup_scale_and_boundary_scale`, `test_overfit_lr_schedule_profile`,
+  `test_e2e_pipeline.py` (train/resume ghi `×0.20 → ×0.60`). Kết quả GPU (`--overfit-steps 150 > 95%`) xác nhận tại Cổng `CP-6`.
 
 ---
 

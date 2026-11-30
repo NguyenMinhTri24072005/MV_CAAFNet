@@ -144,7 +144,7 @@ loss:
   sobel_eps: 1.0e-8                        # [A] ε trong căn bậc hai
   hausdorff_mode: bidir_soft               # [F] N2/A9: bidir_soft (đồng nhất Eq.33 nhị phân + có đạo hàm FN) | soft_pg_detach_gp | karimi_sq
   hausdorff_empty_value: 90.51             # [A] 64·√2, dùng khi P nhị phân rỗng
-  bce_weight: 0.1                          # [F] P6-BUG1: neo đạo hàm logit BCEWithLogits chống bão hòa sigmoid & điểm dừng giả TP=0
+  bce_weight: 0.2                          # [F] P6-BUG1: neo đạo hàm logit BCEWithLogits chống bão hòa sigmoid, kìm quầng giãn ASPP & phá điểm dừng giả TP=0
   boundary_warmup_epochs: 5                # [F] P6-BUG1: tăng tuyến tính hệ số biên 0→1 trong 5 epoch đầu, từ epoch 5→100 bằng 1.0
 data:
   patch_size: 64                           # [P]

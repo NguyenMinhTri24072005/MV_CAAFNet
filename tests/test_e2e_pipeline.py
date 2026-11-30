@@ -149,7 +149,7 @@ class TestTrainChain:
             cfg = load_config(rd / "config_resolved.yaml")
             assert cfg["dataset"] == "luna16" and cfg["train"]["epochs"] == 2 and cfg["train"]["batch_size"] == 4
             assert cfg["data"]["num_workers"] == 0
-            assert cfg["loss"]["bce_weight"] == 0.1 and cfg["loss"]["boundary_warmup_epochs"] == 5  # [F] P6-BUG1
+            assert cfg["loss"]["bce_weight"] == 0.2 and cfg["loss"]["boundary_warmup_epochs"] == 5  # [F] P6-BUG1
             ov = json.loads((rd / "overrides.json").read_text(encoding="utf-8"))
             assert ov["run_name"] == f"{RUNS[key]}_s42" and ov["dataset"] == "luna16"
             log = read_log(rd)
@@ -234,6 +234,20 @@ class TestTrainChain:
         assert train.lr_overridden_in({"shortcuts": {key: 1e-4}, "changed": {}, "set": []})  # --lr trùng config
         assert train.lr_overridden_in({"shortcuts": {}, "changed": {key: {}}, "set": []})
         assert train.lr_overridden_in({"shortcuts": {}, "changed": {}, "set": [f"{key}=1e-3"]})
+
+    def test_overfit_lr_schedule_profile(self):
+        pytest.importorskip("torch")
+        from src import train
+
+        peak, floor = train.OVERFIT_PEAK_LR, train.OVERFIT_FLOOR_LR
+        lrs = [train.overfit_lr_at(t, 150, peak, floor) for t in range(1, 151)]
+        assert lrs[0] == pytest.approx(0.2 * peak)
+        assert lrs[9] == pytest.approx(peak) and lrs[96] == pytest.approx(peak)  # giữ đỉnh tới 65%
+        assert lrs[-1] == pytest.approx(floor)
+        assert sum(lrs[30:]) > 0.20  # tích phân LR pha tinh chỉnh biên > 5× lịch cosine cũ (0.0407)
+        for small_t in (1, 2, 4):
+            vals = [train.overfit_lr_at(t, small_t, peak, floor) for t in range(1, small_t + 1)]
+            assert all(floor <= v <= peak for v in vals)
 
     def test_validate_always_full_boundary_scale(self):
         """`validate` gọi criterion với boundary_scale = 1.0; `train_one_epoch` truyền đúng giá trị warmup."""

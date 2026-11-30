@@ -342,8 +342,8 @@ class TestConfigFiles:
         for key in ("lambda", "dice_eps", "sobel_eps", "hausdorff_empty_value"):
             assert type(loss[key]) is float, key
         assert loss["dice_eps"] == 1e-6 and loss["sobel_eps"] == 1e-8
-        # [F] P6-BUG1 (CP6-FIX-v2): neo BCE + khởi động biên
-        assert loss["bce_weight"] == 0.1 and type(loss["bce_weight"]) is float
+        # [F] P6-BUG1 (CP6-FIX-v2/v3): neo BCE + khởi động biên
+        assert loss["bce_weight"] == 0.2 and type(loss["bce_weight"]) is float
         assert loss["boundary_warmup_epochs"] == 5 and type(loss["boundary_warmup_epochs"]) is int
         assert cfg["data"] == {"patch_size": 64, "augment": False, "num_workers": 2}
         train = cfg["train"]
