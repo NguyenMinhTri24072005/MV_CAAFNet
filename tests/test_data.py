@@ -22,7 +22,7 @@ if str(ROOT) not in sys.path:
 
 from src.data import build_index, make_splits, pack_h5, preprocess_lidc, preprocess_luna16  # noqa: E402
 from src.data.compute_edt import edt_from_mask  # noqa: E402
-from src.data.ct_utils import crop_patch, floor_hu, window_hu  # noqa: E402
+from src.data.ct_utils import StageError, crop_patch, floor_hu, window_hu  # noqa: E402
 from src.data.dataset import d4_transform  # noqa: E402
 from src.utils import load_config  # noqa: E402
 
@@ -391,7 +391,9 @@ class TestPreprocessLidc:
     def test_consensus_mask_and_hu(self, raw, lidc_out):
         meta, hu, mk = read_patches(lidc_out)
         a1_all = meta[meta["series_uid"] == UID_A1]
-        assert set(a1_all["nodule_idx"]) == {0, 2}  # Nodule 3 (< 3 mm) bị loại; nhãn dị biệt (~4 mm) được giữ
+        # min_diameter_mm mặc định 0.0 (N7/[F]) nên Nodule 3 (< 3 mm) được giữ; exclude_label_anomaly mặc
+        # định true (P1-BUG1) nên nhãn dị biệt "Weird lesion" bị loại trước khi gom cụm.
+        assert set(a1_all["nodule_idx"]) == {0, 1}
         a1 = a1_all[a1_all["nodule_idx"] == 0]
         cons = raw["cons_a1"]
         assert sorted(a1["z"]) == [z for z in range(Z) if cons[z].any()]
@@ -407,8 +409,10 @@ class TestPreprocessLidc:
     def test_cluster_statuses(self, lidc_out):
         s = json.loads((lidc_out / "by_scan" / UID_A1 / "summary.json").read_text(encoding="utf-8"))
         status = {c["nodule_key"]: c["status"] for c in s["clusters"]}
-        assert status == {"Nodule 1": "kept", "Nodule 3": "small", "Weird lesion": "kept"}
-        assert [c["nodule_key"] for c in s["clusters"]] == ["Nodule 1", "Nodule 3", "Weird lesion"]
+        # "Weird lesion" (label_anomaly=True) đã bị build_jobs lọc trước khi gom cụm (exclude_label_anomaly
+        # mặc định true, P1-BUG1); Nodule 3 giờ "kept" vì min_diameter_mm mặc định 0.0 (N7/[F]).
+        assert status == {"Nodule 1": "kept", "Nodule 3": "kept"}
+        assert [c["nodule_key"] for c in s["clusters"]] == ["Nodule 1", "Nodule 3"]
         n1 = next(c for c in s["clusters"] if c["nodule_key"] == "Nodule 1")
         assert n1["consensus_thresh"] == 2
 
@@ -446,6 +450,117 @@ class TestPreprocessLidc:
     def test_consensus_threshold(self):
         assert [preprocess_lidc.consensus_threshold(r, 0.5) for r in (1, 2, 3, 4)] == [1, 1, 2, 2]
         assert preprocess_lidc.consensus_threshold(30, 0.1) == 3
+
+
+def write_cfg_override(tmp_path, name: str, yaml_body: str) -> Path:
+    """Tệp config kế thừa `configs/data.yaml` qua `base:` + ghi đè `yaml_body` (P1-BUG1/N7 override tests)."""
+    path = tmp_path / name
+    path.write_text(f'base: "{DATA_CFG.as_posix()}"\n{yaml_body}', encoding="utf-8")
+    return path
+
+
+class TestLabelAnomalyExclusion:
+    """P1-BUG1: `common.exclude_label_anomaly` loại các dòng `seg_index.csv` có `label_anomaly=True`
+
+    (90 ca thực tế "QIN CT challenge", `nodule_key == "Segmentation"` — kết quả thuật toán máy tính, không
+    phải bác sĩ vẽ tay) TRƯỚC khi gom cụm, bất kể `nodule_key` cụ thể là gì.
+    """
+
+    def test_default_excludes_anomaly_cluster(self, raw, index_dir, tmp_path):
+        out = tmp_path / "lidc_excl"
+        assert preprocess_lidc.main(["--raw-dir", str(raw["lidc"]), "--index-dir", str(index_dir),
+                                     "--out-dir", str(out), "--config", str(DATA_CFG), "--workers", "1"]) == 0
+        s = json.loads((out / "by_scan" / UID_A1 / "summary.json").read_text(encoding="utf-8"))
+        keys = [c["nodule_key"] for c in s["clusters"]]
+        assert keys == ["Nodule 1", "Nodule 3"] and "Weird lesion" not in keys
+
+    def test_override_false_keeps_anomaly_cluster(self, raw, index_dir, tmp_path):
+        cfg = write_cfg_override(tmp_path, "data_keep_anomaly.yaml", "common:\n  exclude_label_anomaly: false\n")
+        out = tmp_path / "lidc_keep"
+        assert preprocess_lidc.main(["--raw-dir", str(raw["lidc"]), "--index-dir", str(index_dir),
+                                     "--out-dir", str(out), "--config", str(cfg), "--workers", "1"]) == 0
+        s = json.loads((out / "by_scan" / UID_A1 / "summary.json").read_text(encoding="utf-8"))
+        assert "Weird lesion" in [c["nodule_key"] for c in s["clusters"]]
+
+    def test_build_jobs_filters_luna16_seg_rows_too(self, raw, index_dir):
+        """`preprocess_luna16.build_jobs` cũng phải lọc cùng cách (cụm chỉ ảnh hưởng LUNA16 nếu LIDC lọt vào)."""
+        cfg = load_config(DATA_CFG)
+        jobs_excl = preprocess_luna16.build_jobs(index_dir, raw["luna"], raw["lidc"], Path("x"), cfg, None)
+        cfg_keep = dict(cfg)
+        cfg_keep["common"] = {**cfg["common"], "exclude_label_anomaly": False}
+        jobs_keep = preprocess_luna16.build_jobs(index_dir, raw["luna"], raw["lidc"], Path("x"), cfg_keep, None)
+        keys_excl = {r["nodule_key"] for j in jobs_excl for r in j["seg_rows"]}
+        keys_keep = {r["nodule_key"] for j in jobs_keep for r in j["seg_rows"]}
+        assert "Weird lesion" not in keys_excl
+        assert "Weird lesion" in keys_keep
+
+
+class TestMinDiameterOverride:
+    """N7/[F]: mặc định mới `lidc.min_diameter_mm: 0.0` vẫn hỗ trợ ghi đè lại ngưỡng lọc `3.0 mm` cũ."""
+
+    def test_override_3mm_filters_small_nodule(self, raw, index_dir, tmp_path):
+        cfg = write_cfg_override(tmp_path, "data_min3mm.yaml", "lidc:\n  min_diameter_mm: 3.0\n")
+        out = tmp_path / "lidc_3mm"
+        assert preprocess_lidc.main(["--raw-dir", str(raw["lidc"]), "--index-dir", str(index_dir),
+                                     "--out-dir", str(out), "--config", str(cfg), "--workers", "1"]) == 0
+        s = json.loads((out / "by_scan" / UID_A1 / "summary.json").read_text(encoding="utf-8"))
+        status = {c["nodule_key"]: c["status"] for c in s["clusters"]}
+        assert status["Nodule 3"] == "small" and status["Nodule 1"] == "kept"
+
+
+class TestProneDcmqiBug:
+    """P1-BUG2: 14 scan Prone (CT/.mhd IOP = `[-1,0,0,0,-1,0]`) có SEG ghi cứng IOP = `[1,0,0,0,1,0]`
+
+    (lỗi `dcmqi`); vị trí pixel đã kiểm chứng khớp 1-1 nên chấp nhận riêng trường hợp này.
+    """
+
+    def test_lidc_reader_accepts_prone_iop_mismatch(self):
+        ct = preprocess_lidc.CTVolume(
+            vol_zyx=np.zeros((3, 5, 5), np.float32),
+            spacing_zyx=(2.5, 0.7, 0.7),
+            sop2idx={"sop0": 0, "sop1": 1, "sop2": 2},
+            z_pos=np.array([0.0, 2.5, 5.0]),
+            ipp_xy=np.array([[-10.0, -10.0]] * 3),
+            iop=np.array(preprocess_lidc.PRONE_CT_IOP),
+        )
+        frame = np.zeros((5, 5), bool)
+        frame[2, 2] = True
+        seg = preprocess_lidc.SegFrames(
+            arr=frame[None], sops=["sop1"], ipps=np.array([[-10.0, -10.0, 2.5]]),
+            pixel_spacing=(0.7, 0.7), iop=np.array(preprocess_lidc.PRONE_SEG_IOP),
+        )
+        out = preprocess_lidc.lidc_reader_slices(seg, ct)
+        assert set(out) == {1} and np.array_equal(out[1], frame)
+
+    def test_lidc_reader_still_rejects_non_prone_iop_mismatch(self):
+        ct = preprocess_lidc.CTVolume(
+            vol_zyx=np.zeros((2, 5, 5), np.float32), spacing_zyx=(2.5, 0.7, 0.7),
+            sop2idx={"sop0": 0}, z_pos=np.array([0.0, 2.5]),
+            ipp_xy=np.array([[-10.0, -10.0]] * 2), iop=np.array([1.0, 0.0, 0.0, 0.0, 1.0, 0.0]),
+        )
+        frame = np.zeros((5, 5), bool)
+        frame[0, 0] = True
+        seg = preprocess_lidc.SegFrames(
+            arr=frame[None], sops=["sop0"], ipps=np.array([[-10.0, -10.0, 0.0]]),
+            pixel_spacing=(0.7, 0.7), iop=np.array([0.0, 1.0, 0.0, -1.0, 0.0, 0.0]),
+        )
+        with pytest.raises(StageError):
+            preprocess_lidc.lidc_reader_slices(seg, ct)
+
+    def test_luna_reader_places_frame_directly_under_prone_direction(self):
+        geom = preprocess_luna16.MhdGeometry(
+            origin=(0.0, 0.0, 0.0), spacing=(0.7, 0.7, 2.5),
+            direction=tuple(preprocess_luna16.PRONE_DIRECTION.ravel()), size=(5, 5, 3),
+        )
+        frame = np.zeros((5, 5), bool)
+        frame[1, 2] = True
+        seg = preprocess_luna16.SegFrames(
+            arr=frame[None], sops=[None], ipps=np.array([[0.0, 0.0, 2.5]]),
+            pixel_spacing=(0.7, 0.7), iop=preprocess_luna16.IDENTITY_IOP,
+        )
+        out, n_general = preprocess_luna16.luna_reader_slices(seg, geom, (3, 5, 5))
+        assert n_general == 0
+        assert set(out) == {1} and np.array_equal(out[1], frame)
 
 
 class TestCenterMode:

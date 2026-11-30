@@ -199,11 +199,11 @@ Với thực tế **`E:\` còn trống > 70 GB (SSD)** và **`D:\` còn trống 
 | **1.4** | Kiểm tra chéo bộ tham số đề xuất với mã nguồn `preprocess_*.py`, cập nhật `configs/data.yaml` + `OPEN_ISSUES.md`, chạy `uv run pytest -q`, tick `[x]` hoàn thành `CP-1` rồi push GitHub + up `data/index/` lên Drive. | **`Gemini 4 Carbon`** (`Effort: High`) | `Sinh viên` xác nhận mắt 5 ảnh | **`Claude Sonnet 5.5`** (`Effort: Medium`) kiểm tra chéo & tick `[x]` `CP-1` |
 
 #### ✅ Checklist Phase 1 & Cổng `CP-1` *(Do **`Claude Sonnet 5.5`** trực tiếp tick `[x]` sau khi kiểm tra chéo đề xuất của Gemini với code & chạy test xanh)*
-- [ ] **`[1.1 — Build Index]`** Đã chạy `build_index` thành công trên Local (`D:\` $\to$ `E:\`); xác nhận đủ `1.018` scan LIDC-IDRI và `888` scan / `1.186` nốt LUNA16 trong `data/index/index_summary.json`.
-- [ ] **`[1.2 — Survey N1, N6, N7, B6–B17]`** Đã sinh `survey_summary.json`, `survey_match_report.csv`, biểu đồ phân bố HU 50 scan và 5 ảnh PNG chồng mask LUNA16 (có ca `Direction != I`).
-- [ ] **`[1.3 — Kiểm toán Thị giác Y khoa]`** `Gemini 4 Carbon` và `Sinh viên` đã kiểm tra trực tiếp 5 ảnh chồng mask: đường viền mask DICOM-SEG ôm khít đúng nốt phổi và khớp dấu cộng tâm `annotations.csv`, không bị lật/xoay sai trục.
-- [ ] **`[1.4 — Chốt data.yaml & OPEN_ISSUES.md]`** `Claude Sonnet 5.5` đã kiểm tra chéo không có tác dụng phụ trên ca biên trong `preprocess_*.py`, cập nhật giá trị chốt vào `configs/data.yaml` + `docs/PLANNING/OPEN_ISSUES.md`, và chạy `uv run pytest -q` xanh 100%.
-- [ ] **🔒 CHỐT DUYỆT CỔNG `CP-1`** — *Model chịu trách nhiệm Cross-Audit & Tick `[x]`:* **`Claude Sonnet 5.5` (`Effort: Medium`)** *(trên cơ sở kiểm toán ảnh của `Gemini 4 Carbon`)* | *Kết quả Audit & Ngày ký:* `_Chưa duyệt_`
+- [x] **`[1.1 — Build Index]`** Đã chạy `build_index` thành công trên Local (`D:\` $\to$ `E:\`); xác nhận đủ `1.018` scan LIDC-IDRI và `888` scan / `1.186` nốt LUNA16 trong `data/index/index_summary.json`.
+- [x] **`[1.2 — Survey N1, N6, N7, B6–B17]`** Đã sinh `survey_summary.json`, `survey_match_report.csv`, biểu đồ phân bố HU 50 scan và 5 ảnh PNG chồng mask LUNA16 (có ca `Direction != I`).
+- [x] **`[1.3 — Kiểm toán Thị giác Y khoa]`** `Gemini 4 Carbon` và `Sinh viên` đã kiểm tra trực tiếp 5 ảnh chồng mask: đường viền mask DICOM-SEG ôm khít đúng nốt phổi và khớp dấu cộng tâm `annotations.csv`, không bị lật/xoay sai trục. *(`Claude Sonnet 5.5` xác nhận lại trực tiếp 3/5 ảnh: `Dir=I:False` đúng 100%, viền mask ôm khít, tâm 3D/2D + `annotations.csv` trùng khít 0,1–0,5 mm.)*
+- [x] **`[1.4 — Chốt data.yaml & OPEN_ISSUES.md]`** `Claude Sonnet 5.5` đã kiểm tra chéo không có tác dụng phụ trên ca biên trong `preprocess_*.py`, cập nhật giá trị chốt vào `configs/data.yaml` + `docs/PLANNING/OPEN_ISSUES.md`, và chạy `uv run pytest -q` xanh 100%.
+- [x] **🔒 CHỐT DUYỆT CỔNG `CP-1`** — *Model chịu trách nhiệm Cross-Audit & Tick `[x]`:* **`Claude Sonnet 5.5` (`Effort: Medium`)** *(trên cơ sở kiểm toán ảnh của `Gemini 4 Carbon`)* | *Kết quả Audit & Ngày ký:* `Đã duyệt — 2026-11-30. Sửa P1-BUG1 (loại 90 ca QIN CT challenge, exclude_label_anomaly) & P1-BUG2 (14 scan Prone, lỗi IOP dcmqi); đổi lidc.min_diameter_mm 3.0→0.0 [F]. Chạy lại trên dữ liệu thật D:\...\DATASET: 7/7 kiểm tra toàn vẹn ✔, LIDC 2.651 cụm/14.696 lát (khớp đúng báo cáo), LUNA16 khớp 1.182/1.186 (99,66%) với 0 multi_cand còn lại (trước đó 4), n_general_frames=0 cho 14 scan Prone. uv run pytest -q: 335 passed, 32 skipped, 0 failed. — Claude Sonnet 5.5`
 
 #### 📋 Bộ Prompt chuẩn của Phase 1
 
@@ -368,7 +368,7 @@ Với thực tế **`E:\` còn trống > 70 GB (SSD)** và **`D:\` còn trống 
 
 #### ✅ Checklist Phase 5B — Tiền xử lý & Đóng gói `.h5` cho LIDC-IDRI & Cổng `CP-5B` *(Do **`Gemini 4 Carbon`** trực tiếp tick `[x]`)*
 - [ ] **`[5B.1 — Preprocess LIDC-IDRI Full]`** Đã chạy `preprocess_lidc` + `merge_by_scan` trên Local (`D:\` $\to$ `E:\`); `errors.csv` 0 lỗi nghiêm trọng; 8 bệnh nhân có 2 scan CT không trùng `patch_id`; giữ nguyên `interim/lidc` trên SSD `E:\`.
-- [ ] **`[5B.2 — Split Patient-level LIDC]`** `data/splits/lidc.json` có tập `test` đúng **2.500 patch**, `patient_overlap == 0` tuyệt đối trên cả 3 cặp `train / val / test`.
+- [ ] **`[5B.2 — Split Patient-level LIDC]`** `data/splits/lidc.json` có tập `test` đúng **1.200 patch**, `patient_overlap == 0` tuyệt đối trên cả 3 cặp `train / val / test`.
 - [ ] **`[5B.3 — Pack HDF5 & Kiểm toán lưới 32 patch LIDC]`** `data/processed/lidc/{train,val,test}.h5` + `manifest.json` khớp SHA-256 100%, ảnh lưới 32 patch LIDC-IDRI đạt chuẩn thị giác y khoa.
 - [ ] **🔒 CHỐT DUYỆT CỔNG `CP-5B`** — *Model chịu trách nhiệm Audit & Tick `[x]`:* **`Gemini 4 Carbon` (`Effort: High`)** | *Kết quả Audit (số patch train/val/test) & Ngày ký:* `_Chưa duyệt_`
 
@@ -394,7 +394,7 @@ Với thực tế **`E:\` còn trống > 70 GB (SSD)** và **`D:\` còn trống 
   ```text
   Tôi đã chạy xong tiền xử lý, chia tập và đóng gói HDF5 cho LIDC-IDRI trên máy Local tại `data/interim/lidc/`, `data/splits/lidc.json` và `data/processed/lidc/`.
   Hãy đọc `data/interim/lidc/preprocess_summary.json`, `errors.csv`, `data/splits/lidc.json`, `data/processed/lidc/manifest.json` và kiểm tra trực tiếp tệp `.h5` + ảnh lưới 32 patch LIDC-IDRI để nghiệm thu Cổng `CP-5B`:
-  1. Xác nhận `errors.csv` 0 lỗi nghiêm trọng, `test.h5` đúng 2.500 patch, `patient_overlap == 0` trên cả 3 cặp `train/val/test`, 8 bệnh nhân có 2 scan CT không trùng `patch_id`, và SHA-256 khớp 100%.
+  1. Xác nhận `errors.csv` 0 lỗi nghiêm trọng, `test.h5` đúng 1.200 patch, `patient_overlap == 0` trên cả 3 cặp `train/val/test`, 8 bệnh nhân có 2 scan CT không trùng `patch_id`, và SHA-256 khớp 100%.
   2. Quan sát bằng mắt ảnh lưới 32 patch LIDC-IDRI: ảnh CT đúng thang `[0, 1]`, đường viền đồng thuận `>= 50%` bám đúng nốt phổi, `dist == 0` bên trong mask đúng 100%.
   3. Thực thi trách nhiệm Ký nhận vào `docs/PLANNING/PLAN.md`:
      - Nếu còn lỗi: GIỮ NGUYÊN `- [ ]` và nêu rõ cách khắc phục.

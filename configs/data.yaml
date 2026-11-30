@@ -18,10 +18,16 @@ common:
   center_jitter_px: 0            # [A] 0 = tâm cố định; 8 = jitter ±8 px cho S5 (Phase 8b)
   workers: 2                     # [A] 2 cho HDD 5200rpm local & Google Drive FUSE (tránh nghẽn seek / throttle)
   progress_bar: true             # [A] bật thanh tiến trình tqdm + ETA
+  exclude_label_anomaly: true    # [F] P1-BUG1: loại các dòng seg_index.csv có label_anomaly=True (90 ca
+                                  # "QIN CT challenge: alg0{1..3} run{1..3} segmentation result", nodule_key
+                                  # == "Segmentation" — kết quả thuật toán máy tính, không phải bác sĩ vẽ tay)
 lidc:
   clevel: 0.5                    # [A] đồng thuận >= ceil(clevel * n_readers) (khớp chuẩn pylidc >= clevel)
   min_readers: 1                 # [A] chốt ở Phase 1 để tổng patch gần 15.128 (13.928 + 1.200)
-  min_diameter_mm: 3.0           # [A] N7: đường kính >= ngưỡng (đối chiếu {0.0, 3.0} ở Phase 1)
+  min_diameter_mm: 0.0           # [F] N7: giữ mọi cụm DICOM-SEG có consensus khác rỗng (tránh lọc kép làm rớt
+                                  # 7 nốt biên diam_3d < 3mm nhưng diam_2d >= 3mm sau đồng thuận 50% — đo thực
+                                  # tế ở Phase 1, survey_summary.json::lidc_1_2a.n7; bảo toàn trọn vẹn 2.651
+                                  # nốt DICOM-SEG / 14.696 lát; đối chiếu {0.0, 3.0} ở Phase 1)
   diameter_metric: "3d"          # [A] N7: "3d" (khối cầu cùng thể tích) | "2d" (hình tròn cùng diện tích lát lớn nhất)
 luna16:
   annotations_csv: annotations.csv

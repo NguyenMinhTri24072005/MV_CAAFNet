@@ -63,7 +63,8 @@ from src.data.preprocess_luna16 import (  # noqa: E402
 )
 from src.utils import format_eta, load_config, progress_iter  # noqa: E402
 
-EXPECTED = {"lidc_ct_scans": 1018, "luna16_scans": 888, "luna16_annotations": 1186, "luna16_positive_scans": 601}
+EXPECTED = {"lidc_ct_scans": 1018, "luna16_scans": 888, "luna16_annotations": 1186, "luna16_positive_scans": 601,
+            "lidc_qin_anomaly": 90}  # P1-BUG1: 90 ca "QIN CT challenge" (nodule_key == "Segmentation")
 TARGET_LIDC = 13928 + 1200    # [P] Table 4: LIDC-IDRI train + test
 TARGET_LUNA16 = 9800 + 1200   # [P] Table 4: LUNA16 train + test
 READERS = (1, 2, 3, 4)
@@ -142,10 +143,14 @@ def ensure_index(index_dir: Path, lidc_dir: Path, luna16_dir: Path, workers: int
     return json.loads(summary_path.read_text(encoding="utf-8"))
 
 
-def integrity_checks(summary: dict, luna: pd.DataFrame) -> list[dict]:
+def integrity_checks(summary: dict, luna: pd.DataFrame, cfg: dict) -> list[dict]:
     lidc, l16 = summary["lidc"], summary["luna16"]
     pos = luna[luna["n_annotations"] > 0]
     n_pos_seg = int((pos["n_seg_files"] > 0).sum())
+    exclude = bool(cfg["common"].get("exclude_label_anomaly", True))
+    # P1-BUG1: 90 ca "QIN CT challenge" (nodule_key == "Segmentation") là kết quả thuật toán máy tính, không
+    # phải nhãn dị biệt cần sửa — đã nhận diện & loại trừ hợp lệ qua exclude_label_anomaly, không còn là lỗi.
+    anomaly_ok = exclude and lidc["n_label_anomaly"] == EXPECTED["lidc_qin_anomaly"]
     return [
         _check("LIDC n_ct_scans", lidc["n_ct_scans"] == EXPECTED["lidc_ct_scans"], lidc["n_ct_scans"], EXPECTED["lidc_ct_scans"]),
         _check("LUNA16 n_scans", l16["n_scans"] == EXPECTED["luna16_scans"], l16["n_scans"], EXPECTED["luna16_scans"]),
@@ -155,7 +160,8 @@ def integrity_checks(summary: dict, luna: pd.DataFrame) -> list[dict]:
                lidc["n_seg_ref_not_in_patient_ct"], 0),
         _check("LUNA16 dương tính có SEG", n_pos_seg == len(pos) == EXPECTED["luna16_positive_scans"],
                f"{n_pos_seg}/{len(pos)}", f"{EXPECTED['luna16_positive_scans']}/{EXPECTED['luna16_positive_scans']}"),
-        _check("Nhãn SEG dị biệt", lidc["n_label_anomaly"] == 0, lidc["n_label_anomaly"], 0),
+        _check("Nhãn SEG dị biệt (QIN CT challenge, đã loại trừ qua exclude_label_anomaly)", anomaly_ok,
+               lidc["n_label_anomaly"], f"{EXPECTED['lidc_qin_anomaly']} (exclude_label_anomaly=True)"),
         _check("Lỗi đọc header", summary["n_errors"] == 0, summary["n_errors"], 0),
     ]
 
@@ -538,7 +544,9 @@ def main(argv: list[str] | None = None) -> int:
                                                           "seg_rel_path": str})
     luna = pd.read_csv(index_dir / "luna16_scans.csv", dtype={"series_uid": str, "patient_id": str, "mhd_rel_path": str})
     luna["patient_id"] = luna["patient_id"].fillna("")
-    checks = integrity_checks(index_summary, luna)
+    checks = integrity_checks(index_summary, luna, cfg)
+    if bool(cfg["common"].get("exclude_label_anomaly", True)):  # [F] P1-BUG1: loại 90 ca QIN CT challenge
+        seg = seg[~seg["label_anomaly"].astype(bool)]
 
     lidc = survey_lidc(seg, ct, lidc_dir, cfg, out_dir, workers)
 

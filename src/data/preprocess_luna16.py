@@ -46,6 +46,9 @@ MATCH_COLUMNS = [
     "matched_nodule_idx", "dist_mm", "n_candidates_in_radius", "status",
 ]
 IDENTITY_IOP = np.array([1.0, 0.0, 0.0, 0.0, 1.0, 0.0])
+# P1-BUG2: 14 scan Prone có Direction .mhd = diag(-1,-1,1) nhưng dcmqi vẫn ghi cứng seg.iop = IDENTITY_IOP;
+# đã kiểm chứng pixel SEG khớp 1-1 với lưới .mhd (xem preprocess_lidc.PRONE_SEG_IOP/PRONE_CT_IOP).
+PRONE_DIRECTION = np.diag([-1.0, -1.0, 1.0])
 
 
 # ---------------------------------------------------------------------------
@@ -129,7 +132,7 @@ def luna_reader_slices(seg: SegFrames, img, shape_zyx: tuple[int, int, int]) -> 
     sx, sy, _ = img.GetSpacing()
     grid_ok = (
         seg.arr.shape[1:] == (h, w)
-        and np.allclose(direction, np.eye(3), atol=1e-3)
+        and (np.allclose(direction, np.eye(3), atol=1e-3) or np.allclose(direction, PRONE_DIRECTION, atol=1e-3))
         and np.allclose(seg.iop, IDENTITY_IOP, atol=1e-3)
         and np.allclose(seg.pixel_spacing, (sy, sx), rtol=1e-3, atol=1e-4)
     )
@@ -330,6 +333,8 @@ def build_jobs(
     scans = pd.read_csv(index_dir / "luna16_scans.csv", dtype={"series_uid": str, "patient_id": str, "mhd_rel_path": str})
     scans["patient_id"] = scans["patient_id"].fillna("")
     seg = pd.read_csv(index_dir / "seg_index.csv", dtype={"ref_series_uid": str, "seg_rel_path": str, "nodule_key": str})
+    if bool(cfg["common"].get("exclude_label_anomaly", True)):  # [F] P1-BUG1: loại 90 ca QIN CT challenge
+        seg = seg[~seg["label_anomaly"].astype(bool)]
     seg_by_scan = {
         uid: grp[["seg_rel_path", "nodule_key", "nodule_num", "label_anomaly"]].to_dict("records")
         for uid, grp in seg.groupby("ref_series_uid")

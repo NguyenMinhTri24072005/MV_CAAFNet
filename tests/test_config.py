@@ -408,7 +408,8 @@ class TestConfigFiles:
         assert common["include_other_nodules"] is True
         assert common["center_jitter_px"] == 0 and common["workers"] == 2
         assert common["center_mode"] == "3d" and common["progress_bar"] is True  # N6
-        assert cfg["lidc"] == {"clevel": 0.5, "min_readers": 1, "min_diameter_mm": 3.0, "diameter_metric": "3d"}  # N7
+        assert common["exclude_label_anomaly"] is True  # [F] P1-BUG1
+        assert cfg["lidc"] == {"clevel": 0.5, "min_readers": 1, "min_diameter_mm": 0.0, "diameter_metric": "3d"}  # [F] N7
         assert cfg["luna16"] == {"annotations_csv": "annotations.csv", "match_tolerance": "radius", "clevel": 0.5}
         assert cfg["split"] == {"mode": "patient", "seed": 2024, "test_patches": 1200, "val_ratio": 0.1}
         assert not any("pylidc" in key.lower() for key in flatten(cfg))

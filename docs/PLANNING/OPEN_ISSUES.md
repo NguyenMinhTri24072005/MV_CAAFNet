@@ -45,6 +45,7 @@
     2. Giữ chuẩn **1 lát = 1 patch khớp `annotations.csv` + chia theo bệnh nhân (`patient-level`, 0% rò rỉ, đúng `1.200` patch test)** làm tập chuẩn chính thức; tự huấn luyện lại toàn bộ các baseline của Table 7 trên đúng cùng tập dữ liệu này để đảm bảo so sánh công bằng tuyệt đối (*apples-to-apples*).
     3. **Bổ sung cấu hình thứ 11 `configs/caaf_dice.yaml`** (`model: caaf_resunet, aaf: adaptive, loss: dice`) vào ma trận chạy chuẩn để khép kín hoàn toàn chuỗi Ablation: `ResUNet++ (Dice)` $\to$ `PA (Dice)` $\to$ `CA (Dice)` $\to$ `PCAM (Dice)` $\to$ **`CAAF (Dice)`** $\to$ `CAAF (Hausdorff)`.
 - **Lý giải lý thuyết**: Chuẩn mực cao nhất của tái lập khoa học không phải là bắt chước một lỗi rò rỉ dữ liệu hay ghép số khác giao thức, mà là thiết lập thí nghiệm kiểm soát biến chặt chẽ (*controlled ablation*) để kiểm chứng giả thuyết cốt lõi của bài báo (AAC cải thiện có ý nghĩa thống kê so với PCAM tĩnh; Hausdorff cải thiện biên so với Dice/Sobel/Laplacian).
+- *(Trạng thái: ✅ Phase 1 thực đo trên dữ liệu thật: LUNA16 khớp 1-1 `annotations.csv` = `7.938` lát (1.182 nốt) vs mọi cụm SEG = `13.343` lát (2.281 nốt) trên 888 scan — cả hai con số đã ghi nhận minh bạch; giữ chuẩn khớp `annotations.csv` + `configs/caaf_dice.yaml` làm cấu hình thứ 11.)*
 
 ---
 
@@ -105,7 +106,7 @@
 - **Các phương án đề xuất**:
   - *Phương án N6-A*: Lấy tâm 2D riêng biệt trên từng lát (`center_of_mass(m[z])`). *Nhược điểm*: Mọi nốt trên cả tập train và test đều bị ghim cứng tại đúng tọa độ pixel `(32, 32)` với phương sai vị trí bằng `0`, dễ làm nhánh `PAM` (Position Attention) học vẹt thiên kiến vị trí giữa ảnh (*center-pixel shortcut bias*) thay vì học biên giới hình thái thực sự!
   - *Phương án N6-B (**ĐƯỢC CHỌN — TỐT NHẤT**)*: **Dùng trọng tâm 3D cố định (`common.center_mode: "3d"`) làm chuẩn chính thức**, đồng thời thêm hỗ trợ `common.center_mode ∈ {"3d", "2d"}` vào `configs/data.yaml` & `extract_scan_patches` và đo độ lệch tâm cực đại `max(|cx_2d - cx_3d|, |cy_2d - cy_3d|)` trong Phase 1 Survey.
-- **Lý giải lý thuyết**: Trọng tâm 3D bảo toàn tính nhất quán không gian dọc trục $Z$ của khối u (một hộp bao 3D `64×64×Z_nodule` duy nhất) và tạo ra độ dịch chuyển tự nhiên nhỏ (1–6 pixel) giữa các lát cắt, đóng vai trò điều chuẩn không gian tự nhiên chống học vẹt tâm ảnh, trong khi kích thước nốt trung bình (~12–22 pixel) vẫn nằm trọn vẹn bên trong khung `64×64`. *(Trạng thái: 🔧 bổ sung khóa `center_mode: "3d"` ở Phase 0B).*
+- **Lý giải lý thuyết**: Trọng tâm 3D bảo toàn tính nhất quán không gian dọc trục $Z$ của khối u (một hộp bao 3D `64×64×Z_nodule` duy nhất) và tạo ra độ dịch chuyển tự nhiên nhỏ (1–6 pixel) giữa các lát cắt, đóng vai trò điều chuẩn không gian tự nhiên chống học vẹt tâm ảnh, trong khi kích thước nốt trung bình (~12–22 pixel) vẫn nằm trọn vẹn bên trong khung `64×64`. *(Trạng thái: ✅ Phase 1 thực đo: lệch tâm 3D vs 2D trung vị `1,0 px`, `p95 = 6 px`, tối đa `29 px` trên 2.651 cụm LIDC — đúng thang 1–6 px dự đoán, xác nhận `center_mode: "3d"` làm chuẩn chính thức).*
 
 ---
 
@@ -114,7 +115,7 @@
 - **Điểm mù & Phát hiện y khoa**:
   - Theo giao thức gốc của LIDC-IDRI (Armato et al., *Med. Phys.* 2011 [13]), bác sĩ chẩn đoán hình ảnh **chỉ vẽ đường viền phân đoạn (contour $\to$ sinh ra tệp `SEG_*.dcm`) cho các tổn thương được phân loại là `Nodule >= 3 mm` trên mặt phẳng lát cắt trục**; các tổn thương `< 3 mm` chỉ lưu 1 điểm tọa độ tâm duy nhất, hoàn toàn không có tệp `SEG_*.dcm`!
   - Tuy nhiên, khi gộp đồng thuận 50% (`votes >= ceil(0.5 * R)`) trên các ca CT lát mỏng, thể tích phần giao 3D có thể nhỏ hơn từng bác sĩ vẽ riêng lẻ, làm đường kính cầu tương đương 3D `diam_3d_mm` rơi nhẹ xuống `2.5 – 2.99 mm` dù đường kính ngang lớn nhất `diam_2d_mm` hoặc đánh giá gốc của bác sĩ vẫn $\ge 3.0\text{ mm}$!
-- **Phương án ĐƯỢC CHỌN (TỐT NHẤT)**: Tại Phase 1 Survey, lập bảng đối chiếu số lượng nốt và tổng số patch LIDC ứng với 3 chế độ lọc đường kính: (a) `min_diameter_mm = 0.0` (giữ mọi cụm DICOM-SEG có consensus khác rỗng — tôn trọng phân loại `≥ 3 mm` gốc của bác sĩ LIDC), (b) `diam_2d_mm >= 3.0`, và (c) `diam_3d_mm >= 3.0`; chọn chế độ khớp sát nhất với mốc `15.128` patch của Table 4! *(Trạng thái: 🔧 bổ sung `lidc.diameter_metric: "3d" | "2d"` và thống kê cả mốc `0.0` ở Phase 0B/Phase 1).*
+- **Phương án ĐƯỢC CHỌN (TỐT NHẤT)**: Tại Phase 1 Survey, lập bảng đối chiếu số lượng nốt và tổng số patch LIDC ứng với 3 chế độ lọc đường kính: (a) `min_diameter_mm = 0.0` (giữ mọi cụm DICOM-SEG có consensus khác rỗng — tôn trọng phân loại `≥ 3 mm` gốc của bác sĩ LIDC), (b) `diam_2d_mm >= 3.0`, và (c) `diam_3d_mm >= 3.0`; chọn chế độ khớp sát nhất với mốc `15.128` patch của Table 4! *(Trạng thái: ✅ Phase 1 thực đo trên `survey_lidc_n7.csv`: `(a) min_diameter_mm=0.0` — đã sau khi loại 90 ca QIN (**`P1-BUG1`**) — cho **2.651 cụm / 14.696 lát** (`delta=-432`), khớp sát nhất trong mọi tổ hợp `min_readers ∈ {1..4} × min_mask_area_px ∈ {1,5,10} × {0.0, diam_3d≥3, diam_2d≥3}`; chỉ `7` cụm có `diam_3d < 3mm` nhưng `diam_2d ≥ 3mm` (lọc kép). Đã đổi `lidc.min_diameter_mm` mặc định sang `0.0` [F] trong `configs/data.yaml`.)*
 
 ---
 
@@ -138,6 +139,54 @@
     1. **Khâu dữ liệu (Phase 1 & Phase 5)**: Tận dụng bản dữ liệu gốc đã giải nén sẵn trên ổ cứng cục bộ `D:\GG_1\COMPUTER SCIENCE\NAM4_HK1_(2026-2027)\CT208E\DATASET\{LIDC-IDRI, LUNA16}`! Chạy `build_index`, `preprocess_luna16` (~30 phút) và `preprocess_lidc` (~1,5–2,5 giờ, có resume `_DONE` và thanh `tqdm` + ETA) ngay trên laptop `i3-1005G1 + 20 GB RAM` với `--workers 2` (tránh giật đầu đọc HDD 5200rpm), ghi đầu ra `.h5` sang ổ SSD `E:\`! Tổng sản phẩm đóng gói (`train/val/test.h5` nén gzip của cả 2 bộ + `index`) chỉ nặng **~500 – 600 MB**, upload lên Google Drive mất **2–3 phút**, tốn **ĐÚNG 0,0 Compute Units**! *(Vẫn giữ nguyên phương án dự phòng Colab SSD-Batch giải nén từ zip vào `/content/` theo lô nếu sinh viên muốn chạy trên Colab).*
     2. **Khâu huấn luyện (Phase 6 → Phase 9)**: Mặc định chọn **GPU `L4` (Standard RAM, ~1,8–2,2 units/giờ)** hoặc **`T4` (Standard RAM, bật `--amp`, ~1,2–1,4 units/giờ)** thay vì `A100 High-RAM`; gắn cơ chế tự động `drive.flush_and_unmount()` + `runtime.unassign()` ngay sau khi `RUN_QUEUE` hoàn tất để không mất 1 phút treo máy nhàn rỗi nào!
 - **Lý giải lý thuyết & kinh tế**: Đưa tác vụ tuần tự đọc đĩa dung lượng lớn nhưng nhẹ tính toán (NumPy/SciPy 2D crop) về máy Local có sẵn 20 GB RAM giúp triệt tiêu 100% độ trễ mạng FUSE, trong khi ghép cặp mô hình nhỏ (~6,6M tham số, `64×64`) với GPU tầm trung `L4/T4` đạt điểm ngọt tối đa trên đường cong *Pareto Tốc độ – Chi phí*, giúp hoàn thành **toàn bộ 17–21 runs phục dựng chỉ với ~18 – 28 / 160 Compute Units** (giữ lại > 130 units dự phòng!).
+
+---
+
+## I2. Lỗi dữ liệu thực địa phát hiện ở Phase 1 (`P1-BUG1`, `P1-BUG2`) — Đã sửa & kiểm chứng trên dữ liệu thật
+
+Phát hiện bởi `Gemini 4 Carbon` khi phân tích trực tiếp `data/index/seg_index.csv` và `luna16_scans.csv` thực tế
+(`D:\...\DATASET\{LIDC-IDRI, LUNA16}`, 1.018 scan LIDC + 888 scan LUNA16); kiểm tra chéo & sửa bởi `Claude Sonnet 5.5`
+tại Cổng `CP-1`. Đã chạy lại `tools/local_survey_and_prep.py` trên dữ liệu thật sau khi sửa — cả 7/7 kiểm tra toàn
+vẹn `[1.1]` đều ✔ (xem `data/index/survey_summary.json::integrity_1_1`).
+
+### `P1-BUG1` — 90 ca "QIN CT challenge" (nhãn dị biệt thuật toán máy tính) lẫn vào cụm nốt bác sĩ
+
+- **Phát hiện**: Toàn bộ 90 dòng `label_anomaly == True` trong `seg_index.csv` đều có `nodule_key == "Segmentation"`,
+  xuất phát từ các tệp `SEG_*` mang nhãn `"QIN CT challenge: alg0{1..3} run{1..3} segmentation result"` — đây là
+  **kết quả thuật toán phân đoạn tự động** (QIN challenge), không phải đường viền bác sĩ chẩn đoán hình ảnh vẽ tay.
+  Nếu không lọc, 90 ca này tạo thêm cụm giả trên LIDC (2.661 thay vì 2.651 nốt chuẩn) và làm 4 ca LUNA16 khớp nhầm
+  `nodule_key == "Segmentation"` thay vì `"Nodule 1"` thật (hiện tượng `multi_cand`).
+- **Sửa**: Thêm `common.exclude_label_anomaly: true` [F] vào `configs/data.yaml`; lọc các dòng `label_anomaly == True`
+  ngay trong `preprocess_lidc.py::build_jobs`, `preprocess_luna16.py::build_jobs` và `tools/local_survey_and_prep.py`
+  **trước khi** gom cụm (`group_clusters`); `integrity_checks` của công cụ khảo sát cập nhật để ghi nhận đúng 90 ca
+  QIN đã nhận diện & loại trừ hợp lệ, không còn báo lỗi `n_label_anomaly != 0`.
+- **Kiểm chứng trên dữ liệu thật**: `survey_summary.json::lidc_1_2a` = **đúng 2.651 cụm nốt / 14.696 lát** (khớp
+  100% con số dự kiến trong mô tả lỗi); `luna16_1_2b.match_status` = `{"matched": 1182, "unmatched": 4}` — **0
+  `multi_cand` còn lại** (trước đây có 4 ca khớp nhầm). Unit test: `tests/test_data.py::TestLabelAnomalyExclusion`.
+
+### `P1-BUG2` — 14 scan tư thế Prone (CT/.mhd `IOP = [-1,0,0,0,-1,0]`) có SEG ghi cứng `IOP = [1,0,0,0,1,0]` (lỗi `dcmqi`)
+
+- **Phát hiện**: 14 `series_uid` (cùng ở LIDC & LUNA16, `512×512`) có ma trận `Direction` của CT/`.mhd` là
+  `diag(-1,-1,1)` (tư thế nằm sấp), nhưng công cụ tạo DICOM-SEG `dcmqi` ghi cứng
+  `ImageOrientationPatient = [1,0,0,0,1,0]` cho mọi SEG bất kể tư thế thật. Đã kiểm chứng bằng tay: ma trận pixel
+  `(row, col)` và góc `ImagePositionPatient[:2]` của `SEG_*.dcm` trùng khít 1-1 với lát CT/.mhd thật (`max_dist`
+  0,629 mm; HU trong mask = -212 HU, không phải -776 HU nếu bị lật) — đây là lỗi ghi metadata của `dcmqi`, không
+  phải lệch hình học thật. Trước khi sửa: `preprocess_luna16.py::luna_reader_slices` rơi vào nhánh tổng quát
+  (per-pixel) nhưng dùng sai `seg.iop` (bị ghi đè nhầm) nên tọa độ tính ra lệch khỏi khung ảnh (`unmatched`);
+  `preprocess_lidc.py::lidc_reader_slices` sẽ ném `StageError("seg_geometry")` trên các scan này.
+- **Sửa**: Thêm trường hợp đặc hiệu (không nới lỏng kiểm tra `(h, w)`, `PixelSpacing`, hay vị trí `ipp` — vẫn chặt
+  chẽ 100%):
+  - `preprocess_lidc.py::lidc_reader_slices`: chấp nhận `seg.iop ≈ PRONE_SEG_IOP = [1,0,0,0,1,0]` đồng thời
+    `ct.iop ≈ PRONE_CT_IOP = [-1,0,0,0,-1,0]` như một ca hợp lệ (ngoài điều kiện `seg.iop == ct.iop` thông thường).
+  - `preprocess_luna16.py::luna_reader_slices`: mở rộng `grid_ok` để chấp nhận `Direction ∈ {eye(3), diag(-1,-1,1)}`
+    (`PRONE_DIRECTION`) khi `seg.iop ≈ IDENTITY_IOP` và `PixelSpacing` khớp — đặt thẳng frame SEG lên lưới `.mhd`
+    mà không cần đi qua phép biến đổi tổng quát (vốn sẽ dùng nhầm `seg.iop` sai).
+- **Kiểm chứng trên dữ liệu thật**: `survey_summary.json::luna16_1_2b.n_general_frames = 0` (14 scan Prone đều đi
+  qua nhánh đặt thẳng, không còn rơi vào nhánh tổng quát bị lỗi); `n_scan_errors = 0`; `match_rate = 99,66%`
+  (1.182/1.186 nốt khớp, chỉ còn 4 ca `unmatched` không liên quan hình học). 5 ảnh `survey_overlay_*.png` mới đều
+  gắn nhãn `Dir=I:False` (ưu tiên vẽ scan Prone), đường viền mask đỏ ôm khít nốt phổi, tâm 3D/2D và dấu `+`
+  `annotations.csv` trùng khít (khoảng cách khớp 0,1–0,5 mm trên 3 ảnh kiểm tra trực tiếp) — không có dấu hiệu
+  lật/lệch trục. Unit test: `tests/test_data.py::TestProneDcmqiBug`.
 
 ---
 
@@ -165,21 +214,21 @@
 |---|---|---|---|---|---|
 | B1 | Cách chia train/test | Chia theo **bệnh nhân (`patient`)**, 0% rò rỉ | **Cao** | **X** (`S1`) | ✅ |
 | B2 | Tập validation | 10% số bệnh nhân còn lại sau khi tách 1.200 patch test | TB | D | ✅ |
-| B3 | Chọn nốt LIDC-IDRI | Cụm DICOM-SEG `Nodule <K>`, khảo sát `min_readers` & `min_diameter_mm ∈ {0.0, 3.0}` (`3d` vs `2d`, xem **`N7`**) ở Phase 1 | **Cao** | **E** P1 | 🔧/🟡 (`N7`) |
+| B3 | Chọn nốt LIDC-IDRI | Cụm DICOM-SEG `Nodule <K>`, `min_readers=1`, `min_diameter_mm=0.0` [F] (**N7**) — thực đo **2.651 cụm / 14.696 lát** (`delta_vs_target=-432`, gần `15.128` nhất trong mọi tổ hợp khảo sát) | **Cao** | **E** P1 | ✅ |
 | B4 | Gộp đa bác sĩ | Đồng thuận 50%: `votes >= max(1, ceil(0.5 * n_readers))` | **Cao** | D | ✅ |
-| B5 | Mask của LUNA16 | Ánh xạ trực tiếp `DICOM-SEG` của LIDC sang lưới `.mhd` + khớp 1-1 `annotations.csv` (xem thêm **`N1`**) | **Rất cao** | **E** P1 | 🟡 (`N1`) |
-| B6 | Chọn lát cắt patch | Mọi lát có `area_nodule_px >= min_mask_area_px` (chốt ở P1 giữa `{1, 5, 10}`) | TB | **E** P1 | 🟡 |
-| B7 | Tâm cắt patch `64×64` | Mặc định trọng tâm 3D cố định (`center_mode: "3d"`), hỗ trợ `"2d"` (xem **`N6`**) và jitter `±8 px` (`S5`) | **Cao** | D + **E** P1 | 🔧 (`N6`) |
-| B8 | Nốt khác lọt vào patch | `include_other_nodules: true` (gộp mask các nốt đạt chuẩn trong scan) | TB | **E** P1 | 🟡 |
-| B9 | Cửa sổ HU | Mặc định `[-1000, 400] → [0, 1]`, kiểm chứng đối chiếu `[-1000, 150]` ở P1 | TB | **E** P1 | 🟡 |
-| B10 | Resample spacing | Mặc định `resample_mm: null` (giữ spacing gốc), xác nhận qua phân bố PixelSpacing ở P1 | TB-Cao | **E** P1 | 🟡 |
+| B5 | Mask của LUNA16 | Ánh xạ trực tiếp `DICOM-SEG` của LIDC sang lưới `.mhd` + khớp 1-1 `annotations.csv` (xem thêm **`N1`**, **`P1-BUG2`**) — thực đo **1.182/1.186 khớp (99,66%), 0 `multi_cand`** (đã sửa `P1-BUG1`), 4 `unmatched` | **Rất cao** | **E** P1 | ✅ |
+| B6 | Chọn lát cắt patch | Mọi lát có `area_nodule_px >= min_mask_area_px`; chốt `min_mask_area_px=1` — thực đo `frac(area<5px)=1,61%`, `frac(area<10px)=4,4%` trên mẫu 682 patch | TB | **E** P1 | ✅ |
+| B7 | Tâm cắt patch `64×64` | Mặc định trọng tâm 3D cố định (`center_mode: "3d"`), hỗ trợ `"2d"` (xem **`N6`**) và jitter `±8 px` (`S5`) — thực đo lệch tâm 3D vs 2D trung vị `1,0 px`, `p95=6 px`, `max=29 px` (LIDC) | **Cao** | D + **E** P1 | ✅ |
+| B8 | Nốt khác lọt vào patch | `include_other_nodules: true` (gộp mask các nốt đạt chuẩn trong scan) — thực đo `2,49%` patch có nốt khác lọt vào | TB | **E** P1 | ✅ |
+| B9 | Cửa sổ HU | Chốt `[-1000, 400] → [0, 1]` — thực đo HU trong mask: `p95=221`, `p99=777`, `frac(HU>150)=8,39%` không nhỏ $\Rightarrow$ giữ cửa sổ rộng hơn `[-1000, 150]` | TB | **E** P1 | ✅ |
+| B10 | Resample spacing | Chốt `resample_mm: null` (giữ spacing gốc) — thực đo `PixelSpacing` LIDC trung vị `0,6986 mm`, `100%` scan `< 1 mm` | TB-Cao | **E** P1 | ✅ |
 | B11 | Augmentation | Tắt mặc định (`augment: false`); hỗ trợ nhóm đẳng cự D4 bảo toàn EDT | TB | D | ✅ |
 | B12 | Đúng 1.200 patch test | Lấy theo bệnh nhân; phần dư của bệnh nhân ranh giới đưa vào `dropped` | Thấp | D | ✅ |
 | B13 | Số mẫu train thực tế | Ghi số thực tế vào `README.md` và thuyết minh rõ ở báo cáo Niên luận (xem **`N1`**) | TB | D | ✅ |
 | B14 | Tập lâm sàng MEF-PN35 | Dữ liệu nội bộ BV ĐHYD TP.HCM, không công khai → không phục dựng; thay minh họa C1–C5 bằng các ca tương đương lọc từ LUNA16/LIDC | — | — | ✅ |
-| B15 | Hệ tọa độ SEG ↔ `.mhd` | `TransformPhysicalPointToContinuousIndex` + nhánh tổng quát `world_to_voxel_batch`; kiểm tra 100% 601 scan dương tính ở P1 | **Cao** | **E** P1 | 🟡 |
+| B15 | Hệ tọa độ SEG ↔ `.mhd` | `TransformPhysicalPointToContinuousIndex` + nhánh tổng quát `world_to_voxel_batch` + nhánh đặt thẳng Prone (**`P1-BUG2`**); kiểm tra 100% 601 scan dương tính ở P1 — thực đo `n_general_frames=0`, `n_scan_errors=0` sau khi sửa | **Cao** | **E** P1 | ✅ |
 | B16 | Bệnh nhân LIDC có >1 scan | Định danh theo `series_uid` + `scan_idx` trong `patch_id` | TB | D | ✅ |
-| B17 | Nốt lớn chạm biên `64×64` | Lưu cờ `touches_border`, thống kê tỉ lệ ở P1 | TB | **E** P1 | 🟡 |
+| B17 | Nốt lớn chạm biên `64×64` | Lưu cờ `touches_border`, thống kê tỉ lệ ở P1 — thực đo `1,61%` patch chạm biên trên mẫu 682 patch | TB | **E** P1 | ✅ |
 
 ## C. Kiến trúc — Bài báo không tiết lộ
 

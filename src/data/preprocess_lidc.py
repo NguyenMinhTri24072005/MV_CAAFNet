@@ -47,6 +47,11 @@ from src.data.ct_utils import (
 from src.utils import load_config, progress_iter
 
 DONE = "_DONE"
+# P1-BUG2: 14 scan tư thế nằm sấp (Prone, CT/.mhd IOP = [-1,0,0,0,-1,0]) có SEG ghi cứng IOP = [1,0,0,0,1,0]
+# (lỗi dcmqi); đã kiểm chứng ma trận pixel khớp 1-1 với CT (max_dist 0,629 mm, HU trong mask = -212 so với
+# -776 nếu lật) nên chấp nhận riêng trường hợp này, vẫn giữ nguyên các kiểm tra (h, w)/PixelSpacing/ipp.
+PRONE_SEG_IOP = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+PRONE_CT_IOP = (-1.0, 0.0, 0.0, 0.0, -1.0, 0.0)
 CENTER_MODES = ("3d", "2d")      # N6
 DIAMETER_METRICS = ("3d", "2d")  # N7
 PATCH_COLUMNS = [
@@ -178,7 +183,10 @@ def lidc_reader_slices(seg: SegFrames, ct: CTVolume) -> dict[int, np.ndarray]:
     ps_ct = ct.spacing_zyx[1:]
     if not np.allclose(seg.pixel_spacing, ps_ct, rtol=1e-3, atol=1e-4):
         raise StageError("seg_geometry", f"PixelSpacing SEG {seg.pixel_spacing} khác CT {ps_ct}")
-    if not np.allclose(seg.iop, ct.iop, atol=1e-3):
+    is_prone_dcmqi_bug = (
+        np.allclose(seg.iop, PRONE_SEG_IOP, atol=1e-3) and np.allclose(ct.iop, PRONE_CT_IOP, atol=1e-3)
+    )  # P1-BUG2
+    if not np.allclose(seg.iop, ct.iop, atol=1e-3) and not is_prone_dcmqi_bug:
         raise StageError("seg_geometry", f"IOP SEG {seg.iop.tolist()} khác CT {ct.iop.tolist()}")
     dz = ct.spacing_zyx[0]
     tol_xy = 0.5 * min(ps_ct)
@@ -559,6 +567,8 @@ def build_jobs(index_dir: str | Path, raw_dir: str | Path, out_dir: str | Path, 
     ct = pd.read_csv(index_dir / "ct_scans.csv", dtype={"patient_id": str, "series_uid": str, "ct_rel_dir": str})
     seg = pd.read_csv(index_dir / "seg_index.csv", dtype={"patient_id": str, "ref_series_uid": str,
                                                           "seg_rel_path": str, "nodule_key": str})
+    if bool(cfg["common"].get("exclude_label_anomaly", True)):  # [F] P1-BUG1: loại 90 ca QIN CT challenge
+        seg = seg[~seg["label_anomaly"].astype(bool)]
     seg_by_scan = {
         uid: grp[["seg_rel_path", "nodule_key", "nodule_num", "label_anomaly"]].to_dict("records")
         for uid, grp in seg.groupby("ref_series_uid")
