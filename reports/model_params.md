@@ -1,6 +1,6 @@
 # Số tham số & tài nguyên mô hình (Phase 3.7)
 
-Sinh bởi `10_colab_train.ipynb` — commit `17a46b3`, Tesla T4, PyTorch 2.14.1+cu130.
+Sinh bởi `10_colab_train.ipynb` — commit `4cc805f`, Tesla T4, PyTorch 2.14.1+cu130.
 
 | Biến thể | Config | Số tham số | Tham số AAC | VRAM đỉnh batch 16 (GB) | AMP |
 |---|---|---|---|---|---|
@@ -12,5 +12,5 @@ Sinh bởi `10_colab_train.ipynb` — commit `17a46b3`, Tesla T4, PyTorch 2.14.1
 
 ## Tốc độ Hausdorff EDT (batch 16, `caaf_hausdorff`)
 
-- Một bước train đầy đủ: **180.2 ms**; riêng `BoundaryAwareLoss` (gồm EDT trên CPU): **7.6 ms** = **4.2%**.
+- Một bước train đầy đủ: **181.5 ms**; riêng `BoundaryAwareLoss` (gồm EDT trên CPU): **7.8 ms** = **4.3%**.
 - ≤ 30% → không cần tối ưu EDT.
