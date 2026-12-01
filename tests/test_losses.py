@@ -143,6 +143,10 @@ def test_bal_parts_and_total(cfg, name, shifted):
     assert parts["total"] == pytest.approx(
         parts["dice"] + 0.7 * parts["boundary"] + cfg["loss"]["bce_weight"] * parts["bce"], rel=1e-6
     )
+    # phần đóng góp thực: total = dice + boundary_term + bce_term
+    assert parts["boundary_term"] == pytest.approx(0.7 * parts["boundary"], rel=1e-6)
+    assert parts["bce_term"] == pytest.approx(cfg["loss"]["bce_weight"] * parts["bce"], rel=1e-6)
+    assert parts["total"] == pytest.approx(parts["dice"] + parts["boundary_term"] + parts["bce_term"], rel=1e-6)
     if name == "dice":
         assert parts["boundary"] == 0.0
     if name == "dice+hausdorff":

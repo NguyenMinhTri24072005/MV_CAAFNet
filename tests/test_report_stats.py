@@ -88,6 +88,16 @@ class TestEvaluateOutputs:
         assert res["metrics"]["dice"]["mean"] == pytest.approx(100 * np.mean([1.0, 0.8, 0.0, 1.0]))
         assert res["metrics"]["dice"]["std"] == pytest.approx(100 * np.std([1.0, 0.8, 0.0, 1.0], ddof=1))
         assert res["n"] == 4 and res["mean_w1"] == pytest.approx(0.2) and res["threshold"] == 0.5
+        # summary: ΣTP = 100 + 80 = 180, ΣFP = 20, ΣFN = 20 + 100 = 120; Σpred = 200, ΣGT = 300
+        s = res["summary"]
+        assert s["dice_global"] == pytest.approx(100 * 360 / 500)
+        assert s["pred_gt_ratio"] == pytest.approx(200 / 300)
+        assert s["empty_pred"] == 2 and s["empty_pred_pct"] == pytest.approx(50.0) and s["dice_lt_50"] == 1
+        assert s["fp_per_patch"] == pytest.approx(5.0) and s["fn_per_patch"] == pytest.approx(30.0)
+        assert s["dice_patient_mean"] == pytest.approx(70.0) and s["n_patients"] == 1
+        assert res["loss"] is None  # không truyền loss → None
+        assert "Dice gộp 72.00%" in evaluate.format_summary_line(res)
+        assert evaluate.format_loss_line(res) is None
         assert json.loads((tmp_path / "eval_test_last" / "results.json").read_text(encoding="utf-8")) == res
         with np.load(tmp_path / "eval_test_last" / "preds.npz") as z:
             assert z["prob"].dtype == np.float16 and z["pred_bin"].dtype == np.uint8
@@ -102,6 +112,17 @@ class TestEvaluateOutputs:
         res = evaluate.write_eval_outputs(tmp_path, df, {})
         assert df["w1"].isna().all() and res["mean_w1"] is None and res["mean_w2"] is None
         assert not (tmp_path / "preds.npz").exists()
+        # GT và dự đoán đều rỗng: không chia cho 0
+        assert res["summary"]["dice_global"] is None and res["summary"]["pred_gt_ratio"] is None
+
+    def test_loss_block_in_results(self, tmp_path):
+        df = evaluate.per_patch_table(np.zeros((1, 1, 8, 8)), np.ones((1, 1, 8, 8)), ["a"], ["A"], None, 0.5)
+        loss = {"total": 1.5, "dice": 0.2, "boundary": 1.2, "bce": 0.5, "boundary_term": 1.2, "bce_term": 0.1,
+                "d_pg": 0.3, "d_gp": 0.9}
+        res = evaluate.write_eval_outputs(tmp_path, df, {}, loss=loss)
+        assert res["loss"] == loss
+        line = evaluate.format_loss_line(res)
+        assert line.startswith("loss 1.5000 = dice 0.2000") and "d_pg 0.300" in line
 
     def test_cli_has_8_args(self):
         assert n_actions(evaluate.build_parser()) == 8

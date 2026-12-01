@@ -13,8 +13,11 @@ Hiệu chỉnh [F] P6-BUG1 (CP6-FIX-v2/v3, `docs/ISSUES/CP6_ISSUE_REPORT_2026-11
   ở pha train; `validate` luôn dùng `boundary_scale = 1.0`.
 
     total, parts = criterion(model_out, {"mask": G, "dist": D_G}, boundary_scale=1.0)
-    parts = {"dice", "boundary", "bce", "boundary_scale", "total", "d_pg", "d_gp", "empty_pred_frac"}
-    (3 khóa cuối NaN nếu không phải Hausdorff; `boundary` là giá trị CHƯA nhân λ·boundary_scale)
+    parts = {"dice", "boundary", "bce", "boundary_scale", "boundary_term", "bce_term", "total",
+             "d_pg", "d_gp", "empty_pred_frac"}
+    (3 khóa cuối NaN nếu không phải Hausdorff; `boundary`, `bce` là giá trị thô CHƯA nhân hệ số;
+    `boundary_term = λ·boundary_scale·boundary`, `bce_term = bce_weight·bce` là phần đóng góp thực,
+    nên `total = dice + boundary_term + bce_term`)
 """
 from __future__ import annotations
 
@@ -102,11 +105,15 @@ class BoundaryAwareLoss(nn.Module):
                 )
             eff_lam = self.lam * float(boundary_scale)
             total = l_dice + eff_lam * boundary + (self.bce_weight * l_bce if self.bce_weight > 0.0 else 0.0)
+        boundary_v, bce_v = float(boundary.detach().item()), float(l_bce.detach().item())
         parts = {
             "dice": float(l_dice.detach().item()),
-            "boundary": float(boundary.detach().item()),
-            "bce": float(l_bce.detach().item()),
+            "boundary": boundary_v,
+            "bce": bce_v,
             "boundary_scale": float(boundary_scale),
+            # phần đóng góp thực vào `total` (đã nhân hệ số): total = dice + boundary_term + bce_term
+            "boundary_term": eff_lam * boundary_v,
+            "bce_term": self.bce_weight * bce_v,
             "total": float(total.detach().item()),
             **extra,
         }

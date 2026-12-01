@@ -302,7 +302,7 @@ Mọi tác vụ chạy kéo dài > 5 giây (trên cả Local lẫn Colab subproc
      - Chiều $G \to P$ ở chế độ chuẩn **`bidir_soft`** (phạt FN khả vi, đồng nhất 100% với Eq. 33 trên mặt nạ nhị phân):
        $$d_{GP}^{(b)} = \frac{\sum G_b \cdot (1 - P_b) \cdot D_P^{(b)}}{\sum G_b + 10^{-6}}, \qquad L_{\text{Hausdorff}} = \frac{1}{B}\sum_{b=1}^{B}\left(d_{PG}^{(b)} + d_{GP}^{(b)}\right)$$
      - Vẫn hỗ trợ `soft_pg_detach_gp` ($d_{GP}$ không nhân $(1-P)$, hằng theo $P$) và `karimi_sq` ($\mathrm{mean}((P-G)^2(D_G+D_P))$) để chạy đối chứng `S3`.
-     - Luôn trả kèm từ điển chẩn đoán `{"d_pg", "d_gp", "empty_pred_frac"}` để ghi vào `train_log.csv`.
+     - Luôn trả kèm từ điển chẩn đoán `{"d_pg", "d_gp", "empty_pred_frac"}` để ghi vào `train_log.csv` (pha train: cột `d_pg`, `d_gp`, `empty_pred_frac`; pha val: `val_d_pg`, `val_d_gp`).
   5. **Độ đo (`src/metrics.py`)**: Tính theo từng patch ở ngưỡng `0.5`; `per_patch_metrics.csv` lưu thang `[0, 1]`; `results.json` và bảng báo cáo lưu thang **`%` (`× 100`)** với độ lệch chuẩn mẫu `ddof=1`.
 
 ---
@@ -356,6 +356,11 @@ Mọi tác vụ chạy kéo dài > 5 giây (trên cả Local lẫn Colab subproc
   - `steplr` (mặc định `[P]`): `StepLR(optimizer, step_size=int(sch_cfg["step_size"]), gamma=float(sch_cfg["gamma"]))`, gọi `scheduler.step()` cuối mỗi epoch.
   - `plateau` (cho `S6`): `ReduceLROnPlateau(optimizer, mode="min", factor=float(sch_cfg.get("factor", 0.5)), patience=int(sch_cfg.get("patience", 8)))`, gọi `scheduler.step(val_loss)` cuối mỗi epoch.
   - `cosine`: `CosineAnnealingLR(optimizer, T_max=epochs, eta_min=1e-6)`, gọi `scheduler.step()` cuối mỗi epoch.
+- **Log huấn luyện & đánh giá mở rộng (`[CLAUDE]`, sau `CP-7`, trước tag `v3.3-phase8-freeze`; chỉ thêm log, không đổi số học)**:
+  - `BoundaryAwareLoss` trả thêm `boundary_term = λ·boundary_scale·boundary` và `bce_term = bce_weight·bce` để `total = dice + boundary_term + bce_term`.
+  - `train_log.csv` giữ nguyên 13 cột gốc (đúng thứ tự, log cũ là tiền tố hợp lệ) và nối thêm 16 cột: `train_bce_loss`, `train_boundary_scale`, `train_boundary_term`, `train_bce_term`, `val_dice_loss`, `val_boundary_loss`, `val_bce_loss`, `val_d_pg`, `val_d_gp`, `val_iou`, `val_sensitivity`, `val_specificity`, `val_miss_rate`, `val_dice_global` ($2\Sigma TP / (2\Sigma TP + \Sigma FP + \Sigma FN)$), `val_pred_gt_ratio` ($\Sigma$pred$/\Sigma$GT), `val_empty_pred_frac`. Metric val thang `[0, 1]`; `val_dice` (trung bình theo patch) vẫn là tiêu chí chọn `best.pt`.
+  - `train.log` in 2 dòng mỗi epoch: `train total = dice + bnd×(λ·s) (đóng góp) + bce×α (đóng góp) [d_pg, d_gp] | rỗng | w1 w2 | giây | ETA` và `val total = … | Dice (gộp) | IoU | Sens | Spec | Miss | Pred/GT | rỗng`.
+  - `evaluate.py`: `results.json` thêm khối `summary` (`dice_global`, `dice_patient_mean`, `n_patients`, `pred_gt_ratio`, `empty_pred`, `empty_pred_pct`, `fp_per_patch`, `fn_per_patch`, `dice_lt_50`) và khối `loss` (thành phần loss trên tập đánh giá, `boundary_scale = 1`); console in thêm 2 dòng tương ứng. Không thêm cờ CLI nào.
 - **Cơ chế chống đốt Compute Units nhàn rỗi trên Colab (`notebooks/10_colab_train.ipynb`)**:
   - Sau khi vòng lặp `RUN_QUEUE` hoàn tất (hoặc trong khối `finally` tùy chọn ở cell cuối), gọi `drive.flush_and_unmount()` để đảm bảo 100% dữ liệu `last.pt`/`best.pt`/`train_log.csv` đã đồng bộ xuống Google Drive vật lý, sau đó gọi `google.colab.runtime.unassign()` để trả máy ảo GPU ngay lập tức.
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -29,7 +30,13 @@ RUNS = {"caaf": "caaf_hausdorff", "pcam": "pcam_hausdorff"}
 TRAIN_COLUMNS = [
     "epoch", "lr", "train_loss", "train_dice_loss", "train_boundary_loss", "val_loss", "val_dice",
     "train_mean_w1", "train_mean_w2", "d_pg", "d_gp", "empty_pred_frac", "seconds",
+    "train_bce_loss", "train_boundary_scale", "train_boundary_term", "train_bce_term",
+    "val_dice_loss", "val_boundary_loss", "val_bce_loss", "val_d_pg", "val_d_gp",
+    "val_iou", "val_sensitivity", "val_specificity", "val_miss_rate",
+    "val_dice_global", "val_pred_gt_ratio", "val_empty_pred_frac",
 ]
+VAL_METRIC_COLUMNS = ("val_dice", "val_iou", "val_sensitivity", "val_specificity", "val_miss_rate",
+                      "val_dice_global", "val_empty_pred_frac")
 
 
 # ---------------------------------------------------------------------------
@@ -158,9 +165,31 @@ class TestTrainChain:
             assert float(log[0]["lr"]) == pytest.approx(1e-4)
             assert all(np.isfinite(float(r["train_loss"])) and np.isfinite(float(r["val_dice"])) for r in log)
             assert np.isfinite(float(log[0]["d_pg"]))  # loss Hausdorff có log d_pg
+            for r in log:
+                # thành phần loss: total = dice + boundary_term + bce_term (train và val)
+                tr = {k: float(r[k]) for k in ("train_loss", "train_dice_loss", "train_boundary_loss",
+                                               "train_bce_loss", "train_boundary_scale", "train_boundary_term",
+                                               "train_bce_term")}
+                assert tr["train_loss"] == pytest.approx(
+                    tr["train_dice_loss"] + tr["train_boundary_term"] + tr["train_bce_term"], rel=1e-4)
+                assert tr["train_boundary_term"] == pytest.approx(
+                    tr["train_boundary_scale"] * tr["train_boundary_loss"], rel=1e-4)
+                assert tr["train_bce_term"] == pytest.approx(0.2 * tr["train_bce_loss"], rel=1e-4)
+                assert float(r["val_loss"]) == pytest.approx(
+                    float(r["val_dice_loss"]) + float(r["val_boundary_loss"]) + 0.2 * float(r["val_bce_loss"]),
+                    rel=1e-4)
+                assert np.isfinite(float(r["val_d_pg"])) and np.isfinite(float(r["val_d_gp"]))
+                for k in VAL_METRIC_COLUMNS:  # metric val thang [0, 1]
+                    assert 0.0 <= float(r[k]) <= 1.0, k
+                assert float(r["val_miss_rate"]) == pytest.approx(1.0 - float(r["val_sensitivity"]), abs=1e-9)
+                assert float(r["val_pred_gt_ratio"]) >= 0.0
+            assert [float(r["train_boundary_scale"]) for r in log] == pytest.approx([0.2, 0.4])
             text = (rd / "train.log").read_text(encoding="utf-8")
-            # warmup biên theo epoch (warmup = 5): epoch 1 → ×0.20, epoch 2 → ×0.40; có log bce
-            assert "bnd" in text and "×0.20, bce" in text and "×0.40, bce" in text, key
+            # warmup biên theo epoch (warmup = 5): epoch 1 → ×0.20, epoch 2 → ×0.40; có log bce, dòng val đầy đủ
+            assert re.search(r"train [\d.]+ = dice [\d.]+ \+ bnd [\d.]+×0\.20 \(", text), key
+            assert re.search(r"bnd [\d.]+×0\.40 \([\d.]+\) \+ bce [\d.]+×0\.20", text), key
+            assert re.search(r"val +[\d.]+ = dice [\d.]+ \+ bnd [\d.]+×1\.00", text), key
+            assert all(t in text for t in ("| IoU ", "| Sens ", "| Spec ", "| Miss ", "Pred/GT", "(gộp ")), key
             last = torch.load(rd / "last.pt", map_location="cpu", weights_only=False)
             assert {"epoch", "model", "optimizer", "scheduler", "scaler", "best_val_dice", "rng", "cfg"} <= set(last)
             assert last["epoch"] == 2 and {"python", "numpy", "torch", "loader"} <= set(last["rng"])
@@ -182,7 +211,8 @@ class TestTrainChain:
         assert [int(r["epoch"]) for r in log] == [1, 2, 3]
         assert float(log[2]["train_loss"]) != 9.0
         # warmup biên không có trạng thái: resume ở epoch 3 tiếp đúng ×0.60
-        assert "×0.60, bce" in (rd / "train.log").read_text(encoding="utf-8")
+        assert re.search(r"bnd [\d.]+×0\.60 \(", (rd / "train.log").read_text(encoding="utf-8"))
+        assert float(log[2]["train_boundary_scale"]) == pytest.approx(0.6)
         events = [json.loads(line)["event"] for line in (rd / "env_history.jsonl").read_text(encoding="utf-8").splitlines()]
         assert events == ["start", "resume"]
         assert load_config(rd / "config_resolved.yaml")["train"]["epochs"] == 3
@@ -284,8 +314,13 @@ class TestTrainChain:
                               boundary_scale=0.4)
         assert seen["scale"] == [0.4, 0.4]
         seen["scale"].clear()
-        train.validate(model, data, Crit(), dev, False, 0.5, None)
+        vm = train.validate(model, data, Crit(), dev, False, 0.5, None)
         assert seen["scale"] == [1.0, 1.0]
+        # mask rỗng, prob = sigmoid(0) = 0.5 ≥ ngưỡng → dự đoán toàn ảnh: Dice = 0, không rỗng, Spec = 0
+        assert vm["val_loss"] == pytest.approx(1.0) and vm["val_dice_loss"] == pytest.approx(1.0)
+        assert vm["val_dice"] == 0.0 and vm["val_iou"] == 0.0 and vm["val_specificity"] == 0.0
+        assert vm["val_empty_pred_frac"] == 0.0 and vm["val_dice_global"] == 0.0
+        assert np.isnan(vm["val_sensitivity"]) and np.isnan(vm["val_pred_gt_ratio"]) and np.isnan(vm["val_d_pg"])
 
     def test_scheduler_plateau(self, pipeline):
         """`train.scheduler.name=plateau` (N3): ReduceLROnPlateau, lưu/khôi phục state_dict qua last.pt."""
@@ -337,6 +372,10 @@ class TestEvaluateReportVisualize:
                     if s["mean"] is not None:
                         assert 0 <= s["mean"] <= 100, m
                 assert res["mean_w1"] is not None
+                s, lo = res["summary"], res["loss"]
+                assert 0 <= s["dice_global"] <= 100 and s["n_patients"] >= 1 and 0 <= s["empty_pred"] <= TEST_PATCHES
+                assert lo["total"] == pytest.approx(lo["dice"] + lo["boundary_term"] + lo["bce_term"], rel=1e-4)
+                assert lo["d_pg"] is not None and lo["d_gp"] is not None  # caaf/pcam_hausdorff
                 with np.load(ed / "preds.npz") as z:
                     assert z["prob"].dtype == np.float16 and z["pred_bin"].dtype == np.uint8
                     assert z["prob"].shape == (TEST_PATCHES, 64, 64)

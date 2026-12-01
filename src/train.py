@@ -19,6 +19,11 @@ lưu trong `last.pt` và khôi phục khi `--resume`.
 warmup 10% → cosine một nhịp (`max(lr, 2.5e-3) → 1e-5`, không giữ đỉnh), `weight_decay = 0` (trừ khi `--lr` ghi đè)
 và warmup biên `0.2 → 1.0` trong 20% bước đầu. `train_boundary_loss` trong `train_log.csv` là giá trị biên thô.
 
+Log mỗi epoch (`LOG_COLUMNS`, `epoch_log_lines`): thành phần loss của cả train lẫn val dạng
+`total = dice + bnd×(λ·s) + bce×α` (giá trị thô + phần đóng góp thực), `d_pg / d_gp` (Hausdorff), và metric val
+đầy đủ (`val_dice`, `val_iou`, `val_sensitivity`, `val_specificity`, `val_miss_rate`, `val_dice_global`,
+`val_pred_gt_ratio`, `val_empty_pred_frac`). 13 cột gốc giữ nguyên thứ tự, cột mới nối phía sau.
+
 Tiến độ (SPECS §0.4): thanh `tqdm` gọn cho từng epoch (`leave=False, mininterval=2.0`, ghi ra stderr nên không vào
 `train.log`; tắt bằng `--set train.progress_bar=false`) và ETA trượt theo trung bình 5 epoch gần nhất ở cuối dòng log.
 """
@@ -68,9 +73,18 @@ RESUME_MUTABLE_KEYS = frozenset({"train.epochs", "train.progress_bar"})
 SCHEDULERS = ("steplr", "plateau", "cosine")
 ETA_WINDOW = 5  # số epoch gần nhất dùng để ước lượng thời gian còn lại
 
+# 13 cột gốc giữ nguyên thứ tự (log của run cũ vẫn là tiền tố hợp lệ); các cột bổ sung nối thêm phía sau.
+# `d_pg`, `d_gp`, `empty_pred_frac` (không tiền tố) là của pha train.
 LOG_COLUMNS = [
     "epoch", "lr", "train_loss", "train_dice_loss", "train_boundary_loss", "val_loss", "val_dice",
     "train_mean_w1", "train_mean_w2", "d_pg", "d_gp", "empty_pred_frac", "seconds",
+    # thành phần loss train: giá trị thô của BCE, hệ số warmup biên và phần đóng góp thực (đã nhân hệ số)
+    "train_bce_loss", "train_boundary_scale", "train_boundary_term", "train_bce_term",
+    # thành phần loss val (boundary_scale = 1): total = dice + λ·boundary + bce_weight·bce
+    "val_dice_loss", "val_boundary_loss", "val_bce_loss", "val_d_pg", "val_d_gp",
+    # metric val đầy đủ (ngưỡng eval.threshold; trung bình theo patch, thang [0, 1])
+    "val_iou", "val_sensitivity", "val_specificity", "val_miss_rate",
+    "val_dice_global", "val_pred_gt_ratio", "val_empty_pred_frac",
 ]
 
 
@@ -185,6 +199,49 @@ def append_log(path: Path, row: dict[str, Any]) -> None:
         writer.writerow({k: row.get(k, "") for k in LOG_COLUMNS})
 
 
+def _finite(v: Any) -> bool:
+    try:
+        return v is not None and math.isfinite(float(v))
+    except (TypeError, ValueError):
+        return False
+
+
+def _loss_breakdown(total, dice, boundary, boundary_mult, bce, bce_weight, d_pg, d_gp) -> str:
+    """`total = dice + bnd·(λ·s) + bce·α`, kèm phần đóng góp thực trong ngoặc và `d_pg / d_gp` nếu là Hausdorff."""
+    s = (f"{total:.4f} = dice {dice:.4f} + bnd {boundary:.4f}×{boundary_mult:.2f} ({boundary * boundary_mult:.4f})"
+         f" + bce {bce:.4f}×{bce_weight:.2f} ({bce * bce_weight:.4f})")
+    if _finite(d_pg) and _finite(d_gp):
+        s += f" [d_pg {d_pg:.3f}, d_gp {d_gp:.3f}]"
+    return s
+
+
+def epoch_log_lines(row: dict[str, Any], epochs: int, lam: float, bce_weight: float, improved: bool,
+                    eta: str) -> list[str]:
+    """Hai dòng `train.log` mỗi epoch: (1) train + thành phần loss, (2) val + thành phần loss + metric đầy đủ.
+
+    Hệ số sau `bnd` ở dòng train là `λ·boundary_scale` (warmup), ở dòng val là `λ` (boundary_scale = 1).
+    """
+    pct = lambda k: f"{100 * row[k]:.2f}%" if _finite(row.get(k)) else "--"  # noqa: E731
+    train = (f"epoch {row['epoch']:3d}/{epochs} | lr {row['lr']:.2e} | train "
+             + _loss_breakdown(row["train_loss"], row["train_dice_loss"], row["train_boundary_loss"],
+                               lam * float(row["train_boundary_scale"]), row["train_bce_loss"], bce_weight,
+                               row["d_pg"], row["d_gp"]))
+    if _finite(row.get("empty_pred_frac")):
+        train += f" | rỗng {pct('empty_pred_frac')}"
+    if _finite(row.get("train_mean_w1")):
+        train += f" | w1 {row['train_mean_w1']:.3f} w2 {row['train_mean_w2']:.3f}"
+    train += f" | {row['seconds']:.1f}s | ETA còn {eta}"
+    val = ("          val   "
+           + _loss_breakdown(row["val_loss"], row["val_dice_loss"], row["val_boundary_loss"], lam,
+                             row["val_bce_loss"], bce_weight, row["val_d_pg"], row["val_d_gp"])
+           + f" | Dice {pct('val_dice')}{' *' if improved else ''} (gộp {pct('val_dice_global')})"
+           f" | IoU {pct('val_iou')} | Sens {pct('val_sensitivity')} | Spec {pct('val_specificity')}"
+           f" | Miss {pct('val_miss_rate')}"
+           + (f" | Pred/GT {row['val_pred_gt_ratio']:.3f}" if _finite(row.get("val_pred_gt_ratio")) else "")
+           + f" | rỗng {pct('val_empty_pred_frac')}")
+    return [train, val]
+
+
 def truncate_log(path: Path, max_epoch: int) -> int:
     """Xóa mọi dòng `epoch > max_epoch` (ghi lại atomic); trả số dòng đã xóa."""
     if not path.exists():
@@ -273,17 +330,39 @@ def train_one_epoch(model, loader, criterion, optimizer, scaler, device, amp: bo
         w = out["w"]
         w_mean = w.detach().float().mean(dim=0).tolist() if w is not None else [None, None]
         acc.add(bs, total=parts["total"], dice=parts["dice"], boundary=parts["boundary"], bce=parts["bce"],
+                boundary_term=parts.get("boundary_term"), bce_term=parts.get("bce_term"),
                 d_pg=parts["d_pg"], d_gp=parts["d_gp"], empty_pred_frac=parts["empty_pred_frac"],
                 w1=w_mean[0], w2=w_mean[1])
     return acc
 
 
+VAL_PATCH_METRICS = ("dice", "iou", "sensitivity", "specificity", "miss_rate")
+
+
+def _nanmean(values: list[np.ndarray]) -> float:
+    if not values:
+        return float("nan")
+    v = np.concatenate(values).astype(np.float64)
+    v = v[np.isfinite(v)]
+    return float(v.mean()) if v.size else float("nan")
+
+
 @torch.no_grad()
 def validate(model, loader, criterion, device, amp: bool, threshold: float, max_batches,
-             desc: str = "val", progress: bool = False) -> tuple[float, float]:
+             desc: str = "val", progress: bool = False) -> dict[str, float]:
+    """Trả dict `val_*`: thành phần loss (trung bình có trọng số theo batch) + metric val đầy đủ (thang [0, 1]).
+
+    - `val_loss`, `val_dice_loss`, `val_boundary_loss` (thô), `val_bce_loss` (thô), `val_boundary_term`,
+      `val_bce_term` (đã nhân hệ số), `val_d_pg`, `val_d_gp` (NaN nếu không phải Hausdorff)
+    - `val_dice`, `val_iou`, `val_sensitivity`, `val_specificity`, `val_miss_rate`: trung bình theo patch
+      (bỏ NaN), cùng quy ước `src/metrics.py` → `val_dice` vẫn là tiêu chí chọn `best.pt` như trước
+    - `val_dice_global` = 2ΣTP / (2ΣTP + ΣFP + ΣFN) gộp toàn tập; `val_pred_gt_ratio` = Σpred / ΣGT
+      (< 1 là co mặt nạ); `val_empty_pred_frac` = tỉ lệ patch dự đoán rỗng (mọi loss)
+    """
     model.eval()
     acc = WeightedMean()
-    dices: list[np.ndarray] = []
+    per_patch: dict[str, list[np.ndarray]] = {k: [] for k in VAL_PATCH_METRICS}
+    sums = {"tp": 0, "fp": 0, "fn": 0, "pred": 0, "gt": 0, "empty": 0, "n": 0}
     bar = progress_iter(loader, total=_n_batches(loader, max_batches), desc=desc, unit="batch", enabled=progress,
                         leave=False, mininterval=2.0)
     for i, raw in enumerate(bar):
@@ -294,10 +373,35 @@ def validate(model, loader, criterion, device, amp: bool, threshold: float, max_
             out = model(batch["image"])
         # luôn boundary_scale = 1.0: val_loss cùng thước đo ở mọi epoch (không trôi giả theo warmup → ReduceLROnPlateau)
         _, parts = criterion(out, batch, boundary_scale=1.0)
-        acc.add(int(batch["image"].shape[0]), total=parts["total"])
-        dices.append(_batch_dice(out["prob"], batch["mask"], threshold))
-    val_dice = float(np.concatenate(dices).mean()) if dices else float("nan")
-    return acc.mean("total"), val_dice
+        acc.add(int(batch["image"].shape[0]), total=parts["total"], dice=parts.get("dice"),
+                boundary=parts.get("boundary"), bce=parts.get("bce"), boundary_term=parts.get("boundary_term"),
+                bce_term=parts.get("bce_term"), d_pg=parts.get("d_pg"), d_gp=parts.get("d_gp"))
+        m = compute_patch_metrics(out["prob"], batch["mask"], threshold)
+        for k in VAL_PATCH_METRICS:
+            per_patch[k].append(m[k])
+        sums["tp"] += int(m["tp"].sum())
+        sums["fp"] += int(m["fp"].sum())
+        sums["fn"] += int(m["fn"].sum())
+        sums["pred"] += int(m["pred_area"].sum())
+        sums["gt"] += int(m["gt_area"].sum())
+        sums["empty"] += int((m["pred_area"] == 0).sum())
+        sums["n"] += int(len(m["dice"]))
+    nan = float("nan")
+    denom = 2 * sums["tp"] + sums["fp"] + sums["fn"]
+    return {
+        "val_loss": acc.mean("total"),
+        "val_dice_loss": acc.mean("dice"),
+        "val_boundary_loss": acc.mean("boundary"),
+        "val_bce_loss": acc.mean("bce"),
+        "val_boundary_term": acc.mean("boundary_term"),
+        "val_bce_term": acc.mean("bce_term"),
+        "val_d_pg": acc.mean("d_pg"),
+        "val_d_gp": acc.mean("d_gp"),
+        **{f"val_{k}": _nanmean(per_patch[k]) for k in VAL_PATCH_METRICS},
+        "val_dice_global": 2 * sums["tp"] / denom if denom > 0 else nan,
+        "val_pred_gt_ratio": sums["pred"] / sums["gt"] if sums["gt"] > 0 else nan,
+        "val_empty_pred_frac": sums["empty"] / sums["n"] if sums["n"] > 0 else nan,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -504,8 +608,9 @@ def main(argv: list[str] | None = None) -> int:
         acc = train_one_epoch(model, loaders["train"], criterion, optimizer, scaler, device, amp, grad_clip,
                               args.max_batches, desc=f"Ep {epoch}/{epochs} [train]", progress=progress,
                               boundary_scale=b_scale)
-        val_loss, val_dice = validate(model, loaders["val"], criterion, device, amp, threshold, args.max_batches,
-                                      desc=f"Ep {epoch}/{epochs} [val]", progress=progress)
+        vm = validate(model, loaders["val"], criterion, device, amp, threshold, args.max_batches,
+                      desc=f"Ep {epoch}/{epochs} [val]", progress=progress)
+        val_loss, val_dice = vm["val_loss"], vm["val_dice"]
         scheduler_step(scheduler, val_loss)
         row = {
             "epoch": epoch, "lr": epoch_lr, "train_loss": acc.mean("total"), "train_dice_loss": acc.mean("dice"),
@@ -513,6 +618,9 @@ def main(argv: list[str] | None = None) -> int:
             "train_mean_w1": acc.mean("w1"), "train_mean_w2": acc.mean("w2"), "d_pg": acc.mean("d_pg"),
             "d_gp": acc.mean("d_gp"), "empty_pred_frac": acc.mean("empty_pred_frac"),
             "seconds": round(time.time() - t0, 2),
+            "train_bce_loss": acc.mean("bce"), "train_boundary_scale": b_scale,
+            "train_boundary_term": acc.mean("boundary_term"), "train_bce_term": acc.mean("bce_term"),
+            **vm,  # các khóa val_* không có trong LOG_COLUMNS (val_boundary_term, val_bce_term) chỉ hiện ở train.log
         }
         improved = math.isfinite(val_dice) and val_dice > best_val
         if improved:
@@ -534,12 +642,8 @@ def main(argv: list[str] | None = None) -> int:
                             tmp_dir=ckpt_tmp_dir())
         epoch_secs.append(time.time() - t0)  # tính cả thời gian ghi checkpoint
         eta_sec = (epochs - epoch) * (sum(epoch_secs) / len(epoch_secs))
-        logger.info(
-            "epoch %3d/%d | lr %.2e | train %.4f (dice %.4f, bnd %.4f ×%.2f, bce %.4f) | val %.4f | val Dice %.2f%%%s"
-            " | w1 %.3f | %.1fs | ETA còn %s",
-            epoch, epochs, epoch_lr, row["train_loss"], row["train_dice_loss"], row["train_boundary_loss"], b_scale,
-            acc.mean("bce"), val_loss, 100 * val_dice, " *" if improved else "", row["train_mean_w1"], row["seconds"], format_eta(eta_sec),
-        )
+        for line in epoch_log_lines(row, epochs, criterion.lam, criterion.bce_weight, improved, format_eta(eta_sec)):
+            logger.info(line)
     logger.info("xong: best val Dice %.2f%% → %s", 100 * best_val, run_dir)
     return 0
 

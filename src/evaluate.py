@@ -7,7 +7,9 @@
 `dataset`, `ckpt`, `threshold` mặc định đọc từ `config_resolved.yaml` của run. Kết quả ghi vào
 `<run_dir>/eval_<split>_<ckpt>/`:
 - `per_patch_metrics.csv` — thang [0, 1], một dòng/patch (sắp theo patch_id)
-- `results.json` — mean ± std theo %, std `ddof=1`, kèm `mean_w1`, `mean_w2`
+- `results.json` — `metrics` mean ± std theo %, std `ddof=1`; `summary` (Dice gộp, Dice TB theo bệnh nhân,
+  Pred/GT, số patch rỗng, FP/FN mỗi patch, số patch Dice < 50%); `loss` (thành phần loss trên tập đánh giá,
+  `boundary_scale = 1`); kèm `mean_w1`, `mean_w2`
 - `preds.npz` — `prob` float16 (N, 64, 64), `pred_bin` uint8 (N, 64, 64), `patch_id` (N,)
 
 Phần ghi kết quả (`write_eval_outputs`) không cần torch; torch chỉ được import khi chạy mô hình.
@@ -59,14 +61,49 @@ def per_patch_table(prob: np.ndarray, mask: np.ndarray, patch_id, patient_id, w:
     return df[PER_PATCH_COLUMNS]
 
 
+def summarize_extra(df: pd.DataFrame) -> dict[str, Any]:
+    """Chỉ số gộp bổ sung từ bảng từng patch (Dice/% theo thang %, diện tích theo pixel, `pred_gt_ratio` là tỉ số).
+
+    - `dice_global`: 2ΣTP / (2ΣTP + ΣFP + ΣFN) gộp toàn tập (micro), khác `metrics.dice` (trung bình theo patch)
+    - `pred_gt_ratio`: Σpred / ΣGT (< 1 là co mặt nạ, > 1 là phình)
+    - `empty_pred` / `empty_pred_pct`: số / tỉ lệ patch dự đoán rỗng (Dice = 0 khi GT không rỗng)
+    - `fp_per_patch`, `fn_per_patch`: số pixel FP / FN trung bình mỗi patch; `dice_lt_50`: số patch Dice < 50%
+    - `dice_patient_mean`: trung bình (theo bệnh nhân) của Dice trung bình từng bệnh nhân — giảm thiên lệch do
+      nhiều patch cùng một nốt/bệnh nhân; `n_patients`
+    """
+    nan_none = lambda v: float(v) if v is not None and np.isfinite(v) else None  # noqa: E731
+    tp, fp, fn = (df[k].to_numpy(dtype=np.float64) for k in ("tp", "fp", "fn"))
+    pred, gt = df["pred_area"].to_numpy(dtype=np.float64), df["gt_area"].to_numpy(dtype=np.float64)
+    dice = df["dice"].to_numpy(dtype=np.float64)
+    n = len(df)
+    denom = 2 * tp.sum() + fp.sum() + fn.sum()
+    per_patient = df.groupby(df["patient_id"].astype(str))["dice"].mean() if n else pd.Series(dtype=float)
+    return {
+        "dice_global": nan_none(100.0 * 2 * tp.sum() / denom) if denom > 0 else None,
+        "pred_gt_ratio": nan_none(pred.sum() / gt.sum()) if gt.sum() > 0 else None,
+        "empty_pred": int((pred == 0).sum()),
+        "empty_pred_pct": nan_none(100.0 * (pred == 0).mean()) if n else None,
+        "fp_per_patch": nan_none(fp.mean()) if n else None,
+        "fn_per_patch": nan_none(fn.mean()) if n else None,
+        "dice_lt_50": int((dice < 0.5).sum()),
+        "dice_patient_mean": nan_none(100.0 * per_patient.mean()) if len(per_patient) else None,
+        "n_patients": int(len(per_patient)),
+    }
+
+
 def write_eval_outputs(
     out_dir: str | Path,
     df: pd.DataFrame,
     meta: dict[str, Any],
     prob: np.ndarray | None = None,
     threshold: float = 0.5,
+    loss: dict[str, float] | None = None,
 ) -> dict[str, Any]:
-    """Ghi `per_patch_metrics.csv`, `results.json` (+ `preds.npz` nếu có `prob`); trả nội dung results.json."""
+    """Ghi `per_patch_metrics.csv`, `results.json` (+ `preds.npz` nếu có `prob`); trả nội dung results.json.
+
+    `results.json` gồm `metrics` (mean ± std theo patch, %), `summary` (`summarize_extra`) và `loss`
+    (thành phần loss trên tập đánh giá với `boundary_scale = 1`, None nếu không tính).
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     order = np.argsort(df["patch_id"].astype(str).to_numpy(), kind="stable")  # `prob` sắp theo cùng thứ tự với df
@@ -78,6 +115,8 @@ def write_eval_outputs(
         "n": int(len(df)),
         "threshold": float(threshold),
         "metrics": summarize_metrics(df, METRIC_NAMES),
+        "summary": summarize_extra(df),
+        "loss": loss,
         "mean_w1": float(np.nanmean(w1)) if np.isfinite(w1).any() else None,
         "mean_w2": float(np.nanmean(w2)) if np.isfinite(w2).any() else None,
         "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
@@ -94,20 +133,39 @@ def write_eval_outputs(
     return results
 
 
-def predict(model, loader, device, amp: bool, desc: str = "Eval", progress: bool = True) -> dict[str, Any]:
+LOSS_KEYS = ("total", "dice", "boundary", "bce", "boundary_term", "bce_term", "d_pg", "d_gp")
+
+
+def predict(model, loader, device, amp: bool, desc: str = "Eval", progress: bool = True,
+            criterion=None) -> dict[str, Any]:
     """Chạy mô hình trên loader (không shuffle) → prob (N, 1, H, W), mask, patch_id, patient_id, w (hoặc None).
 
     `progress` bật thanh `tqdm` + ETA gọn (`leave=False, mininterval=1.5`, SPECS §0.4).
+    Nếu có `criterion` (`BoundaryAwareLoss`) thì tính thêm thành phần loss (`boundary_scale = 1`, trung bình có
+    trọng số theo kích thước batch, bỏ NaN) → khóa `loss` (dict theo `LOSS_KEYS`, None nếu không tính).
     """
+    import math
+
     import torch
 
     model.eval()
     probs, masks, ws, pids, patients = [], [], [], [], []
+    loss_sum: dict[str, float] = {}
+    loss_w: dict[str, float] = {}
     with torch.no_grad():
         for batch in progress_iter(loader, desc=desc, unit="batch", enabled=progress, leave=False, mininterval=1.5):
             img = batch["image"].to(device, non_blocking=True)
             with torch.amp.autocast(device_type=device.type, enabled=amp):
                 out = model(img)
+            if criterion is not None:
+                tb = {k: batch[k].to(device, non_blocking=True) for k in ("mask", "dist")}
+                _, parts = criterion(out, tb, boundary_scale=1.0)
+                bs = float(img.shape[0])
+                for k in LOSS_KEYS:
+                    v = parts.get(k)
+                    if v is not None and math.isfinite(float(v)):
+                        loss_sum[k] = loss_sum.get(k, 0.0) + float(v) * bs
+                        loss_w[k] = loss_w.get(k, 0.0) + bs
             probs.append(out["prob"].float().cpu().numpy())
             masks.append(batch["mask"].numpy())
             ws.append(None if out["w"] is None else out["w"].float().cpu().numpy())
@@ -120,6 +178,8 @@ def predict(model, loader, device, amp: bool, desc: str = "Eval", progress: bool
         "w": None if not ws or ws[0] is None else np.concatenate(ws),
         "patch_id": pids,
         "patient_id": patients,
+        "loss": ({k: (loss_sum[k] / loss_w[k] if loss_w.get(k) else None) for k in LOSS_KEYS}
+                 if criterion is not None else None),
     }
 
 
@@ -137,6 +197,7 @@ def evaluate_run(
     from torch.utils.data import DataLoader
 
     from src.data.dataset import H5SegDataset
+    from src.losses import BoundaryAwareLoss
     from src.models import build_model
     from src.utils import load_checkpoint
 
@@ -155,8 +216,9 @@ def evaluate_run(
     loader = DataLoader(ds, batch_size=batch_size, shuffle=False, num_workers=int(cfg["data"].get("num_workers", 0)),
                         pin_memory=device.type == "cuda")
     amp = bool(cfg["train"]["amp"]) and device.type == "cuda"
+    criterion = BoundaryAwareLoss(cfg).to(device)
     pred = predict(model, loader, device, amp, desc=f"Eval {split}/{ckpt}",
-                   progress=bool(cfg["train"].get("progress_bar", True)))
+                   progress=bool(cfg["train"].get("progress_bar", True)), criterion=criterion)
     df = per_patch_table(pred["prob"], pred["mask"], pred["patch_id"], pred["patient_id"], pred["w"], threshold)
     meta = {
         "run": run_dir.name,
@@ -170,7 +232,7 @@ def evaluate_run(
         "seed": int(cfg["seed"]),
     }
     prob = pred["prob"][:, 0] if save_preds else None  # cùng thứ tự với df; write_eval_outputs tự sắp theo patch_id
-    return write_eval_outputs(run_dir / eval_dir_name(split, ckpt), df, meta, prob, threshold)
+    return write_eval_outputs(run_dir / eval_dir_name(split, ckpt), df, meta, prob, threshold, loss=pred["loss"])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -183,7 +245,34 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{res['dataset']}/{res['run']} [{res['split']}, {res['ckpt']}, epoch {res['epoch']}] n={res['n']} | "
           f"Dice {fmt('dice')} | IoU {fmt('iou')} | Sens {fmt('sensitivity')} | Miss {fmt('miss_rate')} | "
           f"Spec {fmt('specificity')}{w}")
+    print("  " + format_summary_line(res))
+    loss_line = format_loss_line(res)
+    if loss_line:
+        print("  " + loss_line)
     return 0
+
+
+def format_summary_line(res: dict[str, Any]) -> str:
+    """Dòng tóm tắt `summary` của results.json (Dice gộp, theo bệnh nhân, Pred/GT, rỗng, FP/FN)."""
+    s = res.get("summary") or {}
+    f = lambda v, spec, suf="": "—" if v is None else f"{v:{spec}}{suf}"  # noqa: E731
+    return (f"Dice gộp {f(s.get('dice_global'), '.2f', '%')} | Dice TB theo bệnh nhân "
+            f"{f(s.get('dice_patient_mean'), '.2f', '%')} (n={s.get('n_patients', '—')}) | Pred/GT "
+            f"{f(s.get('pred_gt_ratio'), '.4f')} | rỗng {s.get('empty_pred', '—')}/{res.get('n', '—')} | "
+            f"Dice<50% {s.get('dice_lt_50', '—')} | FP/patch {f(s.get('fp_per_patch'), '.2f')} px | "
+            f"FN/patch {f(s.get('fn_per_patch'), '.2f')} px")
+
+
+def format_loss_line(res: dict[str, Any]) -> str | None:
+    """Dòng thành phần loss trên tập đánh giá (None nếu results.json không có `loss`)."""
+    lo = res.get("loss")
+    if not lo or lo.get("total") is None:
+        return None
+    line = (f"loss {lo['total']:.4f} = dice {lo['dice']:.4f} + bnd ({lo['boundary_term']:.4f}, thô {lo['boundary']:.4f})"
+            f" + bce ({lo['bce_term']:.4f}, thô {lo['bce']:.4f})")
+    if lo.get("d_pg") is not None and lo.get("d_gp") is not None:
+        line += f" [d_pg {lo['d_pg']:.3f}, d_gp {lo['d_gp']:.3f}]"
+    return line
 
 
 if __name__ == "__main__":
