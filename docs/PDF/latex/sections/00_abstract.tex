@@ -1,0 +1,30 @@
+% ============================================================ Abstract
+\begin{center}\textbf{\large Tóm tắt (Abstract)}\end{center}
+\vspace{-4pt}
+\begingroup
+\small
+\setlength{\parindent}{0pt}
+
+\textbf{Bối cảnh và Mục tiêu (Background and Objectives):} Việc segmentation chính xác các pulmonary nodule trên ảnh computed tomography (CT) vẫn là một nhiệm vụ then chốt nhưng đầy thách thức, do sự biến thiên về kích thước, hình dạng của nodule và sự mơ hồ của boundary. Nghiên cứu này đề xuất CAAF-ResUNet (Context-Aware Adaptive Attention Fusion ResUNet), một mô hình deep learning mới được thiết kế để giải quyết những thách thức đó thông qua adaptive feature fusion và edge-sensitive learning.
+\textbf{Vật liệu và Phương pháp (Materials and Methods):} Trọng tâm của cách tiếp cận là Adaptive Attention Controller (AAC), module này điều chỉnh động mức đóng góp của channel attention và position attention dựa trên các contextual feature của từng input. Để tăng cường hơn nữa khả năng định vị boundary, chúng tôi tích hợp ba boundary-aware loss function bổ trợ cho nhau: Sobel, Laplacian và Hausdorff.
+\textbf{Kết quả (Results):} Việc đánh giá toàn diện trên hai benchmark dataset cho thấy ưu thế của mô hình được đề xuất, đạt Dice score 90.88\% trên LUNA16 và 85.92\% trên LIDC-IDRI, đều vượt các phương pháp state-of-the-art trước đó. Việc kiểm chứng lâm sàng trên một dataset gồm 804 slice CT của 35 bệnh nhân tại University Medical Center of Ho Chi Minh City đã xác nhận độ tin cậy thực tiễn của mô hình, với Dice score đạt 95.34\% và Miss Rate thấp đáng kể là 4.60\% trong cấu hình Hausdorff loss.
+\textbf{Kết luận (Conclusions):} Những kết quả này khẳng định CAAF-ResUNet là một giải pháp mạnh mẽ và khả thi về mặt lâm sàng cho pulmonary nodule segmentation, mang lại độ chính xác boundary được cải thiện và giảm thiểu false negative -- hai đặc tính then chốt trong chẩn đoán ung thư phổi giai đoạn sớm và hỗ trợ ra quyết định của bác sĩ chẩn đoán hình ảnh.
+
+\medskip
+\textbf{Từ khóa (Keywords):} lung nodule segmentation; adaptive attention controller; adaptive attention fusion; boundary-aware loss functions
+\endgroup
+
+\bigskip
+\noindent\rule{\textwidth}{0.4pt}\par\vspace{3pt}
+\begingroup
+\footnotesize
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+\textbf{Academic Editors:} Diana Manolescu và Emil Robert Stoicescu\quad
+\textbf{Received:} 7 May 2025\quad \textbf{Revised:} 11 June 2025\quad \textbf{Accepted:} 17 June 2025\quad \textbf{Published:} 22 June 2025\par
+\textbf{Citation:} Pham, T.Q.; Le, T.H.; Lai, K.D.; Ngo, D.Q.; Pham, T.V.; Hua, Q.H.; Le, K.Q.; Le, H.D.M.; Nguyen, T.N.L. CAAF-ResUNet: Adaptive Attention Fusion with Boundary-Aware Loss for Lung Nodule Segmentation. \textit{Medicina} \textbf{2025}, \textit{61}, 1126. \url{https://doi.org/10.3390/medicina61071126}\par
+\textbf{Copyright:} \textcopyright{} 2025 bởi các tác giả. Được xuất bản bởi MDPI thay mặt Lithuanian University of Health Sciences. Licensee MDPI, Basel, Switzerland. Đây là bài báo open access được phân phối theo các điều khoản và điều kiện của giấy phép Creative Commons Attribution (CC BY) (\url{https://creativecommons.org/licenses/by/4.0/}).\par
+\endgroup
+\vspace{2pt}\noindent\rule{\textwidth}{0.4pt}
+
+\bigskip

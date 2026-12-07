@@ -1,0 +1,68 @@
+% ============================================================ Appendix A
+\section*{Phụ lục A}
+\subsection*{Phụ lục A.1}\label{app:A1}
+
+Bảng~A1 trình bày kết quả segmentation chi tiết trên 35 ca bệnh nhân ẩn danh, được đánh chỉ số từ Case 1 đến Case 35. Với mỗi ca, chúng tôi báo cáo số lượng patch chứa lung nodule được trích xuất, với tổng cộng 804 patch được đánh giá. Bảng tóm tắt các metric hiệu năng trung bình của từng ca, gồm Dice score, Intersection over Union (IoU), sensitivity, Miss Rate và specificity, cung cấp góc nhìn theo từng ca về tính nhất quán segmentation của mô hình trên dữ liệu CT thực tế.\ghichu{Trong bài báo gốc, hàng Case 24 (95.34\%, 91.47\%, 95.40\%, 4.60\%, 98.64\%) trùng hoàn toàn với hàng Tổng / Trung bình ở cuối Bảng~A1. Bản dịch giữ nguyên số liệu như bài gốc; đây có thể là một sai sót khi dàn trang, nên đối chiếu với dữ liệu thô nếu cần trích dẫn.}
+
+% Đánh số bảng của phụ lục theo kiểu A1 (bảng cuối cùng của tài liệu)
+\setcounter{table}{0}
+\renewcommand{\thetable}{A\arabic{table}}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}C{1.7cm}C{1.3cm}C{2.1cm}C{2.1cm}C{2.3cm}C{2.1cm}C{2.3cm}@{}}
+\caption{Các metric hiệu năng segmentation theo từng ca của CAAF-ResUNet trên các ảnh CT ẩn danh của 35 bệnh nhân. Mỗi ca gồm số lượng lung nodule patch đã annotation và các điểm trung bình tương ứng trên các metric đánh giá chính (Dice, IoU, sensitivity, Miss Rate và specificity).}\label{tab:A1}\\
+\toprule
+\textbf{Case} & \textbf{Số patch} & \textbf{Mean Dice Score (\%)} & \textbf{Mean IoU (\%)} & \textbf{Mean Sensitivity (\%)} & \textbf{Mean Miss Rate (\%)} & \textbf{Mean Specificity (\%)} \\
+\midrule
+\endfirsthead
+\multicolumn{7}{@{}l@{}}{\small\textbf{Bảng~\thetable.} \textit{(tiếp theo)}}\\
+\toprule
+\textbf{Case} & \textbf{Số patch} & \textbf{Mean Dice Score (\%)} & \textbf{Mean IoU (\%)} & \textbf{Mean Sensitivity (\%)} & \textbf{Mean Miss Rate (\%)} & \textbf{Mean Specificity (\%)} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{7}{r@{}}{\small\textit{(còn tiếp ở trang sau)}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+1  & 19 & 91.26\% & 84.30\% & 91.36\% & 8.64\%  & 98.60\% \\
+2  & 14 & 90.23\% & 82.35\% & 87.46\% & 12.54\% & 99.33\% \\
+3  & 34 & 97.60\% & 95.34\% & 97.24\% & 2.76\%  & 99.48\% \\
+4  & 15 & 96.53\% & 93.33\% & 96.75\% & 3.25\%  & 99.23\% \\
+5  & 30 & 93.63\% & 88.33\% & 92.20\% & 7.80\%  & 98.82\% \\
+6  & 31 & 97.08\% & 94.35\% & 97.03\% & 2.97\%  & 98.56\% \\
+7  & 24 & 96.49\% & 93.57\% & 96.23\% & 3.77\%  & 99.18\% \\
+8  & 26 & 98.06\% & 96.20\% & 97.62\% & 2.38\%  & 99.49\% \\
+9  & 21 & 91.39\% & 84.42\% & 92.07\% & 7.93\%  & 97.64\% \\
+10 & 12 & 96.47\% & 93.19\% & 95.73\% & 4.27\%  & 99.69\% \\
+11 & 32 & 96.64\% & 93.58\% & 96.27\% & 3.73\%  & 98.93\% \\
+12 & 33 & 97.88\% & 95.87\% & 97.97\% & 2.03\%  & 99.29\% \\
+13 & 16 & 96.61\% & 93.48\% & 96.89\% & 3.11\%  & 98.62\% \\
+14 & 30 & 97.28\% & 94.74\% & 97.71\% & 2.29\%  & 98.26\% \\
+15 & 14 & 95.06\% & 90.67\% & 95.13\% & 4.87\%  & 99.00\% \\
+16 & 19 & 91.10\% & 84.35\% & 90.48\% & 9.52\%  & 98.59\% \\
+17 & 12 & 91.88\% & 85.06\% & 91.06\% & 8.94\%  & 98.59\% \\
+18 & 10 & 85.33\% & 74.49\% & 83.29\% & 16.71\% & 99.41\% \\
+19 & 9  & 97.28\% & 94.77\% & 97.18\% & 2.82\%  & 99.81\% \\
+20 & 24 & 87.39\% & 77.90\% & 85.53\% & 14.47\% & 98.15\% \\
+21 & 23 & 97.98\% & 96.07\% & 97.99\% & 2.01\%  & 99.32\% \\
+22 & 23 & 97.61\% & 95.34\% & 97.12\% & 2.88\%  & 99.22\% \\
+23 & 18 & 96.73\% & 93.71\% & 96.93\% & 3.07\%  & 99.25\% \\
+24 & 27 & 95.34\% & 91.47\% & 95.40\% & 4.60\%  & 98.64\% \\
+25 & 23 & 97.56\% & 95.26\% & 97.55\% & 2.44\%  & 99.44\% \\
+26 & 16 & 94.97\% & 90.49\% & 94.79\% & 5.21\%  & 99.38\% \\
+27 & 40 & 97.35\% & 94.88\% & 96.97\% & 3.03\%  & 99.57\% \\
+28 & 30 & 94.78\% & 92.22\% & 94.56\% & 5.44\%  & 98.87\% \\
+29 & 25 & 89.97\% & 82.29\% & 96.72\% & 3.28\%  & 96.36\% \\
+30 & 26 & 97.63\% & 95.39\% & 97.99\% & 2.01\%  & 98.84\% \\
+31 & 14 & 92.04\% & 85.72\% & 94.30\% & 5.70\%  & 91.32\% \\
+32 & 21 & 97.14\% & 94.46\% & 96.77\% & 3.23\%  & 98.66\% \\
+33 & 33 & 97.37\% & 94.91\% & 98.18\% & 1.82\%  & 96.94\% \\
+34 & 30 & 95.74\% & 92.21\% & 97.70\% & 2.30\%  & 98.61\% \\
+35 & 30 & 97.71\% & 95.60\% & 98.26\% & 1.74\%  & 98.69\% \\
+\midrule
+\parbox{1.5cm}{\centering\textbf{Tổng /}\\\textbf{Trung bình}} & \textbf{804} & \textbf{95.34\%} & \textbf{91.47\%} & \textbf{95.40\%} & \textbf{4.60\%} & \textbf{98.64\%} \\
+\end{longtable}
+\endgroup

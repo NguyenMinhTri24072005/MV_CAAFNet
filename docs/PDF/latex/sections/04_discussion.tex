@@ -1,0 +1,41 @@
+% ============================================================ 4. Discussion
+\section{Thảo luận (Discussion)}\label{sec:discussion}
+
+% ------------------------------------------------------------ 4.1
+\subsection{Learning to Align: Thảo luận về các Loss Function cho việc bảo toàn Boundary}
+
+Việc phân định đường viền chính xác là then chốt trong pulmonary nodule segmentation, vì những biến thiên cấu trúc nhỏ cũng có thể gây ra các hệ quả lâm sàng đáng kể. Mặc dù các độ đo dựa trên vùng như Dice được dùng phổ biến, khả năng khớp giữa boundary dự đoán và boundary thực -- đặc biệt trong các tình huống khó -- là thước đo vững chắc hơn về hiệu quả của mô hình. Mục này phân tích tác động của các thiết lập boundary-aware loss khác nhau lên năng lực căn chỉnh boundary và bảo toàn cấu trúc của mô hình.
+
+Phân tích so sánh ba cấu hình boundary-aware loss cho thấy những khác biệt đáng chú ý về độ ổn định hội tụ, độ nhạy boundary và ý nghĩa lâm sàng. Trong khi loss dựa trên Sobel cho thấy hội tụ nhanh và nhất quán, việc nó phụ thuộc vào các gradient bậc nhất thường nhấn mạnh các chuyển tiếp cạnh cục bộ. Đặc điểm này tạo điều kiện chỉnh sửa hiệu quả các sai lệch căn chỉnh ban đầu nhưng có thể hạn chế năng lực của mô hình trong việc nhận ra các thuộc tính cấu trúc tinh tế, đặc biệt ở các nodule có rìa lan tỏa hoặc độ tương phản thấp.
+
+Cấu hình dựa trên Laplacian, mặc dù về lý thuyết có khả năng nắm bắt các chuyển tiếp cạnh bậc cao, lại thể hiện hành vi học không ổn định, đặc biệt trong các giai đoạn huấn luyện đầu. Điều này có thể do độ nhạy của Laplacian operator với các thay đổi cường độ và nhiễu, vốn có thể khuếch đại các sai lệch cục bộ trong dự đoán boundary. Dice score giảm và độ biến thiên hiệu năng tăng, đặc biệt trên dataset LIDC-IDRI, củng cố kết luận này.
+
+Loss dựa trên Hausdorff, được thực thi bằng Euclidean Distance Transform (EDT)\ghichu{Bài gốc viết ``Euclidean gap Transform (EDT)''; đây là lỗi dùng từ của bài gốc, tên đúng của kỹ thuật là Euclidean Distance Transform.}, ưu tiên căn chỉnh boundary toàn cục bằng cách áp hình phạt lên khoảng cách (gap) lớn nhất giữa đường viền dự đoán và đường viền ground truth. Dù các giá trị training loss tương đối cao, điều này cho thấy một tiêu chuẩn đánh giá nghiêm ngặt hơn chứ không phải việc tối ưu chưa đầy đủ. Cấu hình này đạt Dice score cao nhất 90.88\% và Miss Rate thấp nhất 7.62\%\ghichu{Dice 90.88\% là kết quả trên LUNA16, còn Miss Rate 7.62\% là kết quả trên LIDC-IDRI (xem Bảng~\ref{tab:loss_compare}; trên LUNA16, Miss Rate của cấu hình Hausdorff là 8.92\%). Bài gốc gộp hai con số thuộc hai dataset khác nhau.}, cho thấy tính nhất quán toàn cục là thiết yếu để nâng cao độ vững của segmentation.
+
+Ngoài ra, hành vi attention học được dưới giám sát Hausdorff cung cấp thêm những hiểu biết. AAC nhất quán nhấn mạnh channel attention ($w_2$) hơn position attention ($w_1$), cho thấy rằng khi được dẫn dắt bởi các ràng buộc boundary toàn cục, mô hình học cách ưu tiên tính liên tục ngữ nghĩa hơn là định vị không gian mịn. Hành vi này phù hợp với nhu cầu lâm sàng là bảo toàn cấu trúc giải phẫu thay vì overfit vào các gradient cục bộ nhiễu.
+
+% ------------------------------------------------------------ 4.2
+\subsection{Adaptive Attention cho Contextual Feature Fusion}
+
+Những cải thiện hiệu năng quan sát được khi tích hợp AAC nhấn mạnh hiệu quả của các chiến lược attention fusion hướng dữ liệu trong medical image segmentation. Các phương pháp weighting tĩnh vốn bị hạn chế trong khả năng thích nghi với biến thiên cục bộ hoặc toàn cục trong biểu hiện của nodule, trong khi AAC cho phép mạng điều chỉnh động sự cân bằng giữa các dấu hiệu (cue) không gian và ngữ nghĩa dựa trên nhu cầu ngữ cảnh.
+
+Khả năng thích nghi này có thể một phần được quy cho khả năng của kiến trúc trong việc nắm bắt thông tin quan hệ giữa các vị trí không gian thông qua self-attention, tiếp theo là tổng hợp toàn cục bằng spatial averaging. Biểu diễn feature toàn cục thu được định hướng việc sinh các adaptive weight thông qua một phép biến đổi phi tuyến dùng các fully connected layer. Thiết kế này cho phép controller cân nhắc tầm quan trọng của bố cục không gian so với nội dung ngữ nghĩa, tùy theo độ phức tạp cấu trúc của input.
+
+Điều thú vị là, trên mọi cấu hình boundary-aware loss -- gồm cả các chiến lược tập trung vào cạnh lẫn căn chỉnh toàn cục -- AAC nhất quán ưu tiên tổng hợp ở mức ngữ nghĩa, như phản ánh qua các giá trị cao hơn của channel attention weight ($w_2$). Điều này gợi ý rằng, bất kể công thức cụ thể của boundary loss, mô hình học cách ưu tiên tính liên tục ngữ nghĩa khi thông tin boundary được đưa vào. Hành vi như vậy phù hợp tốt với kỳ vọng lâm sàng, nơi việc bảo toàn cấu trúc giải phẫu thường quan trọng hơn việc tối ưu độ chính xác cạnh cục bộ.
+
+Theo hướng này, AAC không chỉ cải thiện độ chính xác segmentation mà còn nâng cao năng lực suy luận trên ngữ cảnh của mô hình, cho phép nó điều chỉnh hành vi fusion theo cách vừa đặc thù theo dữ liệu vừa có ý nghĩa lâm sàng.
+
+% ------------------------------------------------------------ 4.3
+\subsection{Hướng tới sự sẵn sàng lâm sàng: Từ so sánh benchmark đến kiểm chứng thực tế của CAAF-ResUNet}
+
+Hiệu năng của CAAF-ResUNet, khi được so sánh benchmark với các mô hình segmentation state-of-the-art hiện có trong Bảng~7\ghichu{Bài gốc ghi ``Table 7''. Theo đánh số trong bài, Bảng~\ref{tab:aac_ablation} (Table 7) là bảng ablation về AAC; bảng so sánh với các mô hình state-of-the-art được nhắc tới ở đây là Bảng~\ref{tab:sota} (Table 8).}, cho thấy những lợi thế kiến trúc rõ rệt, trực tiếp chuyển hóa thành chất lượng segmentation cao hơn. Các công trình trước như U-Det, Bidirectional Feature Network và Dual Encoding Fusion Network đã đạt tiến bộ đáng kể thông qua tinh chỉnh encoder--decoder và các kiến trúc đa nhánh. Tuy nhiên, các mô hình này chủ yếu dựa vào các cơ chế static attention hoặc các chiến lược fusion thiết kế thủ công, hạn chế khả năng thích nghi với sự biến thiên rộng gặp ở pulmonary nodule -- đặc biệt trong ảnh lâm sàng.
+
+Ngược lại, CAAF-ResUNet đưa vào một chiến lược attention fusion hướng dữ liệu thông qua Adaptive Attention Controller (AAC), điều chỉnh động sự cân bằng giữa channel attention và position attention dựa trên các contextual feature. Điều này cho phép mô hình tổng quát hóa hiệu quả hơn trên các biểu hiện giải phẫu đa dạng, như bằng chứng là Dice score vượt trội và Miss Rate thấp hơn trên cả hai dataset LUNA16 và LIDC-IDRI.
+
+Để đánh giá thêm mức độ sẵn sàng của mô hình cho triển khai lâm sàng, chúng tôi đánh giá hiệu năng của nó trên một dataset thực tế gồm 804 slice CT từ 35 bệnh nhân tại University Medical Center Ho Chi Minh City. Như thể hiện trong Bảng~8\ghichu{Bài gốc ghi ``Table 8''. Bảng kết quả trên MEF-PN35 được nhắc tới ở đây là Bảng~\ref{tab:mef} (Table 9).}, mô hình đạt Dice score (95.34 $\pm$ 5.08)\%, sensitivity (95.40 $\pm$ 6.28)\% và Miss Rate (4.60 $\pm$ 6.28)\% với cấu hình Hausdorff loss. Kết quả chi tiết của từng ca được trình bày trong Phụ lục~A.1.
+
+Những metric này cùng nhau xác nhận khả năng của mô hình trong việc phân định pulmonary nodule một cách chính xác và toàn diện. Dice score cao cho thấy phạm vi bao phủ không gian và sự căn chỉnh boundary chính xác, trong khi sensitivity cao phản ánh hiệu quả của mô hình trong việc phát hiện ngay cả các nodule tinh tế hoặc mơ hồ. Quan trọng hơn, Miss Rate thấp nhấn mạnh khả năng tránh false negative của mô hình -- một yêu cầu thiết yếu trong tầm soát ung thư phổi sớm, nơi sự bỏ sót chẩn đoán có thể dẫn đến điều trị chậm trễ và kết cục kém hơn.
+
+Ngoài các metric định lượng, mô hình cũng thể hiện hiệu năng mạnh trên một loạt đa dạng các kịch bản lâm sàng đầy thách thức. Như chi tiết trong Bảng~\ref{tab:seg1}--\ref{tab:seg3}, CAAF-ResUNet xử lý hiệu quả các ca tiêu biểu gồm nodule có boundary rõ (C1), kích thước nhỏ (C2), rìa mờ (C3a--C3b), cấu trúc dạng hang (C4) và cạnh spiculated (C5). Những ví dụ này nhấn mạnh khả năng thích nghi của mô hình với phổ rộng các độ phức tạp hình thái thường gặp trong diễn giải CT thường quy.
+
+Nhìn chung, các kết quả này chứng minh rằng CAAF-ResUNet không chỉ vượt trội về mặt kiến trúc và thuật toán so với các mô hình trước mà còn sẵn sàng cho lâm sàng -- có khả năng xử lý sự biến thiên của dữ liệu thực tế với độ chính xác cao và rủi ro chẩn đoán tối thiểu.

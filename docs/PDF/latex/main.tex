@@ -1,0 +1,127 @@
+% !TEX program = xelatex
+% !TEX encoding = UTF-8 Unicode
+%
+% Bản dịch tiếng Việt (không chính thức) của bài báo:
+%   Pham T.Q. et al., "CAAF-ResUNet: Adaptive Attention Fusion with Boundary-Aware Loss
+%   for Lung Nodule Segmentation", Medicina 2025, 61, 1126.  DOI: 10.3390/medicina61071126
+%   Bài gốc theo giấy phép Creative Commons Attribution (CC BY 4.0).
+%
+% Biên dịch bằng XeLaTeX (bắt buộc, vì dùng fontspec + unicode-math):
+%     latexmk            (đã có .latexmkrc chọn sẵn xelatex)
+%   hoặc  xelatex main  (chạy 2 lần để cập nhật tham chiếu chéo)
+
+\documentclass[a4paper,11pt]{article}
+
+% ---------------------------------------------------------------- Bố cục trang
+\usepackage[a4paper,left=2.4cm,right=2.4cm,top=2.6cm,bottom=2.6cm]{geometry}
+\usepackage{amsmath,amssymb}
+
+% ---------------------------------------------------------------- Font + tiếng Việt
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\setmainfont{TeX Gyre Pagella}          % tương tự Palatino của template MDPI
+\setsansfont{TeX Gyre Heros}
+\setmathfont{TeX Gyre Pagella Math}
+\usepackage{polyglossia}
+\setmainlanguage{vietnamese}
+
+% ---------------------------------------------------------------- Gói tiện ích
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+  pdftitle={CAAF-ResUNet: Adaptive Attention Fusion với Boundary-Aware Loss cho Lung Nodule Segmentation (bản dịch tiếng Việt)},
+  pdfauthor={Thang Quoc Pham; Thai Hoang Le; Khai Dinh Lai; Dat Quoc Ngo; Tan Van Pham; Quang Hong Hua; Khang Quang Le; Huyen Duy Mai Le; Tuyen Ngoc Lam Nguyen},
+  pdfsubject={Medicina 2025, 61, 1126 -- bản dịch tiếng Việt không chính thức},
+  pdfkeywords={lung nodule segmentation; adaptive attention controller; adaptive attention fusion; boundary-aware loss functions}
+}
+
+% ---------------------------------------------------------------- Định dạng
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{0pt}
+\linespread{1.06}
+\emergencystretch=3em
+\setlist{itemsep=2pt,topsep=4pt,parsep=0pt}
+
+% Cho phép float (hình/bảng/thuật toán) chiếm tỉ lệ trang lớn hơn, tránh trang trống
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.7}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+
+% Định dạng tiêu đề mục (không dùng titlesec để giảm phụ thuộc gói):
+% mục: đậm; mục con: nghiêng; số mục có dấu chấm theo sau như bản gốc ("1. Giới thiệu").
+\makeatletter
+\renewcommand\@seccntformat[1]{\csname the#1\endcsname.\hskip 0.6em}
+\renewcommand\section{\@startsection{section}{1}{\z@}%
+  {-16pt \@plus -4pt \@minus -2pt}{6pt}{\normalfont\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
+  {-12pt \@plus -3pt \@minus -2pt}{4pt}{\normalfont\itshape}}
+\renewcommand\subsubsection{\@startsection{subsubsection}{3}{\z@}%
+  {-9pt \@plus -2pt \@minus -1pt}{3pt}{\normalfont\itshape}}
+\makeatother
+
+\captionsetup{font=small,labelfont=bf,labelsep=period,justification=justified,singlelinecheck=off}
+\captionsetup[table]{position=top,skip=6pt}
+\captionsetup[figure]{position=bottom,skip=6pt}
+\captionsetup[subfigure]{font=small,labelfont=bf,labelformat=parens,labelsep=space,justification=centering}
+
+% Thuật toán 1-5 (khung có đường kẻ như bản gốc)
+\floatstyle{ruled}
+\newfloat{algorithm}{tbp}{loa}
+\floatname{algorithm}{Thuật toán}
+\captionsetup[algorithm]{labelsep=colon,font=normalsize,labelfont=normalfont}
+
+% Đầu trang / chân trang
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small\textit{Medicina} \textbf{2025}, \textit{61}, 1126 --- bản dịch tiếng Việt}
+\fancyhead[R]{\small\thepage}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small\thepage}}
+
+% Bảng dùng khoảng cách dòng thoáng hơn một chút
+\renewcommand{\arraystretch}{1.25}
+
+% Ký hiệu toán dùng nhiều lần
+\newcommand{\loss}[1]{\mathcal{L}_{\mathrm{#1}}}
+\newcommand{\EDT}{\mathrm{EDT}}
+
+% Cột căn giữa theo chiều dọc cho các bảng có ảnh
+\newcolumntype{C}[1]{>{\centering\arraybackslash}m{#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}m{#1}}
+
+% Ghi chú của người dịch (dùng khi bài gốc có lỗi tham chiếu / ký hiệu)
+\newcommand{\ghichu}[1]{\footnote{\textit{Ghi chú của người dịch:} #1}}
+
+\begin{document}
+
+\input{sections/00_title}
+\input{sections/00_abstract}
+\input{sections/01_introduction}
+\input{sections/02_methods}
+\input{sections/03_results}
+\input{sections/04_discussion}
+\input{sections/05_conclusions}
+\input{sections/06_backmatter}
+\input{sections/07_abbreviations}
+\input{sections/08_appendix}
+\input{sections/09_references}
+
+\end{document}

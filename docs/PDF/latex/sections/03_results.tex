@@ -1,0 +1,319 @@
+% ============================================================ 3. Results
+\section{Kết quả (Results)}\label{sec:results}
+
+Mục này trình bày đánh giá toàn diện mô hình CAAF-ResUNet đề xuất qua ba thực nghiệm chính: (1) so sánh các boundary-aware loss function (Sobel, Laplacian, Hausdorff) kết hợp với Dice loss, (2) phân tích tác động của Adaptive Attention Controller (AAC) và các fusion weight đã học ($w_1$, $w_2$), và (3) kiểm chứng khả năng tổng quát hóa của mô hình trên cả dataset công khai lẫn dataset CT lâm sàng. Các thực nghiệm đánh giá hiệu năng segmentation bằng Dice coefficient, Intersection over Union, sensitivity, specificity và Miss Rate, tất cả được báo cáo dưới dạng mean $\pm$ standard deviation.
+
+% ------------------------------------------------------------ 3.1
+\subsection{So sánh các Boundary-Aware Loss Function trong mô hình CAAF-ResUNet}\label{sec:res_loss}
+
+Chúng tôi khảo sát tác động của thiết kế boundary-aware loss bằng cách so sánh ba cấu hình -- Dice kết hợp với các operator Sobel, Laplacian và Hausdorff -- trong framework CAAF-ResUNet. Mô hình cho thấy hiệu năng segmentation mạnh, chủ yếu nhờ kiến trúc attention thích nghi của nó. Adaptive Attention Controller (AAC) điều chỉnh động các đóng góp của channel attention và position attention dựa trên hình thái của input, trong khi Adaptive Attention Fusion (AAF) tổng hợp các spatial feature để nâng cao độ chính xác boundary. Sự tích hợp này giúp mô hình duy trì tính nhất quán hình thái ngay cả với các nodule có đường viền mơ hồ hoặc phức tạp.
+
+Các thực nghiệm được thực hiện trên hai dataset công khai, LUNA16 và LIDC-IDRI, nhằm đánh giá khả năng tổng quát hóa của từng loss function dưới các điều kiện ảnh và thuộc tính nodule khác nhau. Phép so sánh này nhằm đánh giá sự cân bằng giữa độ chính xác segmentation và độ ổn định, cũng như xác định cấu hình loss hoạt động tốt nhất và có thể áp dụng trên lâm sàng để đưa vào mô hình cuối cùng.
+
+Hình~\ref{fig:training} mô tả các quỹ đạo training loss trong suốt 100 epoch cho từng cấu hình. Cấu hình dựa trên Sobel cho thấy hiệu quả và độ ổn định cao nhất về hành vi hội tụ. Bắt đầu từ các giá trị loss ban đầu khoảng 0.76 trên LIDC-IDRI và 0.68 trên LUNA16, loss giảm nhanh và ổn định dưới 0.3 vào epoch 50, kết thúc ở các giá trị cuối khoảng 0.19 và 0.05 tương ứng. Thiết kế dựa trên Laplacian cho thấy các dao động mạnh hơn trong giai đoạn huấn luyện đầu, đặc biệt trên LIDC-IDRI, dù xuất phát từ các giá trị ban đầu tương đương ($\sim$0.70). Loss dần ổn định sau epoch 30, hội tụ về khoảng 0.16 cho LIDC-IDRI và 0.05 cho LUNA16 khi kết thúc huấn luyện. Ngược lại, cấu hình dựa trên Hausdorff, được thực thi thông qua Euclidean Distance Transform (EDT), khởi đầu với các giá trị loss cao hơn đáng kể -- khoảng 2.4 trên LIDC-IDRI và 1.6 trên LUNA16 -- và duy trì mức giảm đều đặn trong quá trình huấn luyện, cuối cùng ổn định ở khoảng 0.55 và 0.35 tương ứng vào epoch 100.
+
+\begin{figure}[tbp]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{images/fig2a_training_curve_sobel}
+  \caption{Dice + Sobel}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.49\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{images/fig2b_training_curve_laplacian}
+  \caption{Dice + Laplacian}
+\end{subfigure}
+
+\vspace{6pt}
+\begin{subfigure}[t]{0.49\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{images/fig2c_training_curve_hausdorff}
+  \caption{Dice + Hausdorff}
+\end{subfigure}
+\caption{Các đường cong training loss của CAAF-ResUNet sử dụng các boundary-aware loss function, mỗi loss gồm Dice loss kết hợp với các thành phần Sobel, Laplacian hoặc Hausdorff. Kết quả được hiển thị trên LUNA16 và LIDC-IDRI qua 100 epoch. Loss dựa trên Sobel hội tụ nhanh và mượt, Laplacian cho thấy các dao động sớm, còn Hausdorff duy trì các giá trị cao hơn do bản chất căn chỉnh toàn cục của nó.}\label{fig:training}
+\end{figure}
+
+Bảng~\ref{tab:loss_compare} tóm lược hiệu quả segmentation định lượng của từng thiết lập loss trên hai dataset. Trên dataset LUNA16, cấu hình dựa trên Hausdorff đạt Dice score cao nhất (90.88 $\pm$ 6.16)\% và Miss Rate thấp nhất (8.92 $\pm$ 10.20)\%, với cấu hình dựa trên Sobel theo sát phía sau. Cấu hình dựa trên Laplacian cho Dice và IoU thấp hơn, kèm mức biến động tăng. Các xu hướng tương tự cũng được ghi nhận trên dataset LIDC-IDRI. Cấu hình Hausdorff cho Dice coefficient cao nhất (85.92 $\pm$ 16.70)\% và sensitivity cao nhất (92.38 $\pm$ 16.88)\%, cùng với Miss Rate thấp nhất (7.62 $\pm$ 16.88)\%. Loss dựa trên Sobel cho hiệu năng tương tự; tuy nhiên, thiết lập Laplacian cho chất lượng segmentation kém tin cậy hơn.
+
+\begin{table}[H]
+\caption{Kết quả segmentation định lượng của CAAF-ResUNet được huấn luyện với các boundary-aware loss trên các dataset LUNA16 và LIDC-IDRI. Các metric gồm Dice score, Intersection over Union (IoU), Sensitivity, Miss Rate và specificity (mean $\pm$ standard deviation).}\label{tab:loss_compare}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+\textbf{Dataset} & \textbf{Loss Operator} & \textbf{Dice Score (\%)} & \textbf{IoU (\%)} & \textbf{Sensitivity (\%)} & \textbf{Miss Rate (\%)} & \textbf{Specificity (\%)} & \textbf{Mean $w_1$} & \textbf{Mean $w_2$} \\
+\midrule
+                           & Sobel     & 88.97 $\pm$ 9.33  & 81.22 $\pm$ 13.07 & 89.63 $\pm$ 11.96 & 10.37 $\pm$ 11.96 & 99.46 $\pm$ 0.98 & 0.27 & 0.73 \\
+LUNA16                     & Laplacian & 85.37 $\pm$ 22.20 & 78.99 $\pm$ 23.56 & 87.30 $\pm$ 22.13 & 12.70 $\pm$ 22.13 & 99.44 $\pm$ 0.90 & 0.36 & 0.64 \\
+                           & Hausdorff & 90.88 $\pm$ 6.16  & 83.83 $\pm$ 9.88  & 91.08 $\pm$ 10.20 & 8.92 $\pm$ 10.20  & 99.49 $\pm$ 1.06 & 0.26 & 0.74 \\
+\midrule
+                           & Sobel     & 85.67 $\pm$ 16.96 & 77.93 $\pm$ 20.58 & 91.33 $\pm$ 17.63 & 8.67 $\pm$ 17.63  & 99.38 $\pm$ 0.99 & 0.24 & 0.76 \\
+LIDC-IDRI                  & Laplacian & 85.33 $\pm$ 17.86 & 77.62 $\pm$ 21.07 & 90.31 $\pm$ 18.41 & 9.69 $\pm$ 18.41  & 99.31 $\pm$ 1.23 & 0.31 & 0.69 \\
+                           & Hausdorff & 85.92 $\pm$ 16.70 & 78.24 $\pm$ 20.37 & 92.38 $\pm$ 16.88 & 7.62 $\pm$ 16.88  & 99.28 $\pm$ 1.18 & 0.22 & 0.78 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Các giá trị $w_1$ và $w_2$ trình bày trong Bảng~\ref{tab:loss_compare} biểu thị các dynamic weight trung bình trên mọi mẫu test, do AAC sinh ra. Các weight là những đặc tính động được suy ra theo từng mẫu, phụ thuộc vào ngữ cảnh hình thái của từng input. Trên cả LUNA16 và LIDC-IDRI, controller nhất quán ưu tiên channel attention ($w_2$) hơn position attention ($w_1$), đặc biệt trong cấu hình Hausdorff (ví dụ mean $w_2$ = 0.74 và $w_1$ = 0.26 trên LUNA16; mean $w_2$ = 0.78 và $w_1$ = 0.22 trên LIDC-IDRI).
+
+% ------------------------------------------------------------ 3.2
+\subsection{Hiệu quả của module Adaptive Attention Controller (AAC)}\label{sec:res_aac}
+
+Để đánh giá toàn diện hiệu quả của Adaptive Attention Controller (AAC), trước hết chúng tôi tiến hành một phép so sánh nội bộ trong framework CAAF-ResUNet. Trong thực nghiệm này, hai biến thể của mô hình được huấn luyện -- một có AAC và một không có AAC -- trong khi giữ nguyên mọi thành phần kiến trúc và quy trình huấn luyện khác. Thiết lập có kiểm soát này cho phép cô lập và định lượng đóng góp cụ thể của AAC dưới ba cấu hình boundary-aware loss, trong đó Dice loss chuẩn được kết hợp với các chiến lược nhạy cạnh gồm Laplacian filtering, Sobel operator và Hausdorff distance. Như thể hiện ở Bảng~\ref{tab:aac_stats}, việc tích hợp AAC cải thiện nhất quán hiệu năng segmentation trên mọi thiết lập được kiểm tra. Để xác nhận ý nghĩa thống kê của những cải thiện này, chúng tôi tiến hành paired t-test trên các Dice score do biến thể có AAC và không có AAC tạo ra trên cùng 1200 test case của dataset LUNA16.
+
+\begin{table}[H]
+\caption{So sánh thống kê giữa các biến thể mô hình có AAC và không có AAC dưới các boundary-aware loss function khác nhau, sử dụng paired t-test trên các Dice score qua 1200 test case của LUNA16.}\label{tab:aac_stats}
+\centering
+\small
+\begin{tabular}{@{}llcrr@{}}
+\toprule
+\textbf{Loss Function} & \textbf{AAC} & \textbf{Dice Score (\%)} & \textbf{t-Statistic} & \textbf{p-Value} \\
+\midrule
+Dice + Sobel     & Không & 87.46 $\pm$ 7.32  &       &  \\
+Dice + Sobel     & Có    & 88.97 $\pm$ 9.33  & 5.98  & $2.74 \times 10^{-9}$ \\
+Dice + Laplacian & Không & 84.14 $\pm$ 16.90 &       &  \\
+Dice + Laplacian & Có    & 85.37 $\pm$ 22.20 & 2.38  & 0.017 \\
+Dice + Hausdorff & Không & 88.40 $\pm$ 7.04  &       &  \\
+Dice + Hausdorff & Có    & 90.88 $\pm$ 6.16  & 15.91 & $6.18 \times 10^{-52}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Giá trị p được tính dựa trên các hiệu số giữa các kết quả ghép cặp này. Gọi $d_i = x_i - y_i$ là hiệu số Dice score giữa mô hình bật AAC $x_i$ và mô hình không AAC $y_i$ cho ảnh thứ $i$. Với 1200 hiệu số ghép cặp này, giá trị p được tính bằng paired t-test hai phía (two-tailed), vốn ước lượng xác suất mà hiệu trung bình quan sát được có thể xảy ra do ngẫu nhiên dưới null hypothesis rằng không có khác biệt thực sự.
+
+Bảng~\ref{tab:aac_stats} tóm tắt ý nghĩa thống kê của các khác biệt hiệu năng giữa các biến thể mô hình có AAC và không có AAC dưới nhiều cấu hình boundary-aware loss. Các kết quả thu được bằng paired t-test trên các Dice score tính từ cùng một tập test case. Trên mọi thiết lập, việc đưa AAC vào cho cải thiện có ý nghĩa thống kê, được chứng minh bởi các p-value thấp một cách nhất quán. Những phát hiện này xác nhận rằng Adaptive Attention Controller mang lại sự cải thiện nhất quán và có ý nghĩa về độ chính xác segmentation, bất kể loss function cụ thể được áp dụng.
+
+Để đánh giá thêm tác động của Adaptive Attention Controller (AAC), chúng tôi đánh giá các cấu hình mô hình bổ sung có và không tích hợp AAC, như trình bày trong Bảng~\ref{tab:aac_ablation}.
+
+Trên dataset LUNA16, mô hình đầy đủ CAAF-ResUNet (sử dụng AAC và Hausdorff loss) đạt Dice score vượt trội 90.88\%, vượt các cấu hình static attention gồm Position + ResUNet (82.79\%), Channel + ResUNet (84.44\%), PCAM + ResUNet với weight cố định (85.96\%) và baseline ResUNet++ (83.89\%).
+
+\begin{table}[H]
+\caption{Hiệu năng segmentation của CAAF-ResUNet có và không có Adaptive Attention Controller (AAC), so với các cấu hình attention weight cố định và baseline ResUNet++ trên các dataset LUNA16 và LIDC-IDRI. Kết quả được báo cáo dưới dạng mean Dice score (\%), thể hiện hiệu quả của dynamic attention fusion.}\label{tab:aac_ablation}
+\centering
+\small
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Dataset} & \textbf{Model} & \textbf{AAC} & $\symbfit{w}_{1}$ & $\symbfit{w}_{2}$ & \textbf{Dice Score (\%)} \\
+\midrule
+LUNA16    & ResUnet++ (baseline)       & Không &      &      & 83.89 \\
+LUNA16    & Position + ResUnet         & Không &      &      & 82.79 \\
+LUNA16    & Channel + ResUnet          & Không &      &      & 84.44 \\
+LUNA16    & PCAM + ResUnet             & Không & 0.5  & 0.5  & 85.96 \\
+LUNA16    & CAAF-ResUnet (Hausdorff)   & Có    & 0.26 & 0.74 & 90.88 \\
+LIDC-IDRI & PCAM + ResUnet             & Không & 0.5  & 0.5  & 85.37 \\
+LIDC-IDRI & CAAF-ResUnet (Hausdorff)   & Có    & 0.22 & 0.78 & 85.92 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Phép so sánh trên dataset LIDC-IDRI phức tạp hơn được giới hạn ở CAAF-ResUNet và PCAM + ResUNet. Cấu hình bật AAC đạt Dice score 85.92\%, trong khi thiết lập weight cố định ghi nhận 85.37\%. Module AAC sinh ra các attention weight bất đối xứng trên cả hai dataset, cho các giá trị trung bình $w_1$ = 0.22 và $w_2$ = 0.78 dưới giám sát Hausdorff.
+
+% ------------------------------------------------------------ 3.3
+\subsection{Phân tích so sánh với các mô hình hiện có}\label{sec:res_sota}
+
+Bảng~\ref{tab:sota} cung cấp một đánh giá so sánh về hiệu năng lung nodule segmentation giữa CAAF-ResUNet và một số mô hình deep learning nổi bật trên các dataset LUNA16 và LIDC-IDRI. CAAF-ResUNet cho Dice similarity coefficient 90.88\% và 85.92\% trên LUNA16 và LIDC-IDRI tương ứng, vượt một số mô hình state-of-the-art khác.
+
+U-Det và Bidirectional Feature Network trước đây cho thấy hiệu năng vững chắc trên dataset LUNA16, cả hai đều đạt DSC 82.82\%. Tuy nhiên, những cấu trúc này thiếu các quy trình adaptive attention fusion, hạn chế khả năng xử lý hiệu quả các biến thiên ngữ cảnh cục bộ và toàn cục. Dual Encoding Fusion Network đạt hiệu năng cao nhất trên dataset LIDC-IDRI, với DSC 85.27\%, vượt các phương pháp trước đó. Cách tiếp cận này dùng một phương pháp tích hợp feature đa nhánh (multi-branch) tinh vi nhưng không sử dụng cân bằng attention động.
+
+Gần đây, SCA-VNet \cite{r15} cho thấy kết quả đầy hứa hẹn (Dice = 87.50\%) trên dataset LIDC-IDRI bằng cách kết hợp các cơ chế 3D spatial attention và channel attention với các module residual edge-enhancement. Cách tiếp cận này hưởng lợi từ ngữ cảnh thể tích (volumetric) và cho segmentation vững chắc trong các thiết lập 3D. Ngược lại, CAAF-ResUNet theo cách tiếp cận 2D dựa trên slice với adaptive attention fusion và boundary-aware supervision. Dù không khai thác tính liên tục không gian 3D, nó gọn nhẹ hơn và dễ thích nghi hơn với các môi trường lâm sàng thực tế, nơi các annotation 3D đầy đủ có thể không phải lúc nào cũng sẵn có. Thiết kế này khiến nó thực tiễn hơn trong các kịch bản có dữ liệu hoặc ràng buộc tính toán hạn chế.
+
+Ngược lại, CAAF-ResUNet triển khai một kỹ thuật AAF tích hợp channel attention và positional attention, được AAC điều tiết động. Thiết kế này cho phép mô hình xử lý các vấn đề giải phẫu và boundary đa dạng, nâng cao độ chính xác segmentation -- đặc biệt trong các vùng nhiễu hoặc có cấu trúc gây nhầm lẫn.
+
+\begin{table}[H]
+\caption{So sánh hiệu năng của CAAF-ResUNet và các mô hình lung nodule segmentation hiện có trên các dataset LUNA16 và LIDC-IDRI. Dice score (\%) được báo cáo để làm nổi bật những cải thiện đạt được nhờ adaptive attention fusion.}\label{tab:sota}
+\centering
+\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+\textbf{Tác giả (Authors)} & \textbf{Model} & \textbf{Dice Score (\%)} \\
+\midrule
+Tong et al. (2018) \cite{r16}     & Unet                                  & 82.05 \\
+Keetha et al. (2020) \cite{r17}   & U-Det                                 & 82.82 \\
+Wu et al. (2021) \cite{r18}       & Dual-branch network                   & 83.16 \\
+Chen et al. (2021) \cite{r19}     & Fast multi-crop guided attention network & 81.32 \\
+Xu et al. (2022) \cite{r20}       & Dual encoding fusion network          & 85.27 \\
+Maqsood et al. (2021) \cite{r21}  & DA-Net                                & 81.00 \\
+Sekhara et al. (2023) \cite{r22}  & Bidirectional feature network         & 82.82 \\
+Liu et al. (2024) \cite{r15}      & SCA-Vnet                              & 87.50 \\
+\textbf{Mô hình của chúng tôi (Our model)} & \textbf{ResUnet + AAF + Boundary-aware loss} & \textbf{90.88} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------ 3.4
+\subsection{Kiểm chứng lâm sàng trên dữ liệu CT thực tế}\label{sec:res_clinical}
+
+\subsubsection{So sánh định lượng hiệu năng segmentation trên dataset MEF-PN35}
+
+Mục này đánh giá định lượng hiệu quả segmentation của CAAF-ResUNet trên ba cấu hình boundary-aware loss, sử dụng dataset MEF-PN35, gồm 804 slice CT thu được từ 35 bệnh nhân tại University Medical Center Ho Chi Minh City. Các kết quả được tóm tắt trong Bảng~8\ghichu{Bài gốc ghi ``Table 8''. Theo đánh số trong bài, Bảng~\ref{tab:sota} (Table 8) là bảng so sánh với các mô hình hiện có; bảng tóm tắt kết quả trên MEF-PN35 được nhắc tới ở đây thực ra là Bảng~\ref{tab:mef} (Table 9).}, trong khi Hình~\ref{fig:dotplot} minh họa phân bố Dice score theo từng patch dưới ba cấu hình boundary-aware loss khác nhau.
+
+\begin{figure}[tbp]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{images/fig3a_dice_dotplot_sobel}
+  \caption{Sobel loss}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.49\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{images/fig3b_dice_dotplot_laplacian}
+  \caption{Laplacian loss}
+\end{subfigure}
+
+\vspace{6pt}
+\begin{subfigure}[t]{0.52\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{images/fig3c_dice_dotplot_hausdorff}
+  \caption{Hausdorff loss}
+\end{subfigure}
+\caption{Dice similarity coefficient của 804 lung nodule patch từ 35 bệnh nhân tại University Medical Center Ho Chi Minh City, được đánh giá dưới ba boundary-aware loss function: Sobel, Laplacian và Hausdorff. Mỗi chấm biểu diễn kết quả segmentation của một patch; các chấm đỏ biểu thị các trường hợp có hiệu năng dưới mức tối ưu (Dice score $<$ 80\%). Cấu hình Hausdorff cho hiệu năng ổn định và nhất quán nhất, trong khi Laplacian loss cho phương sai cao hơn và nhiều trường hợp thất bại hơn.}\label{fig:dotplot}
+\end{figure}
+
+Như thể hiện ở Hình~\ref{fig:dotplot}, các cấu hình dựa trên Sobel và Hausdorff thể hiện độ ổn định segmentation cao, trong đa số trường hợp đạt Dice score $\geq$ 80\%. Điều này cho thấy các dự đoán của mô hình khớp tốt về mặt không gian với các annotation của chuyên gia. Dice score cao thường xuất hiện khi các nodule có boundary xác định rõ và được định vị cũng như segmentation chính xác cả về hình dạng lẫn vị trí. Ngược lại, cấu hình dựa trên Laplacian cho thấy biến thiên lớn hơn, với số lượng outlier dưới 80\% nhiều hơn -- và một số thậm chí dưới 50\% -- cho thấy khả năng bất ổn khi xử lý các nodule không đồng nhất hoặc có độ tương phản thấp trong ảnh CT lâm sàng.
+
+Từ các kết quả tổng hợp trong Bảng~\ref{tab:mef}, cấu hình Hausdorff cho Dice score trung bình cao nhất (95.34 $\pm$ 5.08)\%, sensitivity cao nhất (95.40 $\pm$ 6.28)\% và Miss Rate thấp nhất (4.60 $\pm$ 6.28)\%.
+
+\begin{table}[H]
+\caption{Hiệu năng segmentation của CAAF-ResUNet trên các ca thực tế do University Medical Center Ho Chi Minh City cung cấp.}\label{tab:mef}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Loss Function} & \textbf{Dice Score (\%)} & \textbf{IoU (\%)} & \textbf{Sensitivity (\%)} & \textbf{Miss Rate (\%)} & \textbf{Specificity (\%)} & \textbf{Mean $w_1$} & \textbf{Mean $w_2$} \\
+\midrule
+Sobel     & 94.69 $\pm$ 5.81  & 90.42 $\pm$ 9.13  & 94.00 $\pm$ 7.37  & 6.00 $\pm$ 7.37  & 98.87 $\pm$ 1.23 & 0.26 & 0.74 \\
+Laplacian & 92.54 $\pm$ 14.38 & 88.31 $\pm$ 16.60 & 93.16 $\pm$ 13.53 & 6.84 $\pm$ 13.53 & 98.30 $\pm$ 2.33 & 0.31 & 0.69 \\
+Hausdorff & 95.34 $\pm$ 5.08  & 91.47 $\pm$ 7.74  & 95.40 $\pm$ 6.28  & 4.60 $\pm$ 6.28  & 98.64 $\pm$ 1.76 & 0.21 & 0.79 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsubsection{Các ca tiêu biểu với thách thức segmentation trên dataset MEF-PN35}
+
+Để bổ sung cho đánh giá định lượng, chúng tôi trình bày một tập các ca tiêu biểu từ dataset lâm sàng thể hiện những thách thức segmentation điển hình. Các ca này được chọn để phản ánh các đặc điểm hình thái đa dạng quan sát được ở pulmonary nodule, như boundary dạng gai (spiculated), kích thước nhỏ, dính mạch máu (vessel adherence), dính màng phổi (pleural attachment), dạng hang (cavitation) và biệt lập rõ ràng. Thay vì nhằm phân loại đầy đủ, mục đích của chúng tôi là làm nổi bật một loạt khó khăn thực tế gặp trong các kịch bản đời thực và đánh giá định tính cách các boundary-aware loss function khác nhau phản ứng với những biến thiên này. Mỗi thách thức được gán nhãn từ (C1) đến (C5) trong Bảng~\ref{tab:challenges} và được tham chiếu nhất quán trong các hình minh họa chi tiết tiếp theo.
+
+% ---- Bảng 10: các thách thức segmentation (slice minh họa + nodule patch)
+\begin{longtable}{@{}L{2.5cm}L{5.5cm}C{3.4cm}C{2.5cm}@{}}
+\caption{Các thách thức segmentation tiêu biểu ở pulmonary nodule, được phân loại theo đặc điểm hình thái. Mỗi hàng gồm một slice CT và nodule patch đã cắt kèm đường kính tương ứng, minh họa các khó khăn lâm sàng và thuật toán chủ chốt như độ rõ của boundary và kích thước nodule.}\label{tab:challenges}\\
+\toprule
+\textbf{Thách thức segmentation} & \textbf{Đặc điểm hình thái chính} & \textbf{Slice minh họa} & \textbf{Nodule patch (đường kính, mm)} \\
+\midrule
+\endfirsthead
+\multicolumn{4}{@{}l@{}}{\small\textbf{Bảng~\thetable.} \textit{(tiếp theo)}}\\
+\toprule
+\textbf{Thách thức segmentation} & \textbf{Đặc điểm hình thái chính} & \textbf{Slice minh họa} & \textbf{Nodule patch (đường kính, mm)} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r@{}}{\small\textit{(còn tiếp ở trang sau)}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+Boundary xác định rõ (C1) &
+Các nodule biệt lập, được bao quanh bởi lung parenchyma đồng nhất với rìa xác định rõ, tạo độ tương phản boundary mạnh và mức mơ hồ giải phẫu tối thiểu, giúp segmentation đạt độ chính xác cao. &
+\includegraphics[width=3.2cm]{images/t10_C1_slice} &
+\includegraphics[width=1.3cm]{images/t10_C1_patch}\newline(14.83) \\
+\midrule
+Kích thước nhỏ (C2) &
+Các nodule nhỏ ($<$5~mm) thường có hình thái giống mạch máu hoặc nhiễu ảnh, gây ra những thách thức đáng kể cho việc phát hiện và dẫn đến tỷ lệ false negative cao trong segmentation. &
+\includegraphics[width=3.2cm]{images/t10_C2_slice} &
+\includegraphics[width=1.3cm]{images/t10_C2_patch}\newline(4.74) \\
+\midrule
+Boundary mờ (C3) &
+Nodule tiếp xúc trực tiếp với mạch máu hoặc thành ngực, dẫn đến rìa không rõ do độ tương phản kém và sự hòa nhập về mặt giải phẫu. Điều này hạn chế khả năng của mô hình trong việc phân biệt chính xác tổn thương với các thành phần xung quanh. &
+\includegraphics[width=3.2cm]{images/t10_C3a_slice} &
+\includegraphics[width=1.3cm]{images/t10_C3a_patch}\newline(19.79) \\
+ & &
+\includegraphics[width=3.2cm]{images/t10_C3b_slice} &
+\includegraphics[width=1.3cm]{images/t10_C3b_patch}\newline(12.38) \\
+\midrule
+Lõi không đồng nhất (C4) &
+Các nodule dạng hang (cavitary) chứa các vùng mật độ thấp bên trong, dẫn đến biến thiên cường độ trong tổn thương, làm phức tạp việc dự đoán mask nhất quán và làm tăng độ bất định của segmentation. &
+\includegraphics[width=3.2cm]{images/t10_C4_slice} &
+\includegraphics[width=1.3cm]{images/t10_C4_patch}\newline(16.45) \\
+\midrule
+Boundary không đều (C5) &
+Các nodule spiculated có những phần mở rộng không đều, tỏa ra, hòa lẫn với mô xung quanh, gây phân mảnh boundary và thường xuyên tạo false negative trong các segmentation map. &
+\includegraphics[width=3.2cm]{images/t10_C5_slice} &
+\includegraphics[width=1.3cm]{images/t10_C5_patch}\newline(25.31) \\
+\end{longtable}
+
+Theo sau phần tóm tắt trong Bảng~11\ghichu{Bài gốc ghi ``Table 11''. Theo ngữ cảnh, phần tóm tắt các thách thức segmentation là Bảng~\ref{tab:challenges} (Table 10); Bảng~\ref{tab:seg1} (Table 11) là bảng kết quả chi tiết đầu tiên.}, chúng tôi trình bày các so sánh trực quan chi tiết cho các ca tiêu biểu được chọn, mỗi ca ứng với một thách thức segmentation cụ thể. Các ca này được gán nhãn nhất quán bằng các mã Challenge ID (CID) được định nghĩa trong Bảng~9\ghichu{Bài gốc ghi ``Table 9''. Theo ngữ cảnh, các mã CID (C1--C5) được định nghĩa ở Bảng~\ref{tab:challenges} (Table 10), không phải Bảng~\ref{tab:mef} (Table 9).} nhằm tạo điều kiện đối chiếu chéo giữa phần tóm tắt và các hình minh họa từng ca. Mỗi bảng báo cáo kết quả segmentation qua ba cấu hình loss (Sobel, Laplacian và Hausdorff) sử dụng năm cột. Cột Loss cho biết công thức boundary loss được áp dụng trong từng ca, trong đó Dice loss được kết hợp với một thành phần boundary tính bằng các operator Sobel, Laplacian hoặc Hausdorff. Cột Segmentation Result hiển thị bốn ảnh cạnh nhau: input CT patch, ground truth thủ công, dự đoán của mô hình, và một difference map mã hóa màu giữa ground truth và dự đoán. Trong map này, màu xanh lục (green) biểu thị true positive, xanh dương (blue) biểu diễn true negative, đỏ (red) tương ứng với false positive, và vàng (yellow) biểu thị false negative. Cột cuối, Attention Map, trình bày các visualization Grad-CAM thu được từ một trong các layer Adaptive Attention Fusion (AAF) ở nhánh encoder. Các map này minh họa sự tập trung không gian của mô hình, với các vùng đỏ/vàng chỉ attention mạnh và các tông màu sáng hơn hoặc trung tính chỉ mức kích hoạt thấp hơn. Tất cả sáu ca được trình bày chi tiết trong Bảng~\ref{tab:seg1}--\ref{tab:seg3}, cung cấp một phân tích định tính toàn diện về cách từng cấu hình loss hoạt động trước các thách thức segmentation cụ thể quan sát được trong dữ liệu lâm sàng thực.
+
+% ---- Bảng 11-13: kết quả segmentation + attention map
+% \segrow{CID}{Loss}{Dice}{khóa ảnh, ví dụ C1_sobel}
+\newcommand{\segrow}[4]{#1 & #2 & #3 &
+  \includegraphics[width=7.3cm]{images/seg_#4} &
+  \includegraphics[width=1.9cm]{images/attn_#4} \\}
+\newcommand{\segheader}{%
+\toprule
+\textbf{CID} & \textbf{Loss Function} & \textbf{Dice Score (\%)} & \textbf{Segmentation Result} & \textbf{Attention Map} \\
+\midrule}
+
+\begin{longtable}{@{}C{0.9cm}C{1.9cm}C{1.8cm}C{7.4cm}C{2.0cm}@{}}
+\caption{Kết quả segmentation cho C1 (boundary rõ) và C2 (nodule nhỏ).}\label{tab:seg1}\\
+\segheader
+\endfirsthead
+\multicolumn{5}{@{}l@{}}{\small\textbf{Bảng~\thetable.} \textit{(tiếp theo)}}\\
+\segheader
+\endhead
+\midrule
+\multicolumn{5}{r@{}}{\small\textit{(còn tiếp ở trang sau)}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+\segrow{}{Sobel}{93.85}{C1_sobel}
+\segrow{C1}{Laplacian}{93.09}{C1_laplacian}
+\segrow{}{Hausdorff}{92.80}{C1_hausdorff}
+\midrule
+\segrow{}{Sobel}{73.97}{C2_sobel}
+\segrow{C2}{Laplacian}{44.79}{C2_laplacian}
+\segrow{}{Hausdorff}{91.95}{C2_hausdorff}
+\end{longtable}
+
+\begin{longtable}{@{}C{0.9cm}C{1.9cm}C{1.8cm}C{7.4cm}C{2.0cm}@{}}
+\caption{Kết quả segmentation cho C3a (dính mạch máu) và C3b (dính thành ngực).}\label{tab:seg2}\\
+\segheader
+\endfirsthead
+\multicolumn{5}{@{}l@{}}{\small\textbf{Bảng~\thetable.} \textit{(tiếp theo)}}\\
+\segheader
+\endhead
+\midrule
+\multicolumn{5}{r@{}}{\small\textit{(còn tiếp ở trang sau)}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+\segrow{}{Sobel}{96.29}{C3a_sobel}
+\segrow{C3a}{Laplacian}{96.37}{C3a_laplacian}
+\segrow{}{Hausdorff}{96.59}{C3a_hausdorff}
+\midrule
+\segrow{}{Sobel}{91.77}{C3b_sobel}
+\segrow{C3b}{Laplacian}{92.82}{C3b_laplacian}
+\segrow{}{Hausdorff}{93.21}{C3b_hausdorff}
+\end{longtable}
+
+\begin{longtable}{@{}C{0.9cm}C{1.9cm}C{1.8cm}C{7.4cm}C{2.0cm}@{}}
+\caption{Kết quả segmentation cho C4 (nodule dạng hang) và C5 (nodule spiculated).}\label{tab:seg3}\\
+\segheader
+\endfirsthead
+\multicolumn{5}{@{}l@{}}{\small\textbf{Bảng~\thetable.} \textit{(tiếp theo)}}\\
+\segheader
+\endhead
+\midrule
+\multicolumn{5}{r@{}}{\small\textit{(còn tiếp ở trang sau)}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+\segrow{}{Sobel}{89.62}{C4_sobel}
+\segrow{C4}{Laplacian}{91.67}{C4_laplacian}
+\segrow{}{Hausdorff}{89.63}{C4_hausdorff}
+\midrule
+\segrow{}{Sobel}{97.45}{C5_sobel}
+\segrow{C5}{Laplacian}{97.18}{C5_laplacian}
+\segrow{}{Hausdorff}{97.49}{C5_hausdorff}
+\end{longtable}

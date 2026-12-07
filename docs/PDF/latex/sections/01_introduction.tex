@@ -1,0 +1,79 @@
+% ============================================================ 1. Introduction
+\section{Giới thiệu}\label{sec:intro}
+
+Ung thư phổi vẫn là một thách thức sức khỏe toàn cầu đáng kể, gây ra tỷ lệ mắc bệnh và tử vong lớn do thường được chẩn đoán ở giai đoạn muộn \cite{r01}. Việc segmentation và nhận diện chính xác các lung nodule trên ảnh computed tomography (CT) là yếu tố thiết yếu để can thiệp kịp thời, cải thiện tiên lượng và lập kế hoạch điều trị hiệu quả. Dù đã có nhiều tiến bộ đáng kể trong computational imaging và các phương pháp deep learning, việc phân định chính xác các lung nodule vẫn đặt ra nhiều thách thức lớn do sự biến thiên về hình dạng, những khác biệt tinh tế về texture, kích thước nhỏ và boundary không rõ ràng; những yếu tố này khiến việc segmentation tự động trở nên phức tạp và thường dẫn đến tỷ lệ false positive cao trong thực hành lâm sàng.
+
+Các phương pháp segmentation dựa trên deep learning, đặc biệt là convolutional neural network (CNN) được bổ sung các cơ chế attention, đã thúc đẩy đáng kể lĩnh vực phân tích ảnh y khoa, cải thiện độ chính xác nhờ nhấn mạnh có chọn lọc những vùng quan trọng về mặt lâm sàng. Tuy nhiên, các cách tiếp cận attention thông thường thường sử dụng các weighting scheme cố định hoặc được định nghĩa trước, làm hạn chế tính linh hoạt và độ vững (robustness) của chúng trong các kịch bản ảnh y khoa đa dạng, nhất là những kịch bản có cấu trúc giải phẫu phức tạp và biểu hiện nodule không đồng nhất.
+
+Để khắc phục các hạn chế này và nâng cao độ chính xác segmentation, nghiên cứu này đề xuất Channel-wise Adaptive Attention Fusion Network (CAAF-Net), một kiến trúc segmentation tiên tiến giới thiệu một Adaptive Attention Controller (AAC) được cải tiến. Module AAC của chúng tôi vận dụng một cách sáng tạo việc học thích nghi, hướng dữ liệu (data-driven) để sinh động các fusion weight tối ưu, khai thác hiệu quả các đặc tính channel-wise attention và positional attention bổ trợ cho nhau. Cách tiếp cận Adaptive Attention Fusion (AAF) này không chỉ nâng cao hiệu năng segmentation mà còn cải thiện đáng kể khả năng thích nghi và khả năng tổng quát hóa (generalization) của mô hình trên các hình thái nodule và điều kiện chụp ảnh khác nhau.
+
+Hơn nữa, nhận thấy tầm quan trọng then chốt của việc phân định boundary chính xác trong chẩn đoán lâm sàng, nghiên cứu của chúng tôi giới thiệu các boundary-aware loss function toàn diện, tích hợp Dice với các độ đo Sobel, Laplacian và Hausdorff distance. Chiến lược lấy boundary làm trung tâm này nâng cao một cách có hệ thống độ nhạy của mô hình đối với các khác biệt boundary tinh tế, qua đó nâng đáng kể tính hữu dụng thực tiễn của mô hình trong quy trình làm việc lâm sàng.
+
+Các đóng góp chính của nghiên cứu gồm:
+\begin{itemize}
+  \item Một framework CAAF-ResUNet mới, tích hợp Adaptive Attention Controller (AAC) được cải tiến, có khả năng sinh động các attention fusion weight, nâng cao đáng kể độ chính xác segmentation.
+  \item Các chiến lược boundary-aware loss tiên tiến, được thiết kế riêng nhằm cải thiện độ chính xác segmentation tại những boundary khó của nodule, qua đó giải quyết hiệu quả một hạn chế tồn tại lâu nay của các phương pháp segmentation hiện có.
+  \item Việc kiểm chứng rộng rãi trên các benchmark dataset (LUNA16 và LIDC-IDRI) và dữ liệu lâm sàng gồm 35 ca CT thực tế của bệnh nhân do University Medical Center Ho Chi Minh City cung cấp, xác nhận tính vững chắc (robustness), mức độ phù hợp lâm sàng và khả năng thích nghi của mô hình đề xuất.
+\end{itemize}
+
+% ------------------------------------------------------------ 1.1
+\subsection{Tổng quan tài liệu (Literature Review)}\label{sec:litreview}
+
+Lung nodule segmentation trên ảnh CT là một nhiệm vụ nền tảng trong ảnh y khoa và đóng vai trò then chốt trong việc phát hiện sớm ung thư phổi. Trong thập kỷ qua, nhiều kiến trúc segmentation đã được đề xuất, trong đó các cách tiếp cận dựa trên deep learning, đặc biệt là các mô hình encoder--decoder như U-Net, đã thiết lập một baseline hiệu năng mạnh.
+
+Khi độ chính xác segmentation được cải thiện, sự quan tâm của giới nghiên cứu chuyển sang việc tăng cường các cơ chế feature fusion và cải thiện khả năng hiểu ngữ cảnh (contextual understanding), đặc biệt thông qua các module dựa trên attention. Trong số nhiều kỹ thuật đã được khám phá, ba họ mô hình trở nên chiếm ưu thế: (i) U-Net và các biến thể, (ii) các mô hình tăng cường attention, và (iii) các kiến trúc dựa trên Transformer. Chúng là cơ sở cho phần tổng quan của chúng tôi.
+
+Mặc dù nhiều mô hình gần đây đã đưa vào các cơ chế attention để tinh chỉnh biểu diễn feature -- chẳng hạn channel attention và spatial attention, cùng các multi-branch attention fusion -- nhưng phần lớn áp dụng weighting cố định hoặc thiếu một cơ chế hướng dữ liệu để điều biến attention một cách thích nghi dựa trên ngữ cảnh của input. Hơn nữa, rất ít cách tiếp cận tích hợp tường minh các cơ chế có thể diễn giải đặc điểm hình thái của input để điều khiển việc cân bằng lại các luồng attention.
+
+Khoảng trống nghiên cứu này cho thấy nhu cầu về một chiến lược điều khiển attention thích nghi, có thể học được, không chỉ nắm bắt các phụ thuộc ngữ nghĩa--không gian phong phú mà còn điều chỉnh động quá trình fusion để xử lý tính không đồng nhất về hình dạng, kích thước và độ bất định của boundary của nodule trong dữ liệu CT thực tế.
+
+\subsubsection{U-Net và các biến thể}
+
+\textbf{U-Net (2015) \cite{r02}:} Ronneberger và cộng sự đề xuất U-Net, một kiến trúc encoder--decoder đối xứng có các skip connection, được thiết kế để nắm bắt hiệu quả các multi-scale feature thiết yếu cho medical image segmentation. Tuy nhiên, hiệu quả của nó giảm sút khi xử lý các cấu trúc cực nhỏ hoặc dữ liệu nhiễu.
+
+\textbf{U-Net++ (2019) \cite{r03}:} Zhou và cộng sự cải tiến U-Net bằng cách đưa vào các skip connection lồng nhau (nested), kết nối dày đặc nhằm tăng cường biểu diễn multi-scale feature. Dù độ chính xác được cải thiện, U-Net++ vẫn gặp khó khăn khi segmentation các pulmonary nodule rất nhỏ có boundary không rõ.
+
+\textbf{Res-UNet (2018) \cite{r04}:} Zhang và cộng sự đưa các residual block vào kiến trúc U-Net truyền thống nhằm giảm thiểu vấn đề gradient vanishing gặp phải trong quá trình huấn luyện. Dù Res-UNet đạt được những kết quả đáng chú ý, nó thường gặp khó khăn trong việc phân định chính xác các pulmonary nodule nhỏ, đặc biệt trong môi trường nhiễu, dẫn đến Dice score thường thấp hơn 85\%.
+
+\subsubsection{Các cơ chế Attention-Based và Dual-Attention}
+
+Để cải thiện việc chọn lọc feature và định vị, các cơ chế attention đã được tích hợp vào các mô hình lung nodule segmentation. Mặc dù các phương pháp này tăng cường khả năng tập trung vào những cấu trúc liên quan, nhiều phương pháp lại mắc phải attention weighting cố định, làm hạn chế khả năng thích nghi với các hình thái nodule khác nhau.
+
+\textbf{Attention U-Net (2018) \cite{r05}:} Oktay và cộng sự đề xuất một phần mở rộng của U-Net bằng cách tích hợp spatial attention, cho phép mô hình tập trung vào các vùng nổi bật; đồng thời, họ cải tiến U-Net chuẩn bằng cách tích hợp các attention gate, giúp làm nổi bật có chọn lọc các feature liên quan trong khi triệt tiêu những feature ít quan trọng hơn. Cơ chế này cho phép tập trung nhiều hơn vào các vùng nổi bật, qua đó cải thiện độ chính xác segmentation, đặc biệt trong ảnh y khoa. Bằng cách tinh chỉnh skip connection với attention, mô hình nắm bắt hiệu quả các chi tiết mịn đồng thời duy trì nhận thức về ngữ cảnh.
+
+\textbf{DANet (2019) \cite{r06}:} Fu và cộng sự giới thiệu Dual-Attention Network (DANet), mô hình đồng thời mô hình hóa channel attention và spatial attention nhằm tinh chỉnh các segmentation mask và qua đó nâng cao biểu diễn feature trong các tác vụ segmentation. Bằng cách nắm bắt các phụ thuộc tầm xa (long-range dependency) trên cả chiều không gian lẫn chiều channel, nó cải thiện khả năng hiểu ngữ cảnh và tinh chỉnh feature. Cách tiếp cận này cho kết quả segmentation chính xác hơn, đặc biệt trên các dataset ảnh y khoa và ảnh tự nhiên phức tạp.
+
+\textbf{MESAHA-Net (2023) \cite{r07}:} Cách tiếp cận này tích hợp multi-scale attention và hybrid attention nhằm tăng cường việc trích xuất feature và học ngữ cảnh. Bằng cách kết hợp spatial attention, channel attention và hybrid attention, nó nắm bắt hiệu quả các chi tiết mịn đồng thời duy trì các phụ thuộc toàn cục. Thiết kế này cải thiện độ chính xác segmentation, đặc biệt với ảnh y khoa độ phân giải cao, nhờ cân bằng giữa biểu diễn feature cục bộ và toàn cục.
+
+\subsubsection{Các mô hình Transformer-Based Attention}
+
+Những tiến bộ gần đây của vision transformer đã dẫn đến sự ra đời của các mô hình Transformer-based attention cho lung nodule segmentation. Các mô hình này xuất sắc trong việc nắm bắt các phụ thuộc ngữ cảnh toàn cục nhưng thường đòi hỏi tài nguyên tính toán lớn và các dataset huấn luyện quy mô lớn.
+
+\textbf{TransUNet (2021) \cite{r08}:} Chen và cộng sự giới thiệu TransUNet, một mô hình lai Transformer--U-Net tích hợp các cơ chế self-attention để nắm bắt các phụ thuộc tầm xa. Tuy nhiên, việc dựa vào global self-attention làm tăng chi phí tính toán, khiến nó ít khả thi cho các ứng dụng ảnh y khoa thời gian thực.
+
+\textbf{MCAT-Net (2023) \cite{r09}:} Một mô hình Transformer dựa trên multi-threshold và coordinate attention, tăng cường cả việc trích xuất feature mịn (fine-grained) lẫn nhận thức ngữ cảnh toàn cục. Dù có những ưu điểm, độ phức tạp tính toán của nó vẫn là một nhược điểm đáng kể.
+
+\textbf{SW-UNet (2023) \cite{r10}:} Ma và cộng sự đề xuất SW-UNet, tích hợp CNN với một sliding window Transformer nhằm nâng cao hiệu năng segmentation. Bằng cách tận dụng việc trích xuất feature cục bộ của CNN và mô hình hóa global attention thông qua cơ chế sliding window, mô hình nắm bắt các phụ thuộc multi-scale đồng thời giảm chi phí tính toán. Tuy nhiên, việc dựa vào kích thước window cố định có thể hạn chế khả năng thích nghi với các kích thước và hình dạng lesion khác nhau.
+
+% ------------------------------------------------------------ 1.2
+\subsection{Khoảng trống nghiên cứu (Research Gaps)}\label{sec:gaps}
+
+Bất chấp những tiến bộ đáng kể trong segmentation dựa trên deep learning, lung nodule segmentation vẫn là một nhiệm vụ đầy thách thức do các vấn đề về tinh chỉnh boundary, thiếu các cơ chế attention thích nghi và sự kém hiệu quả về mặt tính toán. Các mô hình segmentation hiện có mắc phải những hạn chế vốn có, cản trở khả năng đạt hiệu năng tối ưu trên các đặc điểm nodule đa dạng (xem Bảng~\ref{tab:gaps}).
+
+\begin{table}[H]
+\caption{Tóm tắt các khoảng trống nghiên cứu chính ở những nhóm mô hình segmentation khác nhau, nêu bật điểm mạnh và điểm yếu của chúng.}\label{tab:gaps}
+\small
+\begin{tabular}{@{}L{2.9cm}L{2.7cm}L{4.5cm}L{4.5cm}@{}}
+\toprule
+\textbf{Nhóm mô hình} & \textbf{Các mô hình ví dụ} & \textbf{Đặc điểm chung} & \textbf{Thách thức} \\
+\midrule
+Các kiến trúc dựa trên U-Net & U-Net, U-Net++, ResUNet & Cấu trúc encoder--decoder với skip connection; bảo toàn các spatial feature. & Gặp khó khăn trong việc tinh chỉnh boundary và chọn lọc feature chính xác, dẫn đến đường viền segmentation bị mờ. \\
+Các mô hình dựa trên attention & Attention U-Net, DANet & Đưa vào các cơ chế attention để tinh chỉnh việc chọn lọc feature. & Việc phân phối attention weight cố định làm hạn chế khả năng thích nghi với các đặc điểm nodule khác nhau. \\
+Các mô hình dựa trên Transformer & TransUNet, Swin-UNet, MCAT-Net & Nắm bắt các phụ thuộc tầm xa bằng cơ chế self-attention. & Tốn kém về tính toán, gây khó khăn cho các ứng dụng lâm sàng thời gian thực. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ngoài các hạn chế về kiến trúc, một khía cạnh khác còn ít được khai thác nằm ở việc lựa chọn loss function. Mặc dù được sử dụng rộng rãi, các loss function dựa trên vùng (region-based) như binary cross-entropy (BCE) và Dice loss chủ yếu được thiết kế để tối ưu độ chồng lấp toàn cục, nên khả năng đáp ứng đối với các sai lệch ở mức boundary còn hạn chế. Hạn chế này đặc biệt đáng kể trong các trường hợp nodule nhỏ hoặc có hình dạng không đều với định nghĩa cạnh tinh tế. Do đó, việc tích hợp các boundary-aware loss -- chẳng hạn các công thức dựa trên Sobel, Laplacian và Hausdorff -- là một hướng đi đầy hứa hẹn để tăng độ nhạy với cạnh (edge) và hỗ trợ segmentation chính xác hơn trong bối cảnh lâm sàng.
+
+Phần còn lại của bản thảo được tổ chức như sau: Mục~\ref{sec:methods} trình bày vật liệu và phương pháp được dùng để triển khai và huấn luyện mô hình đề xuất. Mục~\ref{sec:results} trình bày kết quả. Mục~\ref{sec:discussion} thảo luận các phát hiện trong bối cảnh các nghiên cứu trước đây. Cuối cùng, Mục~\ref{sec:conclusions} kết luận bài báo và nêu các hướng nghiên cứu trong tương lai.

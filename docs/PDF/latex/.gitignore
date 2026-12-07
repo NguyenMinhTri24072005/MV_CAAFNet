@@ -1,0 +1,14 @@
+# File phụ do LaTeX / latexmk sinh ra (giữ lại main.pdf để xem ngay không cần biên dịch)
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.xdv
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+build.log

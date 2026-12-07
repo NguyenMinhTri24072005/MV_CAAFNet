@@ -1,0 +1,431 @@
+% ============================================================ 2. Materials and Methods
+\section{Vật liệu và Phương pháp (Materials and Methods)}\label{sec:methods}
+
+% ------------------------------------------------------------ 2.1
+\subsection{Kiến trúc tổng thể của CAAF-ResUnet}\label{sec:overall}
+
+CAAF-ResUNet (Context-Aware Adaptive Attention Fusion ResUNet) được phát triển chuyên biệt cho việc segmentation chính xác lung nodule trên ảnh computed tomography (CT), xây dựng trên framework vững chắc của Res-Unet++ \cite{r11}. Mô hình tiên tiến này tích hợp hai cơ chế attention then chốt -- channel attention và position attention -- được bổ sung bởi một cơ chế gán trọng số thích nghi, thiết kế nhằm ưu tiên động các feature thiết yếu dựa trên sắc thái ngữ cảnh của từng ảnh input. Kiến trúc CAAF-UNet gồm ba thành phần chính: encoder, bridge và decoder.
+
+Encoder được thiết kế tỉ mỉ để trích xuất feature hiệu quả, nhằm bảo toàn các thông tin không gian và texture quan trọng từ ảnh CT input. Nó tận dụng các residual convolutional block gồm các phép convolution $3 \times 3$, batch normalization (BN) và hàm kích hoạt rectified linear unit (ReLU). Sự kết hợp này bảo đảm tính ổn định khi huấn luyện, giảm mất mát thông tin và cho phép nắm bắt các biểu diễn phân cấp phong phú. Các residual connection được tích hợp xuyên suốt các block này tạo điều kiện cho các feature thiết yếu lưu chuyển trực tiếp qua các layer của mạng, giúp giảm đáng kể sự suy giảm thông tin. Đáng chú ý, encoder áp dụng thiết kế phân cấp, trích xuất một cách có hệ thống các chi tiết cục bộ như cạnh và texture ở các layer đầu (ví dụ các feature map kích thước $64 \times 64 \times 32$), rồi dần chuyển sang các feature ngữ cảnh toàn cục trừu tượng hơn ở các layer sâu hơn (các feature map kích thước $8 \times 8 \times 256$). Quá trình xử lý phân cấp như vậy bảo đảm sự cân bằng tối ưu giữa biểu diễn chi tiết cục bộ và hiểu biết ngữ cảnh toàn diện, điều sống còn đối với segmentation chính xác.
+
+Một đổi mới then chốt trong cấu trúc encoder là module Adaptive Attention Fusion (AAF). AAF điều chỉnh một cách đặc thù mức nhấn mạnh giữa channel attention -- ưu tiên các feature channel giàu thông tin -- và position attention -- làm nổi bật các phụ thuộc không gian \cite{r12}. Sự điều biến thích nghi này được chi phối bởi Adaptive Attention Controller (AAC), một thành phần mới có khả năng sinh động các fusion weight tối ưu, được điều chỉnh riêng theo đặc tính ngữ cảnh của từng input. Cơ chế này giúp mạng nhấn mạnh một cách thích nghi những feature giàu thông tin nhất cần cho segmentation chính xác. Các giải thích kỹ thuật chi tiết về AAC và vai trò vận hành của nó trong module AAF được trình bày thêm ở các Mục~\ref{sec:aac} và~\ref{sec:aaf}.
+
+Bridge kết nối phần encoder và decoder, đóng vai trò then chốt trong việc hợp nhất các biểu diễn feature multi-scale. Phần này sử dụng module Atrous Spatial Pyramid Pooling (ASPP), dùng nhiều phép convolution song song với các dilation rate khác nhau (6, 12, 18). Chiến lược này cho phép ASPP nắm bắt hiệu quả các thang không gian đa dạng, từ những chi tiết cục bộ tinh vi đến các ngữ cảnh toàn cục rộng lớn. Hơn nữa, một phép global average pooling được bổ sung để bao quát toàn diện ngữ cảnh không gian tổng thể. Các feature multi-scale và toàn cục này sau đó được concatenate và tinh chỉnh qua một convolutional layer $1 \times 1$, duy trì kích thước nhất quán với input ($8 \times 8 \times 256$). Nhờ vậy, ASPP làm giàu đáng kể biểu diễn ngữ cảnh toàn cục, tích hợp hiệu quả các feature multi-scale và bảo toàn các chi tiết cục bộ thiết yếu, qua đó nâng cao năng lực của mô hình trong việc xử lý chính xác các tác vụ segmentation phức tạp.
+
+Thành phần decoder được thiết kế riêng để tái tạo các segmentation map chính xác bằng cách tổng hợp và tinh chỉnh feature xuất phát từ cả module encoder lẫn bridge. Decoder tận dụng các skip connection được bố trí chiến lược tại mỗi mức độ phân giải, truyền hiệu quả thông tin không gian và texture chi tiết từ encoder trực tiếp đến các decoder layer tương ứng. Mỗi stage của decoder thực hiện ba quá trình cốt lõi: thứ nhất, tích hợp các encoder feature với feature do các decoder layer trước đó sinh ra; thứ hai, tăng cường các feature kết hợp này thông qua một cơ chế attention fusion; và thứ ba, tăng độ phân giải không gian thông qua các upsampling layer.
+
+Ban đầu, decoder hợp nhất output của bridge ($8 \times 8 \times 256$) với các encoder feature sâu nhất ($8 \times 8 \times 256$), tinh chỉnh chúng qua module AF trước khi upscale lên $16 \times 16 \times 128$. Các decoder stage kế tiếp lặp lại quá trình tích hợp, tăng cường và upsampling này, lần lượt sinh ra các feature map có độ phân giải mịn hơn với kích thước $32 \times 32 \times 64$ và $64 \times 64 \times 32$. Cuối cùng, một convolutional layer $1 \times 1$ kết thúc được dùng để giảm số channel của feature map xuống còn một, qua đó tạo ra segmentation mask. Output map trải qua bước chuẩn hóa Sigmoid để bảo đảm mọi giá trị pixel bị ràng buộc trong khoảng $[0, 1]$, giúp phân định chính xác các lung nodule.
+
+% ------------------------------------------------------------ 2.2
+\subsection{Network Pipeline và luồng xử lý}\label{sec:pipeline}
+
+Cho một ảnh input $X$, mạng xử lý nó qua nhiều stage phân cấp (xem Hình~\ref{fig:arch}):
+\begin{itemize}
+  \item \textbf{Feature Encoding:} Input $X$ trải qua một phép biến đổi convolution ban đầu, tạo ra một biểu diễn feature đã mã hóa $F_0$. Adaptive Attention Controller (AAC) xử lý một phiên bản đã downsample của input và sinh ra các attention weight thích nghi $(w_1, w_2)$ dùng cho attention fusion.
+  \item \textbf{Adaptive Attention Fusion trong Encoder:} Các feature map ở mỗi encoder stage được tinh chỉnh bằng các Dual-attention Block, trong đó AAF điều khiển động sự cân bằng giữa channel attention và position attention. Các phép residual convolution bảo đảm tính ổn định của feature trong khi downsampling.
+  \item \textbf{Multi-Scale Representation trong Bottleneck:} Các feature map có độ phân giải thấp nhất đi qua ASPP, module trích xuất các contextual feature multi-scale nhằm tăng cường khả năng nhận biết boundary của đối tượng.
+  \item \textbf{Attention-Guided Decoding:} Các encoder feature được hợp nhất với decoder feature thông qua các upsampling block dựa trên AAF, tinh chỉnh dần segmentation map ở mỗi mức độ phân giải.
+  \item \textbf{Final Output Generation:} Layer ASPP cuối cùng tiếp tục tăng cường tính nhất quán của segmentation trước khi hàm kích hoạt sigmoid sinh ra probability mask cuối cùng.
+\end{itemize}
+
+% ------------------------------------------------------------ 2.3
+\subsection{Adaptive Attention Controller (AAC) với Self-Attention cho Context-Aware Fusion}\label{sec:aac}
+
+Trong các kiến trúc segmentation encoder--decoder, nhiều cơ chế attention khác nhau thường được dùng để tăng cường biểu diễn feature bằng cách nhấn mạnh các vùng quan trọng về mặt ngữ nghĩa. Tuy nhiên, việc tích hợp nhiều nhánh attention (ví dụ channel-wise attention và spatial attention) thường dẫn đến các chiến lược fusion tĩnh hoặc được thiết kế thủ công, vốn có thể không tổng quát hóa tốt trên các ngữ cảnh feature khác nhau. Để giải quyết hạn chế này, chúng tôi đề xuất Adaptive Attention Controller (AAC), một module gọn nhẹ và đa năng, có khả năng học cách sinh các fusion weight thích nghi dựa trên đặc điểm ngữ nghĩa của input feature map. Quy trình chi tiết của AAC được minh họa ở Thuật toán~\ref{alg:aac}.
+
+Ý tưởng cốt lõi của AAC không phải là học trực tiếp các fusion weight cố định, mà là học cách sinh động các weight thích nghi có điều kiện theo các contextual feature của input. Điều này đạt được nhờ một cơ chế self-attention xác định các mối tương quan giữa các vị trí không gian và sinh ra một biểu diễn toàn cục gọn, sau đó được dùng để suy ra các fusion weight một cách linh hoạt và phụ thuộc vào input.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[height=0.80\textheight]{images/fig1_caaf_unet_architecture}
+\caption{Kiến trúc CAAF-Unet. Mỗi block được minh họa đầy đủ một lần và sau đó được biểu diễn bằng cùng một bảng màu để duy trì sự nhất quán và rõ ràng.}\label{fig:arch}
+\end{figure}
+
+\begin{algorithm}[tbp]
+\caption{Adaptive Attention Controller sử dụng Self-Attention.}\label{alg:aac}
+\small
+\textbf{Input:} Feature map $F_{in} \in \mathbb{R}^{B \times C \times H \times W}$, kích thước downsample $H' \times W'$ (mặc định: $8 \times 8$)\\
+\textbf{Output:} Adaptive weights $w \in \mathbb{R}^{B \times 2}$\\
+\textbf{Bước 1:} Downsample input feature map bằng adaptive average pooling.
+\begin{equation}
+F_{ds} = \mathrm{AdaptiveAvgPool}(F_{in}, (H', W')) \in \mathbb{R}^{B \times C \times H' \times W'}.
+\end{equation}
+\textbf{Bước 2:} Reshape các downsampled feature thành các spatial sequence.
+\begin{equation}
+F_{seq} = \mathrm{Reshape}(F_{ds}) \in \mathbb{R}^{B \times N \times C}, \; N = H' \times W'.
+\end{equation}
+\textbf{Bước 3:} Chiếu (project) các spatial sequence thành các vector query ($Q$), key ($K$) và value ($V$).
+\begin{equation}
+\begin{gathered}
+Q = F_{seq} W_Q, \; K = F_{seq} W_K, \; V = F_{seq} W_V, \\
+W_Q, W_K, W_V \in \mathbb{R}^{C \times C}.
+\end{gathered}
+\end{equation}
+\textbf{Bước 4:} Tính các self-attention map bằng scaled dot-product attention.
+\begin{equation}
+A = \mathrm{Softmax}\!\left(\frac{Q K^{\top}}{\sqrt{C}}\right) \in \mathbb{R}^{B \times N \times N}.
+\end{equation}
+\textbf{Bước 5:} Tính các feature vector đã được tinh chỉnh bằng attention.
+\begin{equation}
+F_{sa} = A V \in \mathbb{R}^{B \times N \times C}.
+\end{equation}
+\textbf{Bước 6:} Trích xuất biểu diễn global feature thông qua spatial averaging.
+\begin{equation}
+F_{global} = \frac{1}{N} \sum_{i=1}^{N} F_{sa}^{(i)} \in \mathbb{R}^{B \times C}.
+\end{equation}
+\textbf{Bước 7:} Chiếu các global feature thành biểu diễn trung gian bằng một fully connected layer với hàm kích hoạt \textit{ReLU}.
+\begin{equation}
+h = \mathrm{ReLU}\!\left(F_{global} W_1 + b_1\right) \in \mathbb{R}^{B \times \frac{C}{2}}, \; W_1 \in \mathbb{R}^{C \times \frac{C}{2}}.
+\end{equation}
+\textbf{Bước 8:} Tính các output score bằng một fully connected layer khác.
+\begin{equation}
+z = h W_2 + b_2 \in \mathbb{R}^{B \times 2}, \; W_2 \in \mathbb{R}^{\frac{C}{2} \times 2}.
+\end{equation}
+\textbf{Bước 9:} Chuyển các score thành adaptive weight thông qua chuẩn hóa softmax.
+\begin{equation}
+w = \mathrm{Softmax}(z) \in \mathbb{R}^{B \times 2}.
+\end{equation}
+\textbf{Bước 10:} Trả về các adaptive weight $w$.
+\end{algorithm}
+
+Để hiểu rõ hơn hoạt động của AAC, chúng tôi phân rã thuật toán thành ba bước chính như sau:
+\begin{enumerate}[label=(\Alph*)]
+  \item \textbf{Spatial Context Encoding:} Các Bước 1--2 ánh xạ feature map độ phân giải cao sang một miền không gian thu gọn. Việc downsample này không chỉ giúp giảm chi phí tính toán mà còn cho phép AAC tập trung vào bố cục ngữ nghĩa tổng thể thay vì các chi tiết cục bộ. Biểu diễn thu được được reshape thành một spatial sequence, tạo điều kiện cho việc mô hình hóa dựa trên attention trên các vị trí không gian.
+  \item \textbf{Self-Attention Mechanism:} Các Bước 3--5 áp dụng self-attention lên một chuỗi các spatial feature vector. Cụ thể, từ input feature map kích thước $C \times H' \times W'$, mỗi vị trí không gian được biểu diễn bằng một feature vector $C$ chiều. Các spatial vector này sau đó được flatten theo một thứ tự nhất quán (ví dụ theo hàng) để tạo thành một chuỗi độ dài $N = H' \times W'$, cho phép áp dụng attention trên các vị trí không gian như trong các mô hình dựa trên Transformer. Với mỗi vị trí trong chuỗi, một query vector được sinh ra và được so sánh với các key vector từ mọi vị trí khác để tính một attention map chuẩn hóa softmax, xác định tầm quan trọng tương đối của từng vị trí không gian. Phép tổng có trọng số các value vector theo attention map cho ra một biểu diễn được cập nhật tại mỗi vị trí. Kết quả là mỗi spatial vector được làm giàu ngữ cảnh bằng thông tin từ mọi vị trí khác, cho phép mô hình nắm bắt các phụ thuộc tầm xa. Một đóng góp đáng chú ý của AAC là việc sử dụng độ phân giải không gian đã giảm (ví dụ $8 \times 8$) trước khi áp dụng self-attention. Điều này giảm đáng kể chi phí tính toán từ $O((H \times W)^2)$ xuống $O(64^2)$ trong khi vẫn bảo toàn cấu trúc ngữ nghĩa toàn cục thiết yếu. Việc giảm độ phân giải đóng vai trò như một bộ lọc ngữ nghĩa, hướng sự chú ý của mô hình vào các cấu trúc rộng hơn thay vì các chi tiết cục bộ nhiễu.
+  \item \textbf{Adaptive Weight Generation:} Các Bước 6--8 tổng hợp các feature đã được tăng cường bằng attention thành một biểu diễn toàn cục gọn. Thông qua một mạng fully connected hai layer với hàm kích hoạt ReLU và chuẩn hóa softmax, AAC tính các adaptive weight cuối cùng, có thể được dùng trực tiếp để fuse output của các nhánh attention khác nhau.
+\end{enumerate}
+
+Độ phức tạp tính toán của module AAC chủ yếu bị chi phối bởi phép tính self-attention. Phân tích độ phức tạp của từng bước đáng kể được tóm tắt trong Bảng~\ref{tab:complexity}.
+
+\begin{table}[H]
+\caption{Độ phức tạp tính toán của adaptive attention controller.}\label{tab:complexity}
+\centering
+\small
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Phép toán (Operation)} & \textbf{Độ phức tạp (Complexity)} \\
+\midrule
+Adaptive Average Pooling & $O(B \times C \times H \times W)$ \\
+Linear projection (Q, K, V) & $O(B \times N \times C^2)$ \\
+Phép tính attention & $O(B \times N^2 \times C)$ \\
+Tổng có trọng số theo attention & $O(B \times N^2 \times C)$ \\
+Spatial averaging & $O(B \times N \times C)$ \\
+Fully connected layer & $O(B \times C^2)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Xét $N = H' \times W'$, tổng độ phức tạp tính toán của AAC có thể được biểu diễn là
+\begin{equation}
+O(B \times N^2 \times C) = O(B \times H'^2 \times W'^2 \times C)
+\end{equation}
+Lựa chọn $H' = W' = 8$ của chúng tôi bảo đảm AAC duy trì năng lực biểu diễn cao đồng thời kiểm soát đáng kể độ phức tạp tính toán, khiến nó phù hợp với các tác vụ segmentation thực tế.
+
+% ------------------------------------------------------------ 2.4
+\subsection{Adaptive Attention Fusion (AAF)}\label{sec:aaf}
+
+Các phương pháp attention fusion truyền thống thường áp dụng các phân phối weight cố định hoặc được xác định thủ công, vốn có thể không tối ưu cho các tác vụ medical image segmentation phức tạp. Những cách tiếp cận này không thích nghi được với tầm quan trọng thay đổi của các feature không gian và channel-wise, dẫn đến biểu diễn feature dưới mức tối ưu. Để giải quyết vấn đề này, AAF đưa vào một cơ chế gán trọng số động, cho phép mô hình điều chỉnh một cách thông minh mức ảnh hưởng của channel attention (CA) và position attention (PA) ở các mức feature khác nhau. Thay vì gán tầm quan trọng tĩnh cho các feature không gian và channel, AAF tận dụng các hệ số fusion ($w_1$, $w_2$) do AAC sinh ra để điều tiết việc tích hợp feature theo cách hướng dữ liệu. Cách tiếp cận thích nghi này bảo đảm các cấu trúc không gian và thông tin đặc thù theo channel đóng góp tương xứng vào việc tinh chỉnh feature, tùy theo đặc điểm của input. Bằng cách dẫn dắt attention fusion dựa trên mức độ liên quan ngữ cảnh đã học được, AAF cải thiện việc chọn lọc feature có tính phân biệt đồng thời giảm thiểu các activation dư thừa, khiến nó đặc biệt phù hợp với medical image segmentation nhạy cảm với boundary.
+
+\textbf{Cơ chế của AAF: Tối ưu hóa việc tích hợp feature}
+
+AAF xử lý các feature map đã được tinh chỉnh bởi channel attention (CA) và position attention (PA) và điều biến thích nghi sự đóng góp của chúng bằng các hệ số fusion $w_1$ và $w_2$, được suy ra từ AAC. Thay vì đối xử bình đẳng với attention không gian và channel, AAF gán tầm quan trọng nhận biết ngữ cảnh cho từng thành phần, bảo đảm các feature giàu thông tin được tăng cường có chọn lọc trong khi các chi tiết không liên quan bị triệt tiêu. Chiến lược này cho phép mô hình đạt được quá trình tích hợp feature hiệu quả hơn, dẫn đến độ chính xác segmentation được cải thiện.
+
+Gọi input feature map là $X$; output của channel attention và position attention được biểu diễn như sau:
+\begin{equation}
+X_{CA} = CA(X), \quad X_{PA} = PA(X).
+\end{equation}
+Biểu diễn feature hợp nhất cuối cùng được tính như sau:
+\begin{equation}
+X_{AAF} = w_1 X_{PA} + w_2 X_{CA}.
+\end{equation}
+Ưu điểm cốt lõi của AAF nằm ở bản chất thích nghi của nó, tương phản với các phương pháp fusion truyền thống thường áp dụng các sơ đồ gán weight cứng nhắc. Tính thích nghi này mang lại một số lợi ích then chốt, như trình bày trong Bảng~\ref{tab:aafbenefits}.
+
+\begin{table}[H]
+\caption{Một số lợi ích then chốt của AAF.}\label{tab:aafbenefits}
+\centering
+\small
+\begin{tabular}{@{}L{4.6cm}L{4.1cm}C{2.6cm}C{2.6cm}@{}}
+\toprule
+\textbf{Phương pháp fusion} & \textbf{Cách gán weight} & \textbf{Nhận biết ngữ cảnh} & \textbf{Khả năng thích nghi} \\
+\midrule
+Fixed Weights & Gán thủ công & Không & Thấp \\
+Static Attention Fusion & Weight bằng nhau cho CA và PA & Một phần & Trung bình \\
+Adaptive Attention Fusion (AAF) (của chúng tôi) & Học động thông qua AAC & Có & Cao \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------ 2.5
+\subsection{Boundary-Aware Loss Function (BAL)}\label{sec:bal}
+
+\subsubsection{Công thức của Boundary-Aware Loss}
+
+Các mô hình segmentation, đặc biệt trong ảnh y khoa, đòi hỏi không chỉ phân loại vùng chính xác mà còn phân định boundary chính xác để phân biệt hiệu quả các cấu trúc giải phẫu. Các loss function truyền thống như Dice loss và cross-entropy loss chủ yếu tập trung vào độ chính xác phân loại theo từng pixel nhưng thường gặp khó khăn với sự mơ hồ của boundary, dẫn đến các cạnh segmentation không chính xác. Để giải quyết thách thức này, chúng tôi giới thiệu boundary-aware loss (BAL), kết hợp Dice loss với một thành phần nhạy với boundary được suy ra từ các edge detection operator Sobel và Laplacian. Loss function đề xuất tăng cường nhận thức không gian bằng cách tích hợp các ràng buộc boundary, bảo đảm các dự đoán segmentation không chỉ bao phủ vùng đích mà còn khớp sát với đường viền thực của nó. Bằng cách phạt các sai lệch dọc theo boundary của đối tượng, BAL cải thiện segmentation chi tiết mịn, giảm lỗi trong các trường hợp các cấu trúc kề nhau có phân bố cường độ tương tự.
+
+Dice loss ($\loss{Dice}$) là một độ đo được sử dụng rộng rãi cho các tác vụ segmentation, được thiết kế để tối ưu độ chồng lấp giữa predicted mask $P$ và ground truth $G$. Nó được công thức hóa như sau:
+\begin{equation}
+\loss{Dice} = 1 - \frac{2 \sum PG}{\sum P + \sum G}.
+\end{equation}
+Để tinh chỉnh thêm segmentation dọc theo đường viền đối tượng, boundary loss ($\loss{Boundary}$) phạt các sai lệch giữa boundary dự đoán và boundary thực. Không như Dice loss chủ yếu tối ưu độ chồng lấp thể tích, boundary loss tập trung tường minh vào độ chính xác của cạnh. Trong các mục tiếp theo, chúng tôi giới thiệu ba chiến lược tính toán để suy ra $\loss{Boundary}$:
+\begin{itemize}
+  \item Sobel filtering, làm nổi bật các cấu trúc cạnh bằng cách phát hiện các biến thiên cường độ.
+  \item Các Laplacian operator, nhấn mạnh các đạo hàm riêng bậc hai theo không gian để tinh chỉnh độ sắc nét của boundary.
+  \item Hausdorff distance, định lượng sai lệch trong trường hợp xấu nhất giữa đường viền dự đoán và đường viền ground truth.
+\end{itemize}
+Boundary-aware loss (BAL) được công thức hóa như sau:
+\begin{equation}
+\mathcal{L}_{BAL} = \loss{Dice} + \loss{Boundary}.
+\end{equation}
+
+\subsubsection{Boundary Loss dựa trên Sobel}
+
+Trong các tác vụ segmentation, một trong những thách thức chính là bảo đảm boundary dự đoán của một đối tượng khớp sát với ground truth. Một boundary bị lệch có thể dẫn tới over-segmentation (bao gồm cả các vùng không liên quan) hoặc under-segmentation (bỏ sót các phần của đối tượng đích), cả hai đều ảnh hưởng tiêu cực đến độ tin cậy của mô hình. Để định nghĩa hình thức sai lệch boundary, chúng tôi xét predicted segmentation mask $P$ và ground truth mask $G$. Các vùng boundary của những mask này, ký hiệu là $\partial P$ và $\partial G$, biểu diễn tập các pixel có gradient cường độ cao, cho thấy các chuyển tiếp cấu trúc đáng kể. Boundary loss, ở dạng lý tưởng, được tính bằng sai khác theo từng pixel giữa các boundary map đã trích xuất này:
+\begin{equation}
+\loss{Boundary} = \sum_{i,j} \left| \partial P_{i,j} - \partial G_{i,j} \right|.
+\end{equation}
+trong đó $i,j$ biểu diễn các tọa độ không gian, và trị tuyệt đối bảo đảm các boundary bị lệch bị phạt một cách tường minh. Tuy nhiên, việc trích xuất trực tiếp $\partial P$ và $\partial G$ từ các segmentation mask là không đơn giản, vì các mask này thường là nhị phân và thiếu các biến thiên cường độ mượt. Để vượt qua điều này, chúng tôi sử dụng Sobel operator, một phương pháp được dùng rộng rãi để tính gradient ảnh, nhằm xấp xỉ boundary của đối tượng một cách hiệu quả.
+
+Sobel operator là một bộ lọc convolution rời rạc ước lượng các đạo hàm bậc nhất của ảnh, khiến nó hiệu quả trong việc phát hiện các chuyển tiếp cường độ dọc theo boundary của đối tượng. Nó gồm hai bộ lọc theo hướng:
+
+Gradient theo phương ngang ($Gx$) được tính bằng convolution kernel:
+\begin{equation}
+S_x = \begin{bmatrix} -1 & 0 & 1 \\ -2 & 0 & 2 \\ -1 & 0 & 1 \end{bmatrix}.
+\end{equation}
+Gradient theo phương dọc ($G_y$) được tính bằng kernel:
+\begin{equation}
+S_y = \begin{bmatrix} -1 & -2 & -1 \\ 0 & 0 & 0 \\ 1 & 2 & 1 \end{bmatrix}
+\end{equation}
+Áp dụng các bộ lọc này lên predicted segmentation mask $P$ và ground truth $G$, ta thu được gradient magnitude tương ứng của chúng, đóng vai trò xấp xỉ boundary:
+\begin{equation}
+\partial P = \sqrt{(P * S_x)^2 + (P * S_y)^2}; \quad \partial G = \sqrt{(G * S_x)^2 + (G * S_y)^2}.
+\end{equation}
+trong đó $*$ ký hiệu phép convolution. Boundary loss dựa trên Sobel khi đó được công thức hóa như sau:
+\begin{equation}
+\loss{Boundary} = \sum_{i,j} \left| \sqrt{(P * S_x)^2 + (P * S_y)^2} - \sqrt{(G * S_x)^2 + (G * S_y)^2} \right|.
+\end{equation}
+Bằng cách tính sai khác theo L1 norm giữa các gradient boundary dự đoán và thực, loss function này bảo đảm mạng segmentation học cách tạo ra các đường viền khớp sát với các cạnh ground truth. Cách tính chi tiết loss function được trình bày ở Thuật toán~\ref{alg:sobel}.
+
+\begin{algorithm}[tbp]
+\caption{Tính Sobel-Based Boundary Loss}\label{alg:sobel}
+\small
+Cho các segmentation mask dự đoán và ground truth $P$ và $G$, việc tính Sobel loss gồm các bước sau:\\
+\textbf{Bước 1. Tính Gradient Magnitude.}
+\begin{itemize}
+  \item Áp dụng Sobel operator lên $P$, thu được $M_P$.
+  \item Áp dụng Sobel operator lên $G$, thu được $M_G$.
+\end{itemize}
+\textbf{Bước 2. Tính Edge Discrepancy.}
+\begin{itemize}
+  \item Tính trị tuyệt đối của hiệu giữa $M_P$ và $M_G$:
+\end{itemize}
+\begin{equation}
+D = |M_P - M_G|
+\end{equation}
+\textbf{Bước 3. Tổng hợp Loss.}
+\begin{itemize}
+  \item Tính Sobel loss cuối cùng là trung bình hoặc tổng của các sai khác tuyệt đối:
+\end{itemize}
+\begin{equation}
+\mathcal{L}_{\mathrm{sobel}} = \frac{1}{N} \sum_{i,j} D(i,j)
+\end{equation}
+trong đó $N$ là tổng số pixel.
+\end{algorithm}
+
+\subsubsection{Hàm loss dựa trên Laplacian}
+
+Laplacian operator là một toán tử vi phân bậc hai, định lượng tốc độ thay đổi của gradient. Nó được định nghĩa toán học như sau:
+\begin{equation}
+\nabla^2 f = \frac{\partial^2 f}{\partial x^2} + \frac{\partial^2 f}{\partial y^2}
+\end{equation}
+Toán tử này đặc trưng cho các biến thiên cục bộ của một hàm bằng cách lấy tổng các đạo hàm riêng bậc hai theo mọi chiều không gian. Trong phân tích ảnh, Laplacian làm nổi bật các vùng có cường độ thay đổi nhanh, khiến nó đặc biệt hiệu quả trong việc phát hiện cạnh và các biến thiên cấu trúc. Từ góc nhìn hình học vi phân, Laplacian mô tả mức độ một hàm lệch khỏi trung bình cục bộ của nó, cho phép nó đóng vai trò một toán tử nhạy với boundary. Nó đặc biệt hữu ích trong các trường hợp cần nắm bắt chính xác cạnh của đối tượng, vì nó tăng cường các thành phần tần số cao đồng thời triệt tiêu các vùng đồng nhất. Bằng cách tận dụng độ nhạy của Laplacian đối với độ cong và các bất thường về hình dạng, các mô hình segmentation có thể hưởng lợi từ việc ép buộc tính nhất quán cấu trúc của predicted mask so với ground truth. Cách tiếp cận này bảo đảm mô hình học cách cực tiểu hóa không chỉ các sai lệch theo từng pixel mà cả các biến dạng hình dạng, qua đó bảo toàn các cấu trúc giải phẫu trong các ứng dụng ảnh y khoa.
+
+Để chuyển từ toán học liên tục sang triển khai tính toán, chúng tôi xấp xỉ Laplacian operator bằng các convolution kernel rời rạc. Xấp xỉ rời rạc phổ biến nhất trên lưới Descartes 2D được định nghĩa như sau:
+\begin{equation}
+\nabla^2 I \approx I(x+1, y) + I(x-1, y) + I(x, y+1) + I(x, y-1) - 4 I(x, y)
+\end{equation}
+có thể được biểu diễn dưới dạng convolution với kernel sau:
+\begin{equation}
+\begin{bmatrix} 0 & 1 & 0 \\ 1 & -4 & 1 \\ 0 & 1 & 0 \end{bmatrix}
+\end{equation}
+trong đó mỗi pixel $I(x,y)$ được thay bằng tổng có trọng số của các pixel lân cận. Dạng rời rạc này là một phương pháp hiệu quả về mặt tính toán để xấp xỉ các đạo hàm bậc hai, cho phép các mô hình segmentation xử lý hiệu quả các cấu trúc ảnh.
+
+Áp dụng Laplacian rời rạc này lên cả predicted mask $P$ và ground truth $G$ cho phép tính các sai khác nhận biết boundary. Trị tuyệt đối của hiệu giữa các output đã biến đổi Laplacian đóng vai trò một độ đo sai lệch cấu trúc, củng cố các mô hình segmentation bằng các dự đoán nhất quán về mặt không gian.
+
+Công thức này bắc cầu giữa nền tảng toán học và các ứng dụng machine learning, cho phép các mô hình segmentation tích hợp các geometric prior vào loss function của chúng nhằm cải thiện độ chính xác boundary.
+
+Để đưa Laplacian operator vào loss function cho segmentation, chúng tôi định nghĩa Laplacian loss là trị tuyệt đối của hiệu giữa các đạo hàm bậc hai của predicted mask $P$ và ground truth mask $G$:
+\begin{equation}
+\mathcal{L}_{lap} = \sum_{i,j} \left| \nabla^2 P_{i,j} - \nabla^2 G_{i,j} \right|
+\end{equation}
+trong đó $\Delta^2 P$ và $\Delta^2 G$ lần lượt là các phiên bản đã biến đổi Laplacian của predicted mask và ground truth mask, và $i,j$ biểu diễn chỉ số tọa độ pixel. Các bước then chốt của việc tính boundary-aware loss được tóm tắt ở Thuật toán~\ref{alg:lap}.
+
+\begin{algorithm}[tbp]
+\caption{Tính Laplacian-Based Boundary Loss}\label{alg:lap}
+\small
+\textbf{Bước 1. Tính các phép biến đổi Laplacian.}
+\begin{itemize}
+  \item Áp dụng Laplacian operator rời rạc lên predicted mask $P$, thu được
+\end{itemize}
+\begin{equation}
+L_P = \nabla^2 P
+\end{equation}
+\begin{itemize}
+  \item Áp dụng cùng operator đó lên ground truth mask $G$, thu được $L_G$
+\end{itemize}
+\textbf{Bước 2. Tính Boundary Discrepancy.}
+\begin{itemize}
+  \item Tính trị tuyệt đối của hiệu giữa $L_P$ và $L_G$ tại mỗi vị trí pixel:
+\end{itemize}
+\begin{equation}
+D = |L_P - L_G|
+\end{equation}
+\textbf{Bước 3. Tổng hợp Loss.}
+\begin{itemize}
+  \item Tính Laplacian loss cuối cùng là trung bình hoặc tổng của các sai khác tuyệt đối:
+\end{itemize}
+\begin{equation}
+\mathcal{L}_{lap} = \frac{1}{N} \sum_{i,j} D_{i,j}
+\end{equation}
+trong đó $N$ là tổng số pixel.
+\end{algorithm}
+
+\subsubsection{Hàm loss dựa trên Hausdorff}
+
+Medical image segmentation chính xác đòi hỏi cả độ chồng lấp vùng lẫn sự căn chỉnh boundary chính xác. Trong khi Dice loss nắm bắt sự đồng thuận về thể tích, nó thường bỏ qua các chi tiết boundary mịn. Để giải quyết điều này, chúng tôi tích hợp Hausdorff distance loss, phạt các sai lệch không gian lớn nhất giữa boundary dự đoán và boundary ground truth, qua đó nâng cao độ chính xác đường viền. Một mô tả ngắn gọn được cho ở Thuật toán~\ref{alg:hd}.
+\begin{equation}
+H(P, G) = \max\left( \sup_{p \in P} \inf_{g \in G} d(p, g), \; \sup_{g \in G} \inf_{p \in P} d(g, p) \right),
+\end{equation}
+trong đó $d(p,g)$ là khoảng cách Euclid giữa các điểm $p$ và $g$. Vì tính trực tiếp là kém hiệu quả, chúng tôi xấp xỉ nó bằng một phương pháp trích xuất cạnh dựa trên Sobel. Để xấp xỉ Hausdorff distance, trước hết chúng tôi trích xuất các edge map từ các segmentation mask bằng Sobel operator. Các bộ lọc Sobel để ước lượng gradient theo phương ngang và phương dọc được cho bởi
+\begin{equation}
+G_x = \begin{bmatrix} 1 & 0 & -1 \\ 2 & 0 & -2 \\ 1 & 0 & -1 \end{bmatrix}, \quad G_y = \begin{bmatrix} 1 & 2 & 1 \\ 0 & 0 & 0 \\ -1 & -2 & -1 \end{bmatrix}.
+\end{equation}
+Các gradient cạnh theo phương ngang và phương dọc trước hết được tính bằng convolution:
+\begin{equation}
+I_x = G_x * I, \quad I_y = G_y * I
+\end{equation}
+Edge magnitude sau đó được tính như sau:
+\begin{equation}
+M = \sqrt{I_x^2 + I_y^2}
+\end{equation}
+Bằng cách trích xuất cạnh từ cả prediction mask và ground truth mask, chúng tôi tính directed Hausdorff distance giữa các điểm boundary.
+
+\begin{algorithm}[tbp]
+\caption{Tính Hausdorff-Based Boundary Loss}\label{alg:hd}
+\small
+Cho các segmentation mask dự đoán và ground truth $P$ và $G$, việc tính loss gồm các bước sau:\\
+\textbf{Bước 1: Trích xuất Edge Map.}
+\begin{itemize}
+  \item Áp dụng các bộ lọc Sobel lên $P$ và $G$ để thu được $E_P$ và $E_G$.
+\end{itemize}
+\textbf{Bước 2: Tính Directed Hausdorff Distance.}
+\begin{itemize}
+  \item Với mỗi edge pixel trong $E_P$, tìm edge pixel gần nhất trong $E_G$.
+  \item Với mỗi edge pixel trong $E_G$, tìm edge pixel gần nhất trong $E_P$.
+  \item Tính các khoảng cách cực tiểu trung bình theo cả hai hướng.
+\end{itemize}
+\end{algorithm}
+
+Mặc dù việc trích xuất cạnh dựa trên Sobel cung cấp một cách đơn giản và dễ diễn giải để xấp xỉ Hausdorff distance, nó mắc các hạn chế chính: phép tính không khả vi (non-differentiable), nhạy với các dịch chuyển pixel nhỏ và tốn kém về mặt tính toán do phải so sánh nearest-neighbor theo từng cặp giữa các edge pixel, dẫn đến độ phức tạp thời gian $O(n \times m)$. Để khắc phục những vấn đề này, chúng tôi áp dụng một công thức thay thế sử dụng Euclidean Distance Transform (EDT). Thay vì dựa vào việc ghép cạnh tường minh, EDT tạo ra các distance map giá trị liên tục, cho phép xấp xỉ hiệu quả và hoàn toàn khả vi các directed Hausdorff distance. Cách tiếp cận này không chỉ tương thích với tối ưu hóa dựa trên gradient mà còn giảm đáng kể chi phí tính toán thông qua các phép toán thời gian tuyến tính. Quy trình tính boundary-guided loss function được trình bày chi tiết ở Thuật toán~\ref{alg:edt}.
+
+Cách tiếp cận này không đòi hỏi phát hiện cạnh tường minh mà tính trực tiếp các distance map liên tục từ các segmentation mask nhị phân. Cho predicted mask $P \in \{0,1\}^{H \times W}$ và ground truth mask $G \in \{0,1\}^{H \times W}$, chúng tôi định nghĩa như sau:
+\begin{itemize}
+  \item $D_G = \EDT(1 - G)$: một distance map biểu diễn khoảng cách từ mỗi background pixel đến foreground pixel gần nhất trong $G$.
+  \item $D_P = \EDT(1 - P)$: tương tự, khoảng cách từ mỗi background pixel đến foreground pixel gần nhất trong $P$.
+\end{itemize}
+Các directed distance từ $P$ đến $G$ và từ $G$ đến $P$ được tính như sau:
+\begin{equation}
+d(P \to G) = \frac{1}{|P|} \sum_{p \in P} D_G(p) \quad \text{và} \quad d(G \to P) = \frac{1}{|G|} \sum_{g \in G} D_P(g)
+\end{equation}
+trong đó $P$ và $G$ lần lượt ký hiệu tập các foreground pixel trong predicted mask và ground truth mask. $D_G(p)$ là giá trị EDT từ pixel $p \in P$ đến pixel gần nhất trong $G$, và ngược lại. Hausdorff loss dựa trên EDT đối xứng cuối cùng được định nghĩa như sau:
+\begin{equation}
+\loss{EDT\text{-}Hausdorff} = d(P \to G) + d(G \to P)
+\end{equation}
+
+\begin{algorithm}[tbp]
+\caption{Tính Hausdorff Loss sử dụng EDT}\label{alg:edt}
+\small
+\textbf{Input:} Predicted mask nhị phân $P \in \{0,1\}^{H \times W}$\\
+\phantom{\textbf{Input:}} Ground truth mask nhị phân $G \in \{0,1\}^{H \times W}$\\
+\textbf{Output:} Giá trị loss dựa trên Hausdorff $\loss{EDT\text{-}Hausdorff}$\\
+\textbf{Bước 1:} Tính distance transform từ ground truth.
+\begin{equation}
+D_G = \EDT(1 - G)
+\end{equation}
+\textbf{Bước 2:} Tính distance transform từ prediction.
+\begin{equation}
+D_P = \EDT(1 - P)
+\end{equation}
+\textbf{Bước 3:} Tính các directed distance.
+\begin{equation}
+\begin{gathered}
+d_{PG} = \mathrm{mean}(D_G[p]), \;\; \forall p \in P \\
+d_{GP} = \mathrm{mean}(D_P[g]), \;\; \forall g \in G
+\end{gathered}
+\end{equation}
+\textbf{Bước 4:} Tính loss cuối cùng.
+\begin{equation}
+\loss{EDT\text{-}Hausdorff} = d_{PG} + d_{GP}
+\end{equation}
+\end{algorithm}
+
+% ------------------------------------------------------------ 2.6
+\subsection{Thiết lập thực nghiệm (Experimental Setup)}\label{sec:setup}
+
+\subsubsection{Các metric đánh giá}
+
+Đánh giá các mô hình segmentation đòi hỏi các độ đo phù hợp và có ý nghĩa để phản ánh hiệu năng một cách công bằng. Chúng tôi sử dụng các metric Dice score, Intersection over Union (IoU), sensitivity, specificity và Miss Rate trong bài toán segmentation lung nodule trên CT nhằm cung cấp bức tranh đầy đủ về điểm mạnh của mô hình. Các metric được suy ra từ các giá trị của confusion matrix: true positive (TP), true negative (TN), false positive (FP) và false negative (FN). TP biểu thị các pixel của pulmonary nodule được segmentation chính xác; TN biểu thị các pixel được phân loại chính xác là non-nodule; FP biểu diễn các pixel bị phân loại sai là nodule, thể hiện over-segmentation; và FN biểu diễn số lượng pixel nodule bị mô hình bỏ sót, thể hiện under-segmentation.
+
+Dice score được ưa chuộng vì nó đánh giá trực tiếp chất lượng segmentation bằng cách xét mức độ chồng lấp.
+\begin{equation}
+\mathrm{Dice} = \frac{2 \times TP}{(2 \times TP + FN + FP)}
+\end{equation}
+Intersection over Union (IoU) là một metric điển hình dùng để đánh giá độ chồng lấp giữa vùng segmentation dự đoán và vùng thực. Trong công thức IoU, trọng số của TP không được nhân đôi, khiến metric này cân bằng giữa FP và FN, và phù hợp hơn để đánh giá độ chính xác tổng thể trong các bài toán có lỗi dư thừa (FP) hoặc lỗi bỏ sót (FN).
+\begin{equation}
+\mathrm{IoU} = \frac{TP}{(TP + FN + FP)}
+\end{equation}
+Sensitivity, còn gọi là true positive rate (TPR) hay recall, định lượng khả năng của mô hình trong việc nhận diện chính xác các giá trị true positive (TP). Trong lĩnh vực segmentation ảnh lung nodule, metric này cho biết hiệu quả của mô hình trong việc nhận diện các lung nodule thực.
+\begin{equation}
+\mathrm{Sensitivity} = \frac{TP}{(TP + FN)}
+\end{equation}
+Miss Rate, thường được gọi là false negative rate (FNR), cho biết tỷ lệ phần trăm lung nodule mà mô hình không nhận diện được. Miss Rate cao cho thấy mô hình không phát hiện được nhiều lung nodule, điều này gây ra những rủi ro đáng kể trong y khoa, vì các lung nodule bị bỏ sót có thể dẫn đến chẩn đoán chậm trễ hoặc sai lệch.
+\begin{equation}
+\mathrm{Miss\ Rate} = \frac{FN}{(TP + FN)}
+\end{equation}
+Specificity biểu thị tỷ lệ các vùng không phải lung nodule (true negative) được mô hình nhận diện chính xác, bảo đảm không xuất hiện false positive khi các vùng bình thường trong ảnh bị nhận nhầm là bất thường. Điều này có ý nghĩa trong chăm sóc sức khỏe vì false positive có thể dẫn đến các xét nghiệm không cần thiết và gây lo lắng không đáng có cho bệnh nhân.
+\begin{equation}
+\mathrm{Specificity} = \frac{TN}{(TN + FP)}
+\end{equation}
+
+\subsubsection{Các dataset}
+
+Để đánh giá hiệu quả của phương pháp đề xuất, chúng tôi tiến hành thực nghiệm trên ba dataset: LIDC-IDRI (Lung Image Database Consortium and Image Database Resource Initiative) \cite{r13}; LUNA16 (Lung Nodule Analysis 2016) \cite{r14}; và một dataset lâm sàng nội bộ (MEF-PN35) được thu thập từ Department of Diagnostic Imaging tại University Medical Center Ho Chi Minh City, Vietnam. Các dataset này cung cấp một benchmark toàn diện để phát triển và đánh giá các mô hình deep learning trong lung nodule segmentation. Đặc điểm của các dataset được tóm tắt trong Bảng~\ref{tab:datasets}.
+
+\begin{table}[H]
+\caption{Số lượng mẫu train và test trong các dataset LUNA16, LIDC và MEF-PN35.}\label{tab:datasets}
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Dataset} & \textbf{Train} & \textbf{Test} \\
+\midrule
+LIDC-IDRI & 13.928 & 1.200 \\
+LUNA16 & 9.800 & 1.200 \\
+MEF-PN35 & & 804 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Thiết kế thực nghiệm}
+
+Trong mục này, chúng tôi mô tả chi tiết các quy trình thực nghiệm được tiến hành nhằm đánh giá toàn diện tính hiệu quả và độ vững của mô hình CAAF-ResUNet đề xuất cho lung nodule segmentation. Các mô hình segmentation được triển khai bằng framework PyTorch phiên bản 1.8.0 và được huấn luyện trên GPU NVIDIA A100 thông qua Google Colab Pro+. Quá trình huấn luyện sử dụng AdamW optimizer với learning rate ban đầu là 0.0001, bảo đảm xử lý weight decay tốt hơn và ngăn learning rate suy giảm về không. Một StepLR scheduler được áp dụng, giảm learning rate theo hệ số 0.1 sau mỗi 30 epoch để ổn định quá trình huấn luyện.
+
+\textbf{Thực nghiệm 1: So sánh các Boundary-Aware Loss Function}\\
+Thực nghiệm này so sánh ba cấu hình boundary-aware loss -- Dice score kết hợp với Sobel, Laplacian hoặc Hausdorff loss -- để đánh giá tác động của chúng lên độ chính xác segmentation. Được đánh giá trên các dataset LUNA16 và LIDC-IDRI bằng Dice score, IoU, sensitivity, specificity và Miss Rate, kết quả cho thấy loss dựa trên Hausdorff có độ bám boundary vượt trội và giảm hiệu quả false negative.
+
+\textbf{Thực nghiệm 2: Hiệu quả của Adaptive Attention Controller (AAC)}\\
+Thực nghiệm này khảo sát tác động của Adaptive Attention Controller (AAC) lên hiệu năng segmentation bằng cách so sánh hai cấu hình mô hình: một cấu hình dùng AAC để điều biến động các attention weight, và cấu hình còn lại dùng các attention weight cố định đặt $w_1 = w_2 = 0.5$. Phép so sánh này nhằm cô lập hiệu quả của cơ chế attention thích nghi so với tĩnh trong feature fusion.
+
+Cả hai mô hình đều dùng cùng backbone encoder--decoder. Khác biệt then chốt nằm ở cơ chế attention fusion: thích nghi so với tĩnh. Đánh giá được tiến hành trên dataset LIDC-IDRI cho thấy AAC mang lại các cải thiện hiệu năng nhất quán, đặc biệt ở Dice score và Miss Rate, nhờ điều chỉnh một cách thích nghi các đóng góp attention theo hình thái nodule.
+
+\textbf{Thực nghiệm 3: Kiểm chứng lâm sàng trên dữ liệu CT thực tế}\\
+Để đánh giá khả năng ứng dụng lâm sàng, mô hình được kiểm chứng trên MEF-PN35 -- một dataset thực tế gồm 804 slice CT từ 35 bệnh nhân với các hình thái nodule đa dạng. Hiệu năng được đánh giá bằng Dice score, sensitivity, specificity và Miss Rate. Ngoài ra, các visualization Grad-CAM được sử dụng để diễn giải tính nhất quán của attention, cung cấp những hiểu biết định tính về sự tập trung của mô hình vào các vùng tổn thương trong các kịch bản lâm sàng thực tế.
