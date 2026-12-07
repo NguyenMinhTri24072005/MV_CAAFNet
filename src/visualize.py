@@ -132,7 +132,8 @@ def plot_dotplot(run_dirs: list[Path], out_dir: Path, split: str, ckpt: str) -> 
         ax.set_ylim(-2, 102)
         ax.set_xlabel("patch (sắp theo patient_id, patch_id)")
         ax.set_ylabel("Dice (%)")
-        ax.set_title(f"Figure 3 — {run_label(rd)} [{split}, {ckpt}] mean {dice.mean():.2f}%, < 80%: {int(low.sum())}/{len(dice)}")
+        ax.set_title(f"Figure 3 — {run_label(rd)} [{split}, {ckpt}] mean {dice.mean():.2f}%, < 80%: {int(low.sum())}/{len(dice)}",
+                     fontsize=9.5)
         ax.legend(fontsize=8, loc="lower left")
         path = out_dir / f"fig3_dotplot_{_slug(run_label(rd))}_{split}_{ckpt}.png"
         fig.tight_layout()
@@ -189,7 +190,7 @@ def plot_weights(run_dirs: list[Path], out_dir: Path, split: str, ckpt: str) -> 
         ax.hist(w2[np.isfinite(w2)], bins=bins, alpha=0.7, label=f"w2 (CA) mean {np.nanmean(w2):.3f}")
         ax.set_xlabel("trọng số")
         ax.set_ylabel("số patch")
-        ax.set_title(f"Phân bố w1/w2 — {run_label(rd)} [{split}, {ckpt}]")
+        ax.set_title(f"Phân bố w1/w2 — {run_label(rd)} [{split}, {ckpt}]", fontsize=9.5)
         ax.legend(fontsize=8)
         path = out_dir / f"weights_{_slug(run_label(rd))}_{split}_{ckpt}.png"
         fig.tight_layout()

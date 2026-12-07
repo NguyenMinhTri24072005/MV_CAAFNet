@@ -404,7 +404,7 @@ Mọi notebook đều tự đủ; **cell đầu tiên luôn là cell tham số**
 | `01_colab_preprocess.ipynb` | Local CLI *(hoặc Colab CPU)* | `preprocess_lidc`, `preprocess_luna16`, `make_splits`, `pack_h5` | Tiền xử lý (resume theo `_DONE`), chia tập `patient` 0% rò rỉ, đóng gói `.h5` + SHA-256 + vẽ lưới 32 patch |
 | `10_colab_train.ipynb` | **Colab GPU `L4` / `T4`** (Standard RAM) | `pytest`, `src.train` | Chạy `pytest` đầy đủ, đo tham số/VRAM/EDT, smoke test 11 configs, `--overfit-steps`, train đơn lẻ hoặc `RUN_QUEUE`, `--resume` |
 | `11_colab_evaluate.ipynb` | **Colab GPU `T4` / `L4`** (Standard RAM) | `src.evaluate` | Đánh giá 1, nhiều run hoặc `"ALL"`, lặp qua `CKPTS` (`["last", "best"]`) |
-| `12_colab_stats_figures.ipynb` | **Colab GPU `T4` / `L4`** (Standard RAM) | `src.report`, `src.stats_test`, `src.visualize` | Sinh bảng Markdown, kiểm định t-test + Wilcoxon, lọc ứng viên C1–C5, vẽ Figure 2/3, `diffmap`, `gradcam`, `weights` |
+| `12_colab_stats_figures.ipynb` | **Colab GPU `T4` / `L4`** (Standard RAM) | `src.report`, `src.stats_test`, `src.visualize` | Sinh bảng Markdown (kể cả `sensitivity.md`), kiểm định t-test + Wilcoxon (chặn cặp khác tập dữ liệu / khác tập test S1), lọc ứng viên C1–C5 **riêng từng nhóm** `luna16` / `lidc` / `luna16_s1` (176 `patch_id` trùng tên giữa test LUNA16 và LIDC), vẽ `dotplot`, `diffmap`, `gradcam`, `weights` theo nhóm với đúng `.h5` (`processed` hoặc `processed_s1_slice`) và Figure 2 gộp LUNA16 + LIDC bằng **một** lệnh `--kind loss` (`VIZ_LOSS_RUN_DIRS`) — một lần *Run all* |
 
 ### Cell tham số đầy đủ (ánh xạ 1-1 tới Phụ lục A)
 
@@ -517,26 +517,47 @@ BRANCH = "main"
 DRIVE_ROOT = "/content/drive/MyDrive/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/MV_CAAFNet"
 DRIVE_DATA_SUBDIR = "data/processed"
 LOCAL_DATA_DIR = "/content/processed"  # --data-dir
+DRIVE_DATA_SUBDIR_S1 = "data/processed_s1_slice"   # .h5 riêng của run S1 (chia theo lát cắt, tập test khác)
+LOCAL_DATA_DIR_S1 = "/content/processed_s1_slice"  # --data-dir cho run có hậu tố S1_RUN_SUFFIX
+S1_RUN_SUFFIX = "__s1-slice"           # run có hậu tố này được chấm trên processed_s1_slice
 EXP_ROOT = f"{DRIVE_ROOT}/experiments" # --exp-root
 OUT_REPORTS_DIR = f"{DRIVE_ROOT}/reports" # --out-dir (tự mirror về D:\GG_1)
 
 REPORT_CKPT = "last"                   # --ckpt
 REPORT_SEED = 42                       # --seed
-INCLUDE_SENSITIVITY = False            # --include-sensitivity
+INCLUDE_SENSITIVITY = True             # --include-sensitivity (sinh sensitivity.md cho các run hậu tố __* của Phase 8C)
 
-STATS_PAIRS = []                       # list (run_a_rel, run_b_rel) -> --a, --b
+STATS_PAIRS = [                        # list (run_a_rel, run_b_rel) -> --a, --b (cùng tập dữ liệu và cùng tập test)
+    ("luna16/caaf_dice_s42", "luna16/pcam_dice_s42"),
+    ("lidc/caaf_dice_s42", "lidc/pcam_dice_s42"),
+    ("lidc/caaf_sobel_s42", "lidc/caaf_dice_s42"),
+    ("lidc/caaf_hausdorff_s42", "lidc/caaf_dice_s42"),
+    ("luna16/caaf_hausdorff_s42__imp-karimi-aug-cos", "luna16/caaf_hausdorff_s42"),
+    ("luna16/caaf_hausdorff_s42__imp-karimi-aug-cos", "luna16/baseline_resunetpp_s42"),
+]
 STATS_METRIC = "dice"                  # --metric
+STATS_OUT_DIR = f"{OUT_REPORTS_DIR}/stats"  # --out (stats_test: <STATS_OUT_DIR>/<a>__vs__<b>_<metric>.json)
 
 VIZ_KINDS = ["loss", "dotplot", "diffmap", "gradcam", "weights"] # --kind
 VIZ_RUN_DIRS = [                       # --run-dirs
+    # trộn được LUNA16 + LIDC (+ run S1): notebook tự tách nhóm theo (tập dữ liệu, thư mục .h5) — mục 3
     "luna16/caaf_sobel_s42",
     "luna16/caaf_laplacian_s42",
     "luna16/caaf_hausdorff_s42",
+    "luna16/caaf_hausdorff_s42__imp-karimi-aug-cos",
+    "lidc/caaf_sobel_s42",
+    "lidc/caaf_laplacian_s42",
+    "lidc/caaf_hausdorff_s42",
+]
+VIZ_LOSS_RUN_DIRS = [                  # --run-dirs riêng cho kind "loss" (Figure 2: mỗi loss một hình, LUNA16 + LIDC chung trục); [] = dùng VIZ_RUN_DIRS
+    "luna16/caaf_sobel_s42", "lidc/caaf_sobel_s42",
+    "luna16/caaf_laplacian_s42", "lidc/caaf_laplacian_s42",
+    "luna16/caaf_hausdorff_s42", "lidc/caaf_hausdorff_s42",
 ]
 VIZ_CKPT = "last"                      # --ckpt
 VIZ_SPLIT = "test"                     # --split
-VIZ_DATASET_OVERRIDE = None            # --dataset
-PATCH_IDS = []                         # --patch-ids (chọn sau cell lọc ứng viên C1–C5 từ patches.csv)
+VIZ_DATASET_OVERRIDE = None            # --dataset (chỉ đặt khi mọi run cùng một tập; None = đọc config_resolved.yaml)
+PATCH_IDS = {}                         # --patch-ids: {} = gợi ý C1–C5 riêng từng nhóm; {"luna16": [...], "lidc": [...], "luna16_s1": [...]}; list = áp cho mọi nhóm
 GRADCAM_LAYERS = ["aaf1", "aaf2", "aaf3"] # --layer
 ```
 

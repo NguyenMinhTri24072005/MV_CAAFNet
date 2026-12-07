@@ -1,0 +1,19 @@
+{
+  "metric": "dice",
+  "unit": "%",
+  "n": 1200,
+  "n_used": 1200,
+  "mean_a": 76.43435213404767,
+  "std_a": 20.90980760071904,
+  "mean_b": 75.84781346672955,
+  "std_b": 21.448942219880454,
+  "mean_diff": 0.5865386673181336,
+  "std_diff": 11.081815190736775,
+  "t": 1.8334808060108125,
+  "p": 0.06697888061377608,
+  "wilcoxon_stat": 313042.0,
+  "wilcoxon_p": 0.09214918166135061,
+  "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+  "a": "/content/drive/MyDrive/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/MV_CAAFNet/experiments/lidc/caaf_dice_s42/eval_test_last/per_patch_metrics.csv",
+  "b": "/content/drive/MyDrive/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/MV_CAAFNet/experiments/lidc/pcam_dice_s42/eval_test_last/per_patch_metrics.csv"
+}
