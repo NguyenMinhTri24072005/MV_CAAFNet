@@ -6,7 +6,7 @@
 | Học phần | Niên luận ngành Khoa học máy tính (`CT208E`) — Trường CNTT&TT, Đại học Cần Thơ |
 | Đặc tả kỹ thuật | `docs/PLANNING/SPECS.md` (**v3.2** — ánh xạ 1-1 theo từng Phase + Phụ lục A, B, C) |
 | Sổ điểm mù kỹ thuật | `docs/PLANNING/OPEN_ISSUES.md` (**v3.0** — gồm `A*–G*` và **9 điểm mù mới `N1–N9`**) |
-| Phiên bản | **v3.3 — 2026-11-30** (bổ sung **hệ thống Checklist `[ ]` / `[x]` toàn dự án** & **Quy chế bắt buộc Mô hình Review trực tiếp tick `[x]` sau khi Audit + xác nhận fix lỗi đạt 100%**; quản lý môi trường bằng **`uv 0.13.9`**; phân vai **`Gemini 4 Carbon / Neon / Hydrogen`** & **`Claude Opus 5.5 / Sonnet 5.5`** kèm **12 Prompt chuẩn copy-paste**) |
+| Phiên bản | **v3.7 — 2026-12-08**: chia Phase 11–14 thành **chặng A** (bản chạy được cục bộ + đánh giá lâm sàng: `CP-10` → `CP-11` → `CP-12` → `CP-13A`), **chặng B** (triển khai từ GHCR + vòng đời mô hình: `CP-13B` → `CP-14`) và **chặng C** (mở rộng tùy chọn `M1–M8`, không chặn cổng); tách `CP-13` thành `CP-13A` / `CP-13B`, thêm `Prompt 13-W2`. **v3.6 — 2026-12-08**: sửa Phase 11–14 theo phản biện của `Gemini 4 Neon` — chỉ xuất bundle cho danh sách rút gọn sau `CP-10`, thêm `Prompt 14-W1`, đưa hàng `CP-10` về sau `CP-9` trong bảng §3.3 và sơ đồ; chi tiết kỹ thuật (1 tiến trình backend, `model-validate` theo loại URI, suy luận theo lô có trần RAM) ở `SPECS.md` v3.5. **v3.5 — 2026-12-08**: thêm **Phase 11–14** — lõi suy luận & model bundle (đánh giá click end-to-end như người dùng, notebook `20_user_inference`), ứng dụng **FastAPI + Next.js**, DevOps **Docker / compose / GitHub Actions / GHCR**, vòng đời cập nhật mô hình (registry, tiêu chí thăng hạng, khôi phục) với các cổng `CP-11` → `CP-14` (đặc tả `SPECS.md` Phase 11–14, điểm mù `OPEN_ISSUES.md` Mục I4). **v3.4 — 2026-12-08**: sau khi chốt `CP-9`, mở **Phase 10 — Kiểm định lâm sàng ngoại viện trên NSCLC-Radiogenomics** (66 BN / 1.073 lát, chỉ suy luận; đặc tả ở `SPECS.md` Phase 10, điểm mù `X1–X8` ở `OPEN_ISSUES.md` Mục I3) với Cổng `CP-10`. **v3.3 — 2026-11-30** (bổ sung **hệ thống Checklist `[ ]` / `[x]` toàn dự án** & **Quy chế bắt buộc Mô hình Review trực tiếp tick `[x]` sau khi Audit + xác nhận fix lỗi đạt 100%**; quản lý môi trường bằng **`uv 0.13.9`**; phân vai **`Gemini 4 Carbon / Neon / Hydrogen`** & **`Claude Opus 5.5 / Sonnet 5.5`** kèm **12 Prompt chuẩn copy-paste**) |
 
 ---
 
@@ -54,6 +54,8 @@ Hiện trạng thực tế của kho mã nguồn tại ổ SSD `E:\COMPUTER SCIE
 | **Phase 8B** | **Hoàn tất LIDC-IDRI** (5 run chính + 3 run Table 6 LIDC = 8 run × 100 ep) | **Colab `L4`** (`RUN_QUEUE`) | 3,5 – 4,5 giờ | **~8,5** | **142,5** |
 | **Phase 8C** | *(Tùy chọn)* **Độ nhạy `S2, S3, S1, S6`** trên LUNA16 | **Colab `L4`** Standard | 1,0 – 1,3 giờ | **~2,5** | **140,0** |
 | **Phase 9** | Evaluate `"ALL"`, Paired t-test, xuất Table 5–7, Figure 2–3, C1–C5 Diffmap + Grad-CAM | **Colab `T4` / `L4`** | 30 – 45 phút | **~1,2** | **138,8** |
+| **Phase 10** | *(Mở rộng sau `CP-9`)* Suy luận ngoại viện NSCLC-Radiogenomics: 16 run chính + tối đa 21 lượt phụ × 1.073 patch (tiền xử lý & phân tích chạy Local) | **Colab `L4`** Standard | 10 – 20 phút | **~0,3** | — |
+| **Phase 11–14** | *(Sản phẩm)* Xuất bundle ONNX + parity cho danh sách rút gọn ~4–6 ứng viên sau `CP-10` (Colab), phần còn lại (thư viện, API, UI, Docker, CI) chạy Local + GitHub Actions | **Colab `T4`/`L4`** + Local + GitHub Actions | 15 – 30 phút Colab | **~0,5** | — |
 | **Dự phòng** | Biên an toàn khởi tạo phiên / chạy lại nếu cần (~25%) | Colab Pro | — | **~5,2** | **~133,6** |
 | **TỔNG** | **Phục dựng hoàn chỉnh 100% bài báo + Ablation mở rộng** | **Hybrid Local + L4** | **~11 – 14 giờ** | **~21 – 26,5** | **Dư > 133 Units** |
 
@@ -69,7 +71,9 @@ Với thực tế **`E:\` còn trống > 70 GB (SSD)** và **`D:\` còn trống 
 | `data/processed/{luna16,lidc}/` (`{train,val,test}.h5` nén `gzip=4`) | **SSD `E:\`** | **~0,55 GB** (~550 MB) | Bộ chuẩn chính thức để upload lên Google Drive. |
 | `data/processed_s1_slice/` & `processed_s5_jitter/` *(nếu chạy Phase 8C)* | **SSD `E:\`** | **~0,35 GB** (~350 MB) | Chỉ sinh khi chạy thử nghiệm độ nhạy `S1`, `S5`. |
 | Bản tải về toàn bộ `experiments/` (25 runs: `last.pt` ~80MB + `best.pt` ~27MB + `preds.npz` ~5MB) + `reports/` | **SSD `E:\`** *(sao lưu thêm 1 bản sang **HDD `D:\`**)* | **~3,00 GB** (~3,0 GB) | Tải từ Drive về máy ở Phase 9 để lưu trữ vĩnh viễn phục vụ bảo vệ Niên luận. |
-| **TỔNG CỘNG ĐỈNH TOÀN DỰ ÁN TRÊN SSD `E:\`** | **SSD `E:\`** | **~4,39 GB / > 70 GB** | **Sau khi xong toàn bộ dự án, ổ SSD `E:\` vẫn còn trống > 65 GB; ổ `D:\` chỉ đọc tuần tự và còn nguyên > 267 GB!** |
+| `data/NSCLC-Radiogenomics/{CT,SEG}` + `data/{interim,processed}/nsclc/` *(Phase 10)* | **SSD `E:\`** | **~9,6 GB** (đo thực tế: 66 chuỗi CT + 144 SEG; interim/`.h5` < 0,05 GB) | Dữ liệu ngoại viện 66 BN; có thể xóa `CT/` sau khi đã có `test.h5` và tải lại bằng `tools/download_external_nsclc.py`. |
+| `models/` (bundle: ONNX ~27 MB + `weights.pt` ~27 MB mỗi mô hình) + `app/frontend/node_modules` + image Docker cục bộ *(Phase 11–14)* | **SSD `E:\`** | **~5 GB** (≈ 0,3 GB bundle cho ~4–6 ứng viên, mỗi bundle ~50 MB; ~1 GB `node_modules`; ~3 GB image/cache Docker Desktop) | Bundle không commit vào git; sao lưu lên Drive. |
+| **TỔNG CỘNG ĐỈNH TOÀN DỰ ÁN TRÊN SSD `E:\`** | **SSD `E:\`** | **~4,39 GB (+ ~9,6 GB Phase 10 + ~5 GB Phase 11–14 ≈ 19 GB) / > 70 GB** | **Sau khi xong toàn bộ dự án, ổ SSD `E:\` vẫn còn trống > 50 GB (kể cả Phase 10–14); ổ `D:\` chỉ đọc tuần tự và còn nguyên > 267 GB!** |
 
 ---
 
@@ -87,11 +91,11 @@ Với thực tế **`E:\` còn trống > 70 GB (SSD)** và **`D:\` còn trống 
 
 | Mô hình chính xác | Mức `Effort` | Nơi gọi | Vai trò chuyên trách & Thẩm quyền Tick `[x]` trong `PLAN.md` |
 |---|---|---|---|
-| **`Claude Opus 5.5`** | **`High`** *(khi sửa kiến trúc / phản biện sâu)* hoặc **`Medium`** | Claude Code *(hoặc Antigravity)* | **Lead Code Worker** (`Phase 0B.1–0B.6`, vá lỗi khó `Phase 6-FIX`) **& Independent Mathematical / Numerical Auditor** — chịu trách nhiệm Audit & **trực tiếp tick `[x]`** tại Cổng **`CP-7`** và Cổng Nghiệm thu Cuối cùng **`CP-9`**. |
-| **`Claude Sonnet 5.5`** | **`Medium`** | Claude Code *(hoặc Antigravity)* | **Test & Tooling Worker** (`Phase 0B.7`, `Phase 9.4`) **& Config Cross-Reviewer** — kiểm tra chéo đề xuất của Gemini với code thực tế, cập nhật `configs/data.yaml` và **trực tiếp tick `[x]`** tại Cổng **`CP-1`**. |
-| **`Gemini 4 Carbon`** | **`High`** *(cổng kiểm toán chính)* hoặc **`Medium`** | Antigravity IDE | **Chief Scientific & Multimodal Auditor / Cross-Model Code Reviewer** — chịu trách nhiệm Audit độc lập, kiểm tra lại bản vá (nếu có) và **trực tiếp tick `[x]`** tại các Cổng **`CP-0B`**, **`CP-5A`**, **`CP-5B`** và các mục kiểm toán hình ảnh **`9.1–9.3`**. |
-| **`Gemini 4 Neon`** *(hoặc `Orchestrator: Gemini 4 Neon High`)* | **`Medium`** / **`High`** | Antigravity IDE | **Integration GPU Auditor & Sensitivity Strategist** — chịu trách nhiệm Audit kết quả kiểm thử GPU, VRAM, tốc độ EDT & Overfit và **trực tiếp tick `[x]`** tại Cổng **`CP-6`** và mục hoạch định **`8C.1`**. |
-| **`Gemini 4 Hydrogen`** | **`Medium`** | Antigravity IDE | **Fast Sanity & Run-Queue Auditor** *(thay cho Flash 3.8 sắp gỡ)* — kiểm toán nhanh log nháp `5A.1` và sức khỏe từng phiên `RUN_QUEUE`, **trực tiếp tick `[x]`** cho từng run hoàn thành ở **`CP-8A`**, **`CP-8B`**, **`CP-8C`**. |
+| **`Claude Opus 5.5`** | **`High`** *(khi sửa kiến trúc / phản biện sâu)* hoặc **`Medium`** | Claude Code *(hoặc Antigravity)* | **Lead Code Worker** (`Phase 0B.1–0B.6`, vá lỗi khó `Phase 6-FIX`) **& Independent Mathematical / Numerical Auditor** — chịu trách nhiệm Audit & **trực tiếp tick `[x]`** tại Cổng **`CP-7`** và Cổng Nghiệm thu Cuối cùng **`CP-9`**. Ở Phase 11–14 là **Lead Worker** cho `src/export_bundle.py`, thư viện `caafseg`, backend FastAPI, Docker/compose/CI và `evaluate_bundle` — không tick các cổng `CP-11` → `CP-14`. Ở Phase 10 là **Worker viết code + tests** (`preprocess_nsclc`, `evaluate_external`, `external_report`, `test_external.py`) nên **không** tick mục nào của Phase 10. |
+| **`Claude Sonnet 5.5`** | **`Medium`** | Claude Code *(hoặc Antigravity)* | **Test & Tooling Worker** (`Phase 0B.7`, `Phase 9.4`) **& Config Cross-Reviewer** — kiểm tra chéo đề xuất của Gemini với code thực tế, cập nhật `configs/data.yaml` và **trực tiếp tick `[x]`** tại Cổng **`CP-1`**. Ở Phase 10 viết mục Kiểm định ngoại viện trong `README.md` (`Prompt 10-W2`), không tick. Ở Phase 12–13 là **Worker frontend Next.js**, test vitest/Playwright và tài liệu `RUNBOOK.md`, không tick. |
+| **`Gemini 4 Carbon`** | **`High`** *(cổng kiểm toán chính)* hoặc **`Medium`** | Antigravity IDE | **Chief Scientific & Multimodal Auditor / Cross-Model Code Reviewer** — chịu trách nhiệm Audit độc lập, kiểm tra lại bản vá (nếu có) và **trực tiếp tick `[x]`** tại các Cổng **`CP-0B`**, **`CP-5A`**, **`CP-5B`** và các mục kiểm toán hình ảnh **`9.1–9.3`**; ở Phase 10 tick **`10.1`, `10.2`, `10.3`, `10.5`** và chốt Cổng **`CP-10`**; ở Phase 11–14 tick `11.5`, `11.6`, `12.x`, `14.x` và chốt **`CP-11`**, **`CP-12`**, **`CP-14`**. |
+| **`Gemini 4 Neon`** *(hoặc `Orchestrator: Gemini 4 Neon High`)* | **`Medium`** / **`High`** | Antigravity IDE | **Integration GPU Auditor & Sensitivity Strategist** — chịu trách nhiệm Audit kết quả kiểm thử GPU, VRAM, tốc độ EDT & Overfit và **trực tiếp tick `[x]`** tại Cổng **`CP-6`** và mục hoạch định **`8C.1`**; ở Phase 11–13 tick `11.1–11.4` (parity, golden test, độ trễ) và `13.x`, chốt **`CP-13A` / `CP-13B`** (DevOps, bảo mật, SLO). |
+| **`Gemini 4 Hydrogen`** | **`Medium`** | Antigravity IDE | **Fast Sanity & Run-Queue Auditor** *(thay cho Flash 3.8 sắp gỡ)* — kiểm toán nhanh log nháp `5A.1` và sức khỏe từng phiên `RUN_QUEUE`, **trực tiếp tick `[x]`** cho từng run hoàn thành ở **`CP-8A`**, **`CP-8B`**, **`CP-8C`**; ở Phase 10 soát log suy luận ngoại viện và tick **`10.4`** (`Prompt 10-C1`). |
 | **`Sinh viên` (Bạn)** | — | Terminal `uv` + Colab Pro | **Project Owner, Operator & Final Gate Approver** — chạy lệnh `uv run` trên Local (`D:\` $\to$ `E:\`), quản lý `git commit/push`, upload `.h5`, bấm chạy Colab `L4/T4` và giám sát việc tick `[x]` của các mô hình Review. |
 
 ### 3.3 Quy chế Bắt buộc về Đánh dấu Hoàn thành (`[ ]` $\to$ `[x]`)
@@ -120,10 +124,16 @@ Với thực tế **`E:\` còn trống > 70 GB (SSD)** và **`D:\` còn trống 
 | **`CP-8B`** (Phase 8B) | `Sinh viên` (2 phiên `RUN_QUEUE` LIDC trên Colab L4) | **`Gemini 4 Hydrogen` (`Effort: Medium`)** — tick từng run trong 8 run LIDC-IDRI & chốt `CP-8B` |
 | **`CP-8C`** (Phase 8C) | `Gemini 4 Neon` (Chọn gói) + `Sinh viên` (Chạy Colab L4) | **`Gemini 4 Neon` (`Effort: High`)** (tick `8C.1`) & **`Gemini 4 Hydrogen` (`Effort: Medium`)** (tick `8C.2` & `CP-8C`) |
 | **`CP-9`** (Phase 9) | `Sinh viên` + `Gemini 4 Carbon` (Soi hình) + `Claude Sonnet 5.5` (`README.md`) | **`Gemini 4 Carbon` (`Effort: High`)** (tick `9.1–9.3`) & **`Claude Opus 5.5` (`Effort: Medium`)** (Audit số học cuối, tick `9.4` & chốt **`CP-9`**) |
+| **`CP-10`** (Phase 10) | `Claude Opus 5.5` (Code + tests `10.2–10.5`) + `Claude Sonnet 5.5` (`README.md`) + `Sinh viên` (Chạy Local & Colab L4) | **`Gemini 4 Carbon` (`Effort: High`)** (tick `10.1`, `10.2`, `10.3`, `10.5` & chốt **`CP-10`**) & **`Gemini 4 Hydrogen` (`Effort: Medium`)** (tick `10.4`). `Claude Opus 5.5` là tác giả code Phase 10 nên **không** tick mục nào của Phase 10. |
+| **`CP-11`** (Phase 11, chặng A) | `Claude Opus 5.5` (export + `caafseg` + golden tests) + `Sinh viên` (Colab export, chạy `click_eval`) | **`Gemini 4 Neon` (`High`)** (tick `11.1–11.4`) & **`Gemini 4 Carbon` (`High`)** (tick `11.5`, `11.6` & chốt **`CP-11`**) |
+| **`CP-12`** (Phase 12, chặng A) | `Claude Opus 5.5` (backend) + `Claude Sonnet 5.5` (frontend + tests) | **`Gemini 4 Carbon` (`High`)** — soát API, ảnh chụp giao diện từng bước, tiếng Việt, cảnh báo mục đích sử dụng, chốt **`CP-12`** |
+| **`CP-13A`** (Phase 13, chặng A) | `Claude Opus 5.5` (Dockerfile, `compose.yaml`, `ci.yml`) + `Sinh viên` (Docker Desktop) | **`Gemini 4 Neon` (`High`)** — `docker compose up` cục bộ, `ci.yml` xanh kèm e2e, bảo mật tối thiểu, chốt **`CP-13A`** (kết thúc chặng A) |
+| **`CP-13B`** (Phase 13, chặng B) | `Claude Opus 5.5` (`compose.prod.yaml`, `release.yml`, Trivy/SBOM) + `Claude Sonnet 5.5` (`RUNBOOK.md`) + `Sinh viên` (máy đích) | **`Gemini 4 Neon` (`High`)** — image GHCR, quét lỗ hổng, SLO p95 trên máy đích, diễn tập nâng cấp/khôi phục, chốt **`CP-13B`** |
+| **`CP-14`** (Phase 14, chặng B) | `Claude Opus 5.5` (`evaluate_bundle`, `model-validate.yml`) + `Sinh viên` (diễn tập thăng hạng) | **`Gemini 4 Carbon` (`High`)** — đối soát `promotion_report.md`, diễn tập thăng hạng + khôi phục không build lại image, chốt **`CP-14`** |
 
 ---
 
-## 4. Kế hoạch Chi tiết, Checklist Hoàn thành & Bộ 12 Prompt Chuẩn Copy-Paste
+## 4. Kế hoạch Chi tiết, Checklist Hoàn thành & Bộ Prompt Chuẩn Copy-Paste (12 prompt Phase 0B–9 + 5 prompt Phase 10 + 10 prompt Phase 11–14)
 
 ---
 
@@ -477,6 +487,208 @@ Với thực tế **`E:\` còn trống > 70 GB (SSD)** và **`D:\` còn trống 
 
 ---
 
+### Phase 10 — Kiểm định Lâm sàng Ngoại viện trên NSCLC-Radiogenomics (Local `uv` + Colab GPU `L4`)
+
+> Mở rộng ngoài bài báo, thực hiện sau khi đã chốt `CP-9`. **Chỉ suy luận** bằng các checkpoint đã ký (không huấn luyện lại, ngưỡng 0,5, `ckpt = last`); tiêu chí chọn ca đã chốt và niêm phong SHA-256 **trước** khi chạy mô hình; không sửa mã đóng băng `v3.3-phase8-freeze`, chỉ thêm tệp mới. Đặc tả đầy đủ: `SPECS.md` Phase 10; điểm mù & quyết định: `OPEN_ISSUES.md` Mục I3 (`X1–X8`).
+
+| Mã việc | Nội dung thực hiện | Chạy / Soạn thảo (`Worker`) | Audit & Trực tiếp Tick `[x]` (`Reviewer`) |
+|---|---|---|---|
+| **10.1** | Tải & chọn ca NSCLC-Radiogenomics từ IDC v25 bằng `tools/download_external_nsclc.py` (chỉ CT, 144 SEG người vẽ → 66 BN qua tiêu chí C0–C6), đối chiếu 66/66 chuỗi CT đủ tệp, niêm phong SHA-256 `nsclc_selected.csv`. | `Sinh viên` + `Claude Opus 5.5` (công cụ) | **`Gemini 4 Carbon`** (`High`) |
+| **10.2** | Viết `src/data/preprocess_nsclc.py` + `tests/test_external.py`; chạy Local → `data/interim/nsclc` (1.073 patch), 4 kiểm tra bắt buộc SPECS §10.2, vẽ chồng mặt nạ ≥ 10 ca. | `Claude Opus 5.5` (code + tests) + `Sinh viên` (chạy) | **`Gemini 4 Carbon`** (`High`) soi ảnh QC & số liệu |
+| **10.3** | Ghi `data/splits/nsclc.json`, chạy `pack_h5` → `data/processed/nsclc/test.h5` + `manifest.json`; kiểm tra 0 trùng UID/PatientID với LIDC-IDRI; upload lên Drive. | `Sinh viên` (Local) | **`Gemini 4 Carbon`** (`High`) |
+| **10.4** | Viết `src/evaluate_external.py` + khối notebook `11_colab_evaluate`; chạy 16 run chính (seed 42, `last`) + các lượt phụ (`imp-karimi-aug-cos`, 2 run `S3`, seed 7/123, `best`) trên Colab L4 → `eval_ext-nsclc_<ckpt>/` trong từng run; chép về `experiments/` Local. | `Claude Opus 5.5` (code) + `Sinh viên` (Colab, ~0,3 unit) | **`Gemini 4 Hydrogen`** (`Medium`) tick từng run |
+| **10.5** | Viết `src/external_report.py`; xuất `reports/external/` (bảng chính kèm KTC 95% bootstrap theo BN, Δ so test nội bộ, kiểm định H1 + phụ có Holm, phân tầng, hình, sơ đồ loại trừ, hạn chế); bổ sung mục kết quả ngoại viện vào `README.md`. | `Claude Opus 5.5` (code) + `Claude Sonnet 5.5` (README) | **`Gemini 4 Carbon`** (`High`) đối soát số học & chốt `CP-10` |
+
+#### ✅ Checklist Phase 10 & Cổng Kiểm định Ngoại viện `CP-10` *(`10.4` do `Gemini 4 Hydrogen` tick; `10.1–10.3`, `10.5` & `CP-10` do `Gemini 4 Carbon` tick; Worker không tự tick)*
+- [ ] **`[10.1 — Thu thập & chọn ca]`** 66 BN / 66 chuỗi CT / 1.073 lát dương tính, sơ đồ 144 → 139 → 83 → 66 khớp `nsclc_seg_survey.csv`; 66/66 chuỗi khớp `instanceCount` IDC; SHA-256 `nsclc_selected.csv` = `833ab524…6307` trùng giá trị ghi ở SPECS §10.1. *(Đã chạy xong 2026-12-08, chờ audit.)*
+- [ ] **`[10.2 — Tiền xử lý NSCLC]`** `preprocess_nsclc` chạy sạch (`errors.csv` rỗng), đúng 1.073 patch / 66 BN, 0 mặt nạ bị cắt cụt, đường kính đo lại khớp khảo sát (≤ 0,1 mm), ảnh QC ≥ 10 ca mặt nạ đúng vị trí; `uv run pytest -q` xanh (gồm `test_external.py`).
+- [ ] **`[10.3 — Đóng gói & độc lập dữ liệu]`** `data/processed/nsclc/test.h5` + `verify_manifest == {}`; 0 `SeriesInstanceUID` và 0 `PatientID` trùng LIDC-IDRI/LUNA16; `pack_h5` không bị sửa (nếu phải sửa → đã hỏi chủ dự án và ghi lại).
+- [ ] **`[10.4 — Suy luận ngoại viện]`** 16/16 run chính có `eval_ext-nsclc_last/` (cùng các lượt phụ đã chọn chạy) (`per_patch_metrics.csv` 1.073 dòng, `results.json`, `preds.npz`); `eval_test_*` của mọi run không đổi (đối chiếu SHA-256 với bản sao lưu `D:\BACKUP\MV_CAAFNet`); torch tests trên Colab xanh.
+- [ ] **`[10.5 — Phân tích & báo cáo]`** `reports/external/` đủ bảng chính, `stats/*.json` (H1 + phụ, Holm), phân tầng, hình, sơ đồ loại trừ, mục hạn chế; số trong `README.md` khớp 100% tệp nguồn.
+- [ ] **🔬 CHỐT DUYỆT CỔNG KIỂM ĐỊNH NGOẠI VIỆN `CP-10`** — *Model chịu trách nhiệm Audit & Tick `[x]`:* **`Gemini 4 Carbon` (`Effort: High`)** | *Mã Commit & Ngày ký:* `________________`
+
+#### 📋 Bộ Prompt chuẩn của Phase 10
+
+- **`Prompt 10-W1` — Gửi `Claude Opus 5.5` (`Effort: High`) viết mã Phase 10**:
+  ```text
+  Đọc `docs/PLANNING/SPECS.md` Phase 10 và `docs/PLANNING/OPEN_ISSUES.md` Mục I3. Hãy viết `src/data/preprocess_nsclc.py`, `src/evaluate_external.py`, `src/external_report.py`, `tests/test_external.py`, khối tham số trong `notebooks/11_colab_evaluate.ipynb`, cập nhật `tests/test_notebooks_contract.py` và đồng bộ `SPECS.md` Phụ lục A + Phụ lục B (mục `11_colab_evaluate.ipynb`) đúng đặc tả — hợp đồng 3 chiều `build_parser()` ↔ cell 1 notebook ↔ Phụ lục A/B phải xanh. Chỉ thêm tệp mới, KHÔNG sửa tệp thuộc code freeze `v3.3-phase8-freeze`; nếu bắt buộc phải sửa thì dừng lại và hỏi. Chạy `uv run pytest -q`, chạy `preprocess_nsclc` + `pack_h5` trên Local và báo đủ 4 kiểm tra bắt buộc của SPECS §10.2. KHÔNG tick `[x]` vào `PLAN.md`.
+  ```
+
+- **`Prompt 10-R1` — Gửi `Gemini 4 Carbon` (`Effort: High`) kiểm toán dữ liệu `10.1–10.3`**:
+  ```text
+  Bạn là Chief Scientific Auditor của Phase 10. Kiểm tra: (1) tiêu chí C0–C6 trong SPECS §10.1 có được áp đúng trong `tools/download_external_nsclc.py` và khớp `nsclc_seg_survey.csv` / `nsclc_selected.csv` (SHA-256 phải trùng giá trị niêm phong); (2) `data/interim/nsclc/preprocess_summary.json` đạt đủ 4 kiểm tra §10.2 và mở xem từng ảnh QC trong `reports/external/qc/` xác nhận mặt nạ nằm đúng khối u; (3) `data/processed/nsclc/manifest.json` hợp lệ và 0 trùng UID/PatientID với LIDC-IDRI. Nếu đạt 100%: mở `docs/PLANNING/PLAN.md` tick `[x]` cho `10.1`, `10.2`, `10.3` kèm số liệu thực và ngày; nếu chưa đạt: giữ `[ ]`, liệt kê lỗi kèm prompt sửa.
+  ```
+
+- **`Prompt 10-C1` — Gửi `Gemini 4 Hydrogen` (`Effort: Medium`) soát log suy luận ngoại viện & Tick `[x]` mục `10.4`**:
+  ```text
+  Tôi đã chạy khối `evaluate_external` trong `notebooks/11_colab_evaluate.ipynb` trên Colab L4 và chép các thư mục run về `experiments/{luna16,lidc}/`. Hãy kiểm tra: (1) đủ 16/16 run chính seed 42 có `eval_ext-nsclc_last/` gồm `per_patch_metrics.csv` (đúng 1.073 dòng, 66 `patient_id`), `results.json` (`meta.dataset = "nsclc"`, `meta.ckpt = "last"`, ngưỡng 0,5) và `preds.npz`; liệt kê riêng các lượt phụ đã chạy (`imp-karimi-aug-cos`, `s3-lam-0.2`, `s3-karimi-sq`, seed 7/123, `best`); (2) log Colab không có lỗi, cảnh báo NaN hay OOM, và các test torch xanh; (3) mọi tệp trong `eval_test_*` của các run vẫn khớp SHA-256 với `D:\BACKUP\MV_CAAFNet\experiments` (danh sách `SHA256SUMS.txt`). Nếu đạt 100%: mở `docs/PLANNING/PLAN.md` tick `[x]` mục `10.4` kèm số run thực tế và ngày; nếu chưa: giữ `[ ]` và liệt kê run lỗi kèm cách chạy lại.
+  ```
+
+- **`Prompt 10-W2` — Gửi `Claude Sonnet 5.5` (`Effort: Medium`) viết mục Kiểm định ngoại viện trong `README.md`**:
+  ```text
+  Sau khi `src/external_report.py` đã sinh `reports/external/` (bảng chính, `stats/*.json`, hình, sơ đồ loại trừ), hãy thêm vào `README.md` một mục "Kiểm định lâm sàng ngoại viện (NSCLC-Radiogenomics)" bằng tiếng Việt học thuật: nguồn dữ liệu và tiêu chí C0–C6 (SPECS §10.1, kèm SHA-256 niêm phong), sơ đồ loại trừ 211 → 144 → 139 → 83 → 66, bảng kết quả chép NGUYÊN VĂN từ `reports/external/*.md` (không tự làm tròn), kết quả H1 và các so sánh phụ/khám phá đúng nhãn, phân tầng, và đầy đủ các hạn chế ở SPECS §10.5. Không đổi bất kỳ con số nào của các mục Table 5–7 đã ký ở `CP-9`. KHÔNG tick `[x]` vào `PLAN.md` (`Gemini 4 Carbon` đối soát và chốt `CP-10`).
+  ```
+
+- **`Prompt 10-R2` — Gửi `Gemini 4 Carbon` (`Effort: High`) đối soát kết quả & chốt `CP-10`**:
+  ```text
+  Đối soát từng con số trong `reports/external/*.md`, `reports/external/stats/*.json` và mục ngoại viện của `README.md` với `experiments/{luna16,lidc}/*/eval_ext-nsclc_<ckpt>/`; kiểm tra các lượt phụ/khám phá (`imp-karimi-aug-cos`, `S3`, seed 7/123, `best`) được gắn nhãn đúng và không được trình bày như kết luận chính. Xác nhận: Dice theo bệnh nhân và KTC 95% bootstrap tái lập được với `--boot-seed 2024`; H1 và các so sánh phụ dùng Wilcoxon ghép cặp theo bệnh nhân (n = 66) có hiệu chỉnh Holm; không có run nào dùng ngưỡng khác 0,5 hay checkpoint khác `last` trong phân tích chính; các hạn chế ở SPECS §10.5 được ghi đủ. Nếu đạt 100%: tick `[x]` cho `10.5` và `CP-10` kèm tên model, ngày, mã commit; nếu chưa: giữ `[ ]` và liệt kê lỗi.
+  ```
+
+---
+
+### Phase 11–14 — Từ mô hình nghiên cứu đến sản phẩm triển khai (Local `uv` + Node + Docker Desktop + Colab + GitHub Actions)
+
+> Quyết định của chủ dự án (2026-12-08): **Docker + compose, CI build & push GHCR**; **FastAPI + Next.js/React**; **click vào tâm nốt**; đầu vào **DICOM .zip, NIfTI, MHD**. Đặc tả đầy đủ: `SPECS.md` Phase 11–14; điểm mù & quyết định: `OPEN_ISSUES.md` Mục I4 (`Y1–Y12`). Công cụ nghiên cứu, **không phải thiết bị y tế**.
+>
+> **Thứ tự & phụ thuộc**: code `11.1–11.4` có thể làm song song với Phase 10 (cần `data/processed/nsclc/test.h5` của `10.3` cho golden test NSCLC); trước `CP-10` chỉ xuất bundle dev `baseline_resunetpp` LUNA16, các bundle ứng viên xuất sau `CP-10` (SPECS §11.2); `11.5–11.6` cần `CP-10` (kết quả NSCLC theo bệnh nhân để chọn mô hình). Phase 12 cần thư viện `caafseg` của Phase 11; Phase 13 cần ứng dụng chạy được; Phase 14 cần hạ tầng của Phase 13.
+>
+> **Chia chặng (SPECS §11–14.0b)** — làm tuần tự, không ký cổng chặng sau khi chặng trước chưa xong:
+>
+> | Chặng | Nội dung | Cổng |
+> |---|---|---|
+> | **A — Bản chạy được & đánh giá lâm sàng** (bắt buộc, đủ cho demo và báo cáo) | Phase 10; Phase 11 (xuất NIfTI/JSON/PNG); Phase 12; Phase 13 `13.1–13.3` (Docker, `compose.yaml`, `ci.yml` + e2e, bảo mật tối thiểu) | `CP-10` → `CP-11` → `CP-12` → `CP-13A` |
+> | **B — Triển khai & vòng đời mô hình** (bắt buộc; có thể lùi tới sau bản thảo báo cáo LaTeX) | Phase 13 `13.4–13.7` (GHCR, Trivy/SBOM, SLO trên máy đích, RUNBOOK + diễn tập khôi phục); Phase 14 | `CP-13B` → `CP-14` |
+> | **C — Mở rộng tùy chọn** (không chặn cổng) | `M1–M8` ở bảng cuối mục này | Từng mục, khi mở |
+>
+> **Chuẩn bị máy Local (Sinh viên, một lần)**: `wsl --install` → khởi động lại → cài Docker Desktop (WSL2 backend); cài `pnpm` (`npm i -g pnpm`); Node đã có (v26). Nếu không cài được Docker Desktop thì mọi bước build/kiểm thử image chạy trên GitHub Actions.
+
+#### Phase 11 — Lõi suy luận, Model bundle & Đánh giá lâm sàng theo kịch bản người dùng *(chặng A)*
+
+| Mã việc | Nội dung thực hiện | Chạy / Soạn thảo (`Worker`) | Audit & Tick `[x]` (`Reviewer`) |
+|---|---|---|---|
+| **11.1** | `src/export_bundle.py` + notebook `13_colab_export_bundle.ipynb` + schema `bundle.yaml` / `registry.yaml`; xuất bundle ONNX cho **danh sách rút gọn sau `CP-10`** (run tốt nhất trên NSCLC, các run cách < 1 điểm %, `baseline_resunetpp` cùng tập huấn luyện, `imp-karimi-aug-cos`) cộng một bundle dev `baseline_resunetpp` LUNA16 xuất sớm (`stage: candidate`), parity ONNX ↔ PyTorch đạt (SPECS §11.1–11.2). | `Claude Opus 5.5` (code) + `Sinh viên` (Colab) | **`Gemini 4 Neon`** (`High`) |
+| **11.2** | Thư viện `app/backend/caafseg` (`io`, `preprocess` gọi `src.data.ct_utils`, `runtime` ONNX, `segment` click → mặt nạ 3D, `export` NIfTI/JSON/PNG; DICOM-SEG thuộc `M1`) + test đơn vị (SPECS §11.3). | `Claude Opus 5.5` | **`Gemini 4 Neon`** (`High`) |
+| **11.3** | Golden tests huấn luyện ↔ phục vụ: patch trùng từng bit với `.h5`, `prob` ONNX khớp `preds.npz`, 3 định dạng đầu vào cho cùng mảng HU (SPECS §11.4). | `Claude Opus 5.5` | **`Gemini 4 Neon`** (`High`) |
+| **11.4** | Đo độ trễ CPU (4 vCPU tham chiếu) cho từng bundle ứng viên: ms/patch và RAM đỉnh theo cỡ lô (1, 4, 8, 16) để chốt `MAX_BATCH`, giây/ca 20–40 lát; ghi vào `bundle.yaml.runtime`. | `Sinh viên` + `Claude Opus 5.5` | **`Gemini 4 Neon`** (`High`) |
+| **11.5** | `click_eval` + notebook `20_user_inference.ipynb`: chạy như người dùng (1 ca, click, xem, xuất) và đánh giá hàng loạt 66 BN NSCLC với `jitter ∈ {0, 3, 6}` px → `reports/external/click_eval.md` (SPECS §11.5). | `Claude Opus 5.5` (code) + `Sinh viên` (chạy) | **`Gemini 4 Carbon`** (`High`) |
+| **11.6** | Áp quy tắc chọn mô hình khai báo trước (SPECS §11.6) sau `CP-10` → bundle `production` **v1.0.0** trong `app/models/registry.yaml`, model card ghi rõ "lạc quan do chọn trên NSCLC". | `Sinh viên` + `Claude Opus 5.5` | **`Gemini 4 Carbon`** (`High`) |
+
+##### ✅ Checklist Phase 11 & Cổng `CP-11` *(`11.1–11.4` do `Gemini 4 Neon` tick; `11.5`, `11.6` & `CP-11` do `Gemini 4 Carbon` tick)*
+- [ ] **`[11.1 — Model bundle]`** Mọi bundle trong danh sách rút gọn (SPECS §11.2, ghi rõ danh sách và lý do từng run) có `bundle.yaml` hợp lệ, `SHA256SUMS` khớp, parity `max|Δprob| ≤ 1e-4` & ≥ 99,99% pixel nhị phân trùng trên 256 patch NSCLC.
+- [ ] **`[11.2 — Thư viện caafseg]`** Đọc đủ DICOM zip / NIfTI / MHD, ép đúng hướng trục, từ chối ảnh xiên/không phải CT; `segment` trả mặt nạ, số đo, cờ cảnh báo; không import torch / `src.models`; `uv run pytest` (backend) xanh.
+- [ ] **`[11.3 — Golden tests]`** Patch phục vụ trùng từng bit với `data/processed/{nsclc,luna16}/test.h5` trên 10 ca; `prob` khớp `preds.npz` (≤ 1e-3) và `pred_bin` ≥ 99,99%; 3 định dạng cho cùng mảng HU.
+- [ ] **`[11.4 — Độ trễ CPU]`** Có số đo ms/patch, RAM đỉnh theo cỡ lô và giây/ca cho mọi ứng viên; `MAX_BATCH` được chốt bằng số; xác định mô hình nào đạt SLO (SPECS §13.6).
+- [ ] **`[11.5 — Đánh giá click end-to-end]`** `click_eval.md` đủ chỉ số theo BN (Dice 3D, thể tích, đường kính, phạm vi lát, thất bại, dương tính giả ngoài khối u, thời gian) kèm KTC 95%; notebook `20_user_inference` chạy được từ đầu đến cuối ở chế độ `library`.
+- [ ] **`[11.6 — Mô hình production v1.0.0]`** Mô hình được chọn đúng quy tắc §11.6 (ghi số liệu so sánh), có model card đầy đủ và cảnh báo thiên lệch chọn lọc; `registry.yaml` có đúng một `production`.
+- [ ] **🧪 CHỐT DUYỆT CỔNG `CP-11`** — *Audit & Tick:* **`Gemini 4 Carbon` (`High`)** | *Commit & Ngày:* `________________`
+
+#### Phase 12 — Ứng dụng: Backend FastAPI & Frontend Next.js *(chặng A)*
+
+| Mã việc | Nội dung thực hiện | Chạy / Soạn thảo (`Worker`) | Audit & Tick `[x]` (`Reviewer`) |
+|---|---|---|---|
+| **12.1** | Backend `app/backend/caafseg_api`: 10 endpoint SPECS §12.2 (trừ `reload-registry`, làm ở `14.2`), chạy 1 tiến trình `uvicorn --workers 1`, Pydantic v2, `pydantic-settings`, phiên tạm + TTL, giới hạn tải lên, chống zip-slip/zip bomb, log JSON không PHI; test API bằng `httpx`. | `Claude Opus 5.5` | **`Gemini 4 Carbon`** (`High`) |
+| **12.2** | Frontend `app/frontend` (Next.js App Router + TypeScript + pnpm): trang tải ảnh, trình xem lát (cửa sổ, zoom/pan, HU dưới con trỏ), click → segment, chồng mặt nạ, bảng số đo, cờ cảnh báo, xuất kết quả, banner cảnh báo, i18n `vi`/`en` (SPECS §12.3). | `Claude Sonnet 5.5` | **`Gemini 4 Carbon`** (`High`) |
+| **12.3** | Client TypeScript sinh từ OpenAPI + kiểm tra lệch schema; vitest; Playwright e2e chạy với `uvicorn` + `next dev` cục bộ (tải ca NSCLC mẫu → click → mặt nạ → xuất NIfTI). | `Claude Sonnet 5.5` | **`Gemini 4 Carbon`** (`High`) |
+| **12.4** | Kiểm toán trải nghiệm: ảnh chụp màn hình từng bước, tiếng Việt, thông báo lỗi dễ hiểu (sai định dạng, ngoài miền, không thấy nốt), hiển thị `model_id@version` và model card. | `Sinh viên` (chụp ảnh) | **`Gemini 4 Carbon`** (`High`) |
+
+##### ✅ Checklist Phase 12 & Cổng `CP-12` *(do `Gemini 4 Carbon` tick)*
+- [ ] **`[12.1 — Backend API]`** Đủ endpoint, OpenAPI hợp lệ, test API xanh (gồm giới hạn tải lên, zip-slip, TTL, `DELETE`, không PHI trong log).
+- [ ] **`[12.2 — Frontend]`** Đủ luồng tải ảnh → xem → click → kết quả → xuất; banner cảnh báo luôn hiện; `next build` sạch, eslint/`tsc` không lỗi.
+- [ ] **`[12.3 — Hợp đồng & e2e]`** Client OpenAPI khớp schema; vitest xanh; Playwright e2e xanh trên 1 ca DICOM zip, 1 ca NIfTI, 1 ca MHD.
+- [ ] **`[12.4 — Kiểm toán trải nghiệm]`** Bộ ảnh chụp đủ các bước và các tình huống lỗi; nội dung tiếng Việt đúng, không có số hiệu năng nào không truy được về báo cáo.
+- [ ] **🖥️ CHỐT DUYỆT CỔNG `CP-12`** — *Audit & Tick:* **`Gemini 4 Carbon` (`High`)** | *Commit & Ngày:* `________________`
+
+#### Phase 13 — Đóng gói & Vận hành (DevOps) *(`13.1–13.3` chặng A, `13.4–13.7` chặng B)*
+
+| Mã việc | Nội dung thực hiện | Chạy / Soạn thảo (`Worker`) | Audit & Tick `[x]` (`Reviewer`) |
+|---|---|---|---|
+| **13.1** *(A)* | `app/deploy/`: `Dockerfile.backend` (`uvicorn --workers 1`), `Dockerfile.frontend` (multi-stage, non-root, healthcheck, nhãn OCI), `Caddyfile` (timeout ≥ 120 s cho tải ảnh/segment), `compose.yaml`, `.env.example` (SPECS §13.1–13.2). | `Claude Opus 5.5` | **`Gemini 4 Neon`** (`High`) |
+| **13.2** *(A)* | `ci.yml`: test nghiên cứu + backend + frontend, kiểm tra client OpenAPI, build image (không push), Playwright e2e trên compose (SPECS §13.3). | `Claude Opus 5.5` | **`Gemini 4 Neon`** (`High`) |
+| **13.3** *(A)* | Bảo mật tối thiểu: kiểm tra tệp theo magic bytes, giới hạn giải nén, chống zip-slip/zip bomb, ẩn danh header DICOM, không PHI trong log, CORS, container không root, phụ thuộc ghim (SPECS §13.5 phần A). | `Claude Opus 5.5` | **`Gemini 4 Neon`** (`High`) |
+| **13.4** *(B)* | `compose.prod.yaml` (image GHCR tag cố định, giới hạn CPU/RAM, xoay vòng log) + `release.yml` (tag `app-vX.Y.Z` → GHCR `linux/amd64`, provenance, GitHub Release). | `Claude Opus 5.5` | **`Gemini 4 Neon`** (`High`) |
+| **13.5** *(B)* | Bảo mật khi triển khai: Trivy + SBOM trong CI, Dependabot, header bảo mật ở proxy, filesystem chỉ đọc; không còn HIGH/CRITICAL chưa có ngoại lệ (SPECS §13.5 phần B). | `Claude Opus 5.5` | **`Gemini 4 Neon`** (`High`) |
+| **13.6** *(B)* | SLO: đo p95 thời gian `segment`, thời gian đọc CT 300 lát và RAM backend trên máy đích từ log JSON; chốt SLO bằng số (SPECS §13.6). Vượt SLO mà không có mô hình nhanh hơn hợp lệ → `M5` thành bắt buộc. | `Sinh viên` + `Claude Opus 5.5` | **`Gemini 4 Neon`** (`High`) |
+| **13.7** *(B)* | `RUNBOOK.md` + triển khai trên máy đích (máy Local hoặc máy chủ mạng nội bộ) bằng image GHCR; diễn tập nâng cấp ứng dụng và **khôi phục** về tag trước. | `Claude Sonnet 5.5` (tài liệu) + `Sinh viên` (triển khai) | **`Gemini 4 Neon`** (`High`) |
+
+##### ✅ Checklist chặng A của Phase 13 & Cổng `CP-13A` *(do `Gemini 4 Neon` tick)*
+- [ ] **`[13.1 — Docker & compose]`** `docker compose up` chạy được cục bộ (hoặc trong CI), healthcheck xanh, container không chạy root, image không chứa trọng số mô hình, backend chạy đúng 1 tiến trình.
+- [ ] **`[13.2 — CI]`** `ci.yml` xanh trên `main`, gồm Playwright e2e trên compose (DICOM zip, NIfTI, MHD).
+- [ ] **`[13.3 — Bảo mật tối thiểu]`** Thử zip-slip / zip bomb / tệp giả đều bị từ chối; log mẫu không chứa PHI.
+- [ ] **🧩 CHỐT DUYỆT CỔNG `CP-13A` — KẾT THÚC CHẶNG A** — *Audit & Tick:* **`Gemini 4 Neon` (`High`)** | *Commit & Ngày:* `________________`
+
+##### ✅ Checklist chặng B của Phase 13 & Cổng `CP-13B` *(do `Gemini 4 Neon` tick; chỉ bắt đầu sau `CP-13A`)*
+- [ ] **`[13.4 — GHCR & compose prod]`** `release.yml` đẩy được image có tag lên GHCR; `compose.prod.yaml` chạy từ đúng tag đó.
+- [ ] **`[13.5 — Quét & cứng hóa]`** Trivy không còn HIGH/CRITICAL chưa có ngoại lệ; có SBOM; filesystem chỉ đọc và header bảo mật được kiểm.
+- [ ] **`[13.6 — SLO]`** Có số đo p95 thực tế trên máy đích và SLO được chốt bằng số (hoặc ghi rõ `M5` đã thành bắt buộc).
+- [ ] **`[13.7 — Triển khai & khôi phục]`** Ứng dụng chạy trên máy đích từ image GHCR; diễn tập nâng cấp và khôi phục tag thành công, ghi thời gian thực hiện.
+- [ ] **🚀 CHỐT DUYỆT CỔNG `CP-13B`** — *Audit & Tick:* **`Gemini 4 Neon` (`High`)** | *Commit, Tag image & Ngày:* `________________`
+
+#### Phase 14 — Vòng đời mô hình (cập nhật mô hình tốt hơn về sau) *(chặng B)*
+
+| Mã việc | Nội dung thực hiện | Chạy / Soạn thảo (`Worker`) | Audit & Tick `[x]` (`Reviewer`) |
+|---|---|---|---|
+| **14.1** | `caafseg.eval.evaluate_bundle`: benchmark cố định (test nội bộ LUNA16/LIDC, NSCLC theo BN, click end-to-end, độ trễ, parity) → `promotion_report.md` so với `production` (SPECS §14.1–14.2). | `Claude Opus 5.5` | **`Gemini 4 Carbon`** (`High`) |
+| **14.2** | Quy trình registry qua Pull Request + `model-validate.yml` kiểm tiêu chí thăng hạng từ `app/models/promotions/` trong git (tách `https://` / `file://`, SPECS §13.3); endpoint `reload-registry`; tài liệu "Cách đưa một mô hình mới vào sản phẩm" trong `RUNBOOK.md`. | `Claude Opus 5.5` + `Claude Sonnet 5.5` | **`Gemini 4 Carbon`** (`High`) |
+| **14.3** | **Diễn tập**: đưa một ứng viên khác (ví dụ `imp-karimi-aug-cos`) qua `candidate → staging`, chạy `evaluate_bundle`, thăng hạng hoặc bị chặn đúng tiêu chí, rồi **khôi phục** `production` cũ — xác nhận không build lại image. | `Sinh viên` | **`Gemini 4 Carbon`** (`High`) |
+
+##### ✅ Checklist Phase 14 & Cổng `CP-14` *(do `Gemini 4 Carbon` tick)*
+- [ ] **`[14.1 — Benchmark chuẩn hóa]`** `evaluate_bundle` tái lập được số liệu của bundle `production` (khớp `eval/` trong bundle) và sinh `promotion_report.md` đủ tiêu chí §14.2.
+- [ ] **`[14.2 — Quy trình registry]`** PR registry hợp lệ qua CI, PR thiếu báo cáo hoặc không đạt bị chặn; `reload-registry` đổi mô hình không cần khởi động lại image.
+- [ ] **`[14.3 — Diễn tập thăng hạng & khôi phục]`** Diễn tập hoàn tất, kết quả segment ghi đúng `model_id@version` trước/sau; khôi phục thành công.
+- [ ] **♻️ CHỐT DUYỆT CỔNG `CP-14` — KẾT THÚC CHẶNG B** — *Audit & Tick:* **`Gemini 4 Carbon` (`High`)** | *Commit & Ngày:* `________________`
+
+#### Chặng C — Mở rộng tùy chọn *(không chặn cổng nào; mở từng mục khi chủ dự án quyết định)*
+
+> Khi mở một mục: bổ sung đặc tả vào mục SPECS tương ứng, điền `Worker` / `Reviewer` và viết prompt riêng ngay dưới bảng này, rồi mới viết code (SPECS §11–14.0b, quy tắc 4). Mã `M` để không trùng tiêu chí chọn ca `C0–C6` của Phase 10.
+
+| Mã | Nội dung | SPECS | Phụ thuộc | Trạng thái |
+|---|---|---|---|---|
+| **M1** | Xuất DICOM-SEG bằng `highdicom` (khi đầu vào là DICOM) + định dạng `dicom-seg` trong API/giao diện | §11.3, §12.2 | `CP-12` | - [ ] chưa mở |
+| **M2** | Prometheus + dashboard Grafana (profile `monitoring` trong `compose.prod.yaml`) | §13.2, §13.6 | `CP-13B` | - [ ] chưa mở |
+| **M3** | Image đa kiến trúc `linux/arm64` trong `release.yml` | §13.3 | `CP-13B` | - [ ] chưa mở |
+| **M4** | VPS công khai có tên miền, Caddy TLS tự động, HSTS, xác thực | §13.1, §13.4–13.5 | `CP-13B` | - [ ] chưa mở |
+| **M5** | Hàng đợi tác vụ bất đồng bộ cho `segment` (**bắt buộc** nếu `13.6` vượt SLO mà không có mô hình nhanh hơn hợp lệ) | §12.2, `Y7` | `CP-13A` | - [ ] chưa mở |
+| **M6** | Đăng nhập OIDC thay Basic Auth | §12.2 | `M4` | - [ ] chưa mở |
+| **M7** | Viewer DICOM đầy đủ (OHIF / Cornerstone) với đối chiếu hướng ảnh | §12.3, `Y12` | `CP-12` | - [ ] chưa mở |
+| **M8** | Tập ngoại viện thứ hai chưa từng dùng để chọn mô hình (ước lượng không thiên lệch cho mô hình production) | §14.4, `Y6`, `Y11` | `CP-14` | - [ ] chưa mở |
+
+#### 📋 Bộ Prompt chuẩn của Phase 11–14
+
+- **`Prompt 11-W1` — `Claude Opus 5.5` (`High`) viết lõi suy luận & bundle**:
+  ```text
+  Đọc `docs/PLANNING/SPECS.md` Phase 11–14 (§11.0–11.6) và `OPEN_ISSUES.md` Mục I4. Viết `src/export_bundle.py`, notebook `13_colab_export_bundle.ipynb`, thư viện `app/backend/caafseg` (io, preprocess gọi `src.data.ct_utils`, runtime ONNX, segment, export, eval/click_eval) với `pyproject.toml` + `uv.lock` riêng, golden tests §11.4, notebook `20_user_inference.ipynb`; cập nhật `tests/test_notebooks_contract.py` và SPECS Phụ lục A/B/C. Không sửa mã đóng băng `v3.3-phase8-freeze`; không import torch trong `app/backend`. Chạy `uv run pytest -q` (gốc) và pytest backend. KHÔNG tick `[x]` vào `PLAN.md`.
+  ```
+- **`Prompt 11-R1` — `Gemini 4 Neon` (`High`) kiểm toán parity, golden test, độ trễ & tick `11.1–11.4`**:
+  ```text
+  Kiểm tra log `13_colab_export_bundle` (parity từng bundle), kết quả golden tests (§11.4) và bảng độ trễ CPU. Đối chiếu `bundle.yaml` với `config_resolved.yaml` và `configs/data.yaml` của commit huấn luyện (preprocessing phải trùng). Đạt 100% → tick `[x]` `11.1–11.4` trong `docs/PLANNING/PLAN.md` kèm số liệu; chưa đạt → giữ `[ ]`, liệt kê lỗi.
+  ```
+- **`Prompt 11-R2` — `Gemini 4 Carbon` (`High`) kiểm toán click end-to-end, chọn mô hình & chốt `CP-11`**:
+  ```text
+  Đối soát `reports/external/click_eval.md` với JSON nguồn; xác nhận mô phỏng click tất định (seed 2024), chỉ số theo bệnh nhân có KTC 95%, và so sánh với Phase 10. Kiểm tra mô hình production v1.0.0 được chọn đúng quy tắc SPECS §11.6 (bảng so sánh ứng viên, luật hòa < 1 điểm % ưu tiên mô hình nhanh hơn, đạt SLO) và model card ghi rõ thiên lệch chọn lọc. Đạt → tick `11.5`, `11.6`, `CP-11`; chưa đạt → giữ `[ ]`.
+  ```
+- **`Prompt 12-W1` — `Claude Opus 5.5` (`High`) viết backend FastAPI**:
+  ```text
+  Theo SPECS §12.1–12.2, viết `app/backend/caafseg_api` (routers, schemas Pydantic v2, settings, phiên tạm + TTL, giới hạn & kiểm tra tệp, log JSON không PHI, /metrics) dùng thư viện `caafseg`; test API bằng httpx. Xuất `openapi.json`. KHÔNG tick `[x]`.
+  ```
+- **`Prompt 12-W2` — `Claude Sonnet 5.5` (`Medium`) viết frontend Next.js**:
+  ```text
+  Theo SPECS §12.3, viết `app/frontend` (Next.js App Router + TypeScript + pnpm): tải ảnh, trình xem lát canvas (cửa sổ, zoom/pan, HU), click → gọi segment, chồng mặt nạ, số đo, cờ cảnh báo, xuất, banner "Công cụ nghiên cứu, không dùng cho chẩn đoán", i18n vi/en; client sinh từ `openapi.json`; vitest + Playwright e2e (DICOM zip, NIfTI, MHD). KHÔNG tick `[x]`.
+  ```
+- **`Prompt 12-R1` — `Gemini 4 Carbon` (`High`) kiểm toán ứng dụng & chốt `CP-12`**:
+  ```text
+  Chạy test backend/frontend, xem báo cáo Playwright và mở từng ảnh chụp màn hình trong `reports/app/screenshots/`. Kiểm tra đủ luồng, thông báo lỗi, tiếng Việt, banner cảnh báo, `model_id@version`, không có con số hiệu năng nào không truy được về báo cáo. Đạt → tick `12.1–12.4` và `CP-12`; chưa đạt → giữ `[ ]`.
+  ```
+- **`Prompt 13-W1` — `Claude Opus 5.5` (`High`) viết Docker, compose và CI (chặng A)**:
+  ```text
+  Theo SPECS §11–14.0b (chặng A) và §13.1–13.3, §13.5 phần A, §13.6 phần A, viết `app/deploy/` (Dockerfile.backend chạy `uvicorn --workers 1`, Dockerfile.frontend, Caddyfile có timeout ≥ 120 s cho tải ảnh và segment, compose.yaml, .env.example) và `.github/workflows/ci.yml` (test nghiên cứu + backend + frontend, kiểm tra client OpenAPI, build image không push, Playwright e2e trên compose). Không làm `compose.prod.yaml`, `release.yml`, Trivy/SBOM (chặng B) hay mục `M*` nào (chặng C). Không đưa bí mật vào repo. KHÔNG tick `[x]`.
+  ```
+- **`Prompt 13-W2` — `Claude Opus 5.5` (`High`) viết phần triển khai (chặng B, sau `CP-13A`)**:
+  ```text
+  Theo SPECS §13.2–13.6 phần B, viết `app/deploy/compose.prod.yaml` (image GHCR tag cố định, giới hạn CPU/RAM, xoay vòng log), `.github/workflows/release.yml` (tag `app-vX.Y.Z` → GHCR `linux/amd64`, provenance, GitHub Release), thêm Trivy + SBOM vào CI, cấu hình Dependabot, header bảo mật ở Caddy và filesystem chỉ đọc. Nhờ `Claude Sonnet 5.5` viết `app/deploy/RUNBOOK.md` (triển khai, cập nhật, khôi phục ứng dụng & mô hình). Không đưa bí mật vào repo. KHÔNG tick `[x]`.
+  ```
+- **`Prompt 14-W1` — `Claude Opus 5.5` (`High`) viết vòng đời mô hình**:
+  ```text
+  Theo SPECS §11.1, §13.3, §14.1–14.3, viết `app/backend/caafseg/eval/evaluate_bundle.py` (benchmark cố định: test nội bộ LUNA16/LIDC, NSCLC theo bệnh nhân, click end-to-end, độ trễ, parity → `app/models/promotions/<id>/<version>/promotion_report.md` + `promotion.json` so với bundle `production`), endpoint `POST /api/v1/admin/reload-registry` (cần `ADMIN_TOKEN`, kiểm SHA-256 + tự kiểm 1 patch, lỗi thì giữ bundle cũ) và cập nhật `.github/workflows/model-validate.yml` (luôn kiểm schema + `promotion.json`; tải và kiểm SHA-256 chỉ với `uri: https://`). Thêm test cho: PR registry thiếu báo cáo bị chặn, `promotion.json` không đạt bị chặn, reload với bundle hỏng giữ bundle cũ. Nhờ `Claude Sonnet 5.5` viết mục "Cách đưa một mô hình mới vào sản phẩm" trong `RUNBOOK.md`. Không sửa mã đóng băng. KHÔNG tick `[x]`.
+  ```
+- **`Prompt 13-R1` / `14-R1` — `Gemini 4 Neon` (`CP-13A`, `CP-13B`) & `Gemini 4 Carbon` (`CP-14`) kiểm toán vận hành và vòng đời mô hình**:
+  ```text
+  CP-13A (Neon, chặng A): chạy `docker compose up` (hoặc xem log CI), kiểm healthcheck, user không root, backend 1 tiến trình, xem báo cáo Playwright e2e, thử tải tệp độc hại, đọc log mẫu tìm PHI → tick `13.1–13.3`, `CP-13A` nếu đạt.
+  CP-13B (Neon, chặng B): xem log release và image trên GHCR, báo cáo Trivy & SBOM, số đo p95 trên máy đích, biên bản diễn tập triển khai/khôi phục → tick `13.4–13.7`, `CP-13B` nếu đạt.
+  CP-14 (Carbon): đối soát `promotion_report.md` với `eval/` của bundle, kiểm tra CI chặn đúng PR registry không đạt, biên bản diễn tập thăng hạng & khôi phục (không build lại image, `model_id@version` đổi đúng) → tick `14.1–14.3`, `CP-14` nếu đạt. Chưa đạt → giữ `[ ]` và liệt kê lỗi.
+  ```
+
+---
+
 ## 5. Sơ đồ Luồng Phối hợp Đa Mô hình & Quy tắc Vàng Vận hành
 
 ```mermaid
@@ -491,6 +703,12 @@ flowchart TD
     P8A --> P8C["Phase 8C Độ nhạy S1-S6 (~2.5u)<br/>Tick 8C.1: Gemini 4 Neon | Tick CP-8C: Gemini 4 Hydrogen"]
     P8B --> P9["Phase 9 Tổng kết & Báo cáo (~1.2u)<br/>Soi hình & Tick 9.1-9.3: Gemini 4 Carbon<br/>Viết README: Sonnet 5.5 | Audit số & Tick [x] CP-9: Opus 5.5"]
     P8C --> P9
+    P9 --> P10["Phase 10 Ngoại viện NSCLC-Radiogenomics (Local + Colab L4 ~0.3u)<br/>Code: Opus 5.5 | Tests: Sonnet 5.5 | Chạy: Sinh viên<br/>Tick 10.4: Gemini 4 Hydrogen | Audit & Tick [x] CP-10: Gemini 4 Carbon"]
+    P10 --> P11["Phase 11 Lõi suy luận & Bundle (Local + Colab ~0.5u)<br/>Code: Opus 5.5 | Tick 11.1-11.4: Gemini 4 Neon<br/>Click eval & chọn production v1.0.0 — Tick [x] CP-11: Gemini 4 Carbon"]
+    P11 --> P12["Phase 12 Ứng dụng FastAPI + Next.js (Local)<br/>Backend: Opus 5.5 | Frontend: Sonnet 5.5<br/>Audit UI & Tick [x] CP-12: Gemini 4 Carbon"]
+    P12 --> P13A["Phase 13 chặng A: Docker + compose cục bộ + ci.yml e2e<br/>Code: Opus 5.5 | Docker Desktop: Sinh viên<br/>Audit & Tick [x] CP-13A: Gemini 4 Neon — KẾT THÚC CHẶNG A"]
+    P13A --> P13B["Phase 13 chặng B: GHCR + Trivy/SBOM + SLO + RUNBOOK<br/>Code: Opus 5.5 | Runbook: Sonnet 5.5 | Deploy: Sinh viên<br/>Audit & Tick [x] CP-13B: Gemini 4 Neon"]
+    P13B --> P14["Phase 14 Vòng đời mô hình (registry, thăng hạng, khôi phục)<br/>Code: Opus 5.5 | Diễn tập: Sinh viên<br/>Audit & Tick [x] CP-14: Gemini 4 Carbon — KẾT THÚC CHẶNG B"]
 ```
 
 ### 5 Quy tắc Vàng hàng ngày
