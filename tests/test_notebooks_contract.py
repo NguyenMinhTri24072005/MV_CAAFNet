@@ -37,6 +37,10 @@ SCRIPTS = {
     "src.stats_test": "src/stats_test.py",
     "src.report": "src/report.py",
     "src.visualize": "src/visualize.py",
+    # Phase 10 — kiểm định ngoại viện (preprocess_nsclc, external_report chạy Local; chỉ evaluate_external ở notebook 11)
+    "src.data.preprocess_nsclc": "src/data/preprocess_nsclc.py",
+    "src.evaluate_external": "src/evaluate_external.py",
+    "src.external_report": "src/external_report.py",
 }
 # Tham số CLI → biến ở cell 1 của notebook tương ứng (hợp đồng Phụ lục B)
 EXPOSURE = {
@@ -61,7 +65,10 @@ EXPOSURE = {
         "--weight-decay": "WEIGHT_DECAY", "--amp": "AMP", "--augment": "AUGMENT", "--seed": "SEED"}},
     "11_colab_evaluate.ipynb": {"src.evaluate": {
         "--run-dir": "RUN_DIRS", "--data-dir": "LOCAL_DATA_DIR", "--dataset": "DATASET_OVERRIDE", "--ckpt": "CKPTS",
-        "--split": "SPLIT", "--batch-size": "BATCH_SIZE", "--threshold": "THRESHOLD", "--save-preds": "SAVE_PREDS"}},
+        "--split": "SPLIT", "--batch-size": "BATCH_SIZE", "--threshold": "THRESHOLD", "--save-preds": "SAVE_PREDS"},
+        "src.evaluate_external": {
+            "--run-dir": "EXT_RUN_DIRS", "--data-dir": "LOCAL_DATA_DIR", "--ext-dataset": "EXT_DATASET",
+            "--ckpt": "EXT_CKPTS", "--batch-size": "BATCH_SIZE", "--save-preds": "SAVE_PREDS"}},
     "12_colab_stats_figures.ipynb": {
         "src.report": {"--exp-root": "EXP_ROOT", "--out-dir": "OUT_REPORTS_DIR", "--ckpt": "REPORT_CKPT",
                        "--seed": "REPORT_SEED", "--include-sensitivity": "INCLUDE_SENSITIVITY"},
@@ -239,3 +246,12 @@ def test_no_pylidc_or_sources_imports():
     for req in ROOT.glob("requirements-*.txt"):
         pkgs = [ln.split("#", 1)[0].strip().lower() for ln in req.read_text(encoding="utf-8").splitlines()]
         assert not any(p.startswith(("pylidc", "sqlalchemy")) for p in pkgs if p), req.name
+
+
+def test_evaluate_external_has_no_threshold():
+    """X6: ngưỡng cố định theo run — không có `--threshold` ở parser, Phụ lục A, hay lệnh notebook 11."""
+    assert "--threshold" not in ALL_FLAGS["src.evaluate_external"]
+    assert "--threshold" not in appendix_a()["src.evaluate_external"][0]
+    for code in code_cells(load_nb("11_colab_evaluate.ipynb"))[1:]:
+        if '"src.evaluate_external"' in code:
+            assert '"--threshold"' not in code and "THRESHOLD" not in code

@@ -6,7 +6,7 @@
 | Bài báo tiền nhiệm đối chiếu | *ResUNet Model Enhanced with Multiple Attention Mechanisms for Effective Pulmonary Nodule Segmentation in CT Images* (Lai, Le, Nguyen — VNU J. Sci. 2025, 41(1), 1–29, Tài liệu tham khảo [12]) |
 | Nguồn tham khảo nội bộ | `docs/PDF/medicina-61-01126.pdf`, `docs/MARKDOWN/caaf_resunet_markdown/paper.md`, `caaf_unet_architecture.md`, `configs/paths.yaml` |
 | Lộ trình & Sổ điểm mù | `docs/PLANNING/PLAN.md` (**v3.3** — kèm Checklist `[ ]`/`[x]` do Model Review ký nhận, 12 Prompt chuẩn & phân vai `Gemini 4` / `Claude 5.5`) & `docs/PLANNING/OPEN_ISSUES.md` (**v3.0**, gồm `A*–G*` và **`N1–N9`**) |
-| Phiên bản | **v3.6 — 2026-12-08**: chia Phase 11–14 thành **3 chặng** — A (bản chạy được cục bộ + đánh giá lâm sàng, bắt buộc), B (triển khai từ GHCR + vòng đời mô hình, bắt buộc), C (mở rộng tùy chọn, không chặn cổng); tách cổng `CP-13` thành `CP-13A` / `CP-13B`. **v3.5 — 2026-12-08**: sửa Phase 11–14 theo phản biện của `Gemini 4 Neon` — backend 1 tiến trình (`uvicorn --workers 1`), `model-validate.yml` tách `https://` / `file://` và báo cáo thăng hạng lưu trong git, suy luận theo lô có trần RAM do attention N² của PAM, timeout proxy, chỉ xuất bundle cho danh sách rút gọn sau `CP-10`, thêm endpoint `reload-registry` vào bảng API. **v3.4 — 2026-12-08**: thêm **Phase 11–14** (lõi suy luận + model bundle + đánh giá click end-to-end, ứng dụng FastAPI + Next.js, DevOps Docker/compose/GitHub Actions/GHCR, vòng đời cập nhật mô hình; điểm mù `Y1–Y12` ở `OPEN_ISSUES.md` Mục I4). **v3.3 — 2026-12-08**: thêm **Phase 10 — Kiểm định lâm sàng ngoại viện trên NSCLC-Radiogenomics** (chỉ suy luận, không huấn luyện lại; tiêu chí chọn ca chốt trước khi chạy mô hình; điểm mù `X1–X8` trong `OPEN_ISSUES.md` Mục I3) và các dòng tương ứng ở Phụ lục A, C. **v3.2 — 2026-11-30** (chuẩn hóa trình quản lý môi trường **`uv 0.13.9`** trên Local SSD `E:`; cập nhật kiến trúc Hybrid HDD `D:` (>270 GB trống) → SSD `E:` (>70 GB trống, tổng đỉnh dự án ~4,4 GB) + Colab GPU `L4/T4`, chuẩn hóa `tqdm + ETA`, lấp đầy 9 điểm mù `N1–N9`, bổ sung `caaf_dice.yaml`, quy trình kiểm định chéo `Claude Opus 5.5 / Claude Sonnet 5.5 / Gemini 4 Carbon / Gemini 4 Neon / Gemini 4 Hydrogen / Sinh viên`) |
+| Phiên bản | **v3.7 — 2026-12-08**: mở rộng sản phẩm thành **công cụ phân đoạn & chỉnh sửa mặt nạ bảo toàn hình học** — 3 nguồn gốc mặt nạ (`ai`, `ai_edited`, `manual`), bộ công cụ vẽ (Brush/Eraser/Polygon, Undo/Redo), module số đo `caafseg.measure`, **gói kết quả CT + SEG** (`export-package` / `import-package`, `package.json` v1, `SHA256SUMS`) mở lại được trong 1 bước, nạp mặt nạ NIfTI rời; thêm `M9` (ký số gói) vào chặng C; điểm mù `Y13–Y18`. **v3.6 — 2026-12-08**: chia Phase 11–14 thành **3 chặng** — A (bản chạy được cục bộ + đánh giá lâm sàng, bắt buộc), B (triển khai từ GHCR + vòng đời mô hình, bắt buộc), C (mở rộng tùy chọn, không chặn cổng); tách cổng `CP-13` thành `CP-13A` / `CP-13B`. **v3.5 — 2026-12-08**: sửa Phase 11–14 theo phản biện của `Gemini 4 Neon` — backend 1 tiến trình (`uvicorn --workers 1`), `model-validate.yml` tách `https://` / `file://` và báo cáo thăng hạng lưu trong git, suy luận theo lô có trần RAM do attention N² của PAM, timeout proxy, chỉ xuất bundle cho danh sách rút gọn sau `CP-10`, thêm endpoint `reload-registry` vào bảng API. **v3.4 — 2026-12-08**: thêm **Phase 11–14** (lõi suy luận + model bundle + đánh giá click end-to-end, ứng dụng FastAPI + Next.js, DevOps Docker/compose/GitHub Actions/GHCR, vòng đời cập nhật mô hình; điểm mù `Y1–Y12` ở `OPEN_ISSUES.md` Mục I4). **v3.3 — 2026-12-08**: thêm **Phase 10 — Kiểm định lâm sàng ngoại viện trên NSCLC-Radiogenomics** (chỉ suy luận, không huấn luyện lại; tiêu chí chọn ca chốt trước khi chạy mô hình; điểm mù `X1–X8` trong `OPEN_ISSUES.md` Mục I3) và các dòng tương ứng ở Phụ lục A, C. **v3.2 — 2026-11-30** (chuẩn hóa trình quản lý môi trường **`uv 0.13.9`** trên Local SSD `E:`; cập nhật kiến trúc Hybrid HDD `D:` (>270 GB trống) → SSD `E:` (>70 GB trống, tổng đỉnh dự án ~4,4 GB) + Colab GPU `L4/T4`, chuẩn hóa `tqdm + ETA`, lấp đầy 9 điểm mù `N1–N9`, bổ sung `caaf_dice.yaml`, quy trình kiểm định chéo `Claude Opus 5.5 / Claude Sonnet 5.5 / Gemini 4 Carbon / Gemini 4 Neon / Gemini 4 Hydrogen / Sinh viên`) |
 
 ## Ký hiệu nguồn gốc thông số & Quy ước trục
 
@@ -468,7 +468,7 @@ Mọi tác vụ chạy kéo dài > 5 giây (trên cả Local lẫn Colab subproc
 1. **Một nguồn sự thật cho tiền xử lý**: phần phục vụ (serving) gọi thẳng `src/data/ct_utils.py` (`floor_hu`, `window_hu`, `crop_patch`), không viết lại. Mọi sai khác giữa tiền xử lý lúc huấn luyện và lúc phục vụ phải bị bắt bởi **golden test** (§11.4).
 2. **Không sửa mã đóng băng**: `src/models`, `src/losses`, `src/data`, `src/train.py`, `src/evaluate.py`, `src/metrics.py`, `configs/` chỉ được *import*. Mã mới nằm trong `src/export_bundle.py` (phía nghiên cứu, cần torch) và thư mục `app/` (phía sản phẩm).
 3. **Mô hình là dữ liệu, không phải code**: ứng dụng nạp mô hình từ một **model bundle** có phiên bản, kiểm SHA-256, mô tả bằng `bundle.yaml`. Đổi mô hình = đổi bundle trong registry, không build lại image (§11.1, §14).
-4. **Không lưu thông tin bệnh nhân (PHI)**: ảnh tải lên chỉ nằm trong bộ nhớ tạm của phiên, xóa theo TTL; log không chứa tên, mã bệnh nhân, ngày sinh hay tag DICOM định danh (§13.5).
+4. **Không lưu thông tin bệnh nhân (PHI)**: ảnh tải lên chỉ nằm trong thư mục tạm của phiên, xóa theo TTL; log không chứa tên, mã bệnh nhân, ngày sinh, tên tệp gốc hay tag DICOM định danh (§13.5). Cách duy nhất để giữ kết quả qua các lần dùng là **gói kết quả** người dùng tải về máy mình (§11.3 `package`); máy chủ không giữ bản sao nào sau TTL.
 5. **Mọi con số hiệu năng trên giao diện/README phải truy được về một báo cáo đánh giá** (model card ↔ `reports/`).
 
 ### 11–14.0b Chia chặng thực hiện (A → B → C)
@@ -477,9 +477,9 @@ Phase 11–14 tương đương một đồ án kỹ thuật phần mềm + MLOps
 
 | Chặng | Mục tiêu | Gồm | Cổng | Bắt đầu khi |
 |---|---|---|---|---|
-| **A — Bản chạy được & đánh giá lâm sàng** *(bắt buộc; đủ cho demo và chương "sản phẩm" của báo cáo)* | Người dùng tải CT, click, nhận mặt nạ + số đo trên máy cục bộ; có số liệu đánh giá click end-to-end. | Phase 10 (điều kiện tiên quyết, `CP-10`); toàn bộ Phase 11 (xuất NIfTI / JSON / PNG); toàn bộ Phase 12; Phase 13 phần A: Dockerfile, `compose.yaml` chạy cục bộ, `ci.yml` (test + build image không push + Playwright e2e trên compose), bảo mật tối thiểu (kiểm tra tệp tải lên, chống zip-slip / zip bomb, không PHI trong log, container không chạy root). | `CP-10` → `CP-11` → `CP-12` → `CP-13A` | Ngay (code Phase 11 có thể viết song song Phase 10) |
+| **A — Bản chạy được & đánh giá lâm sàng** *(bắt buộc; đủ cho demo và chương "sản phẩm" của báo cáo)* | Người dùng tải CT, click, nhận mặt nạ + số đo trên máy cục bộ; có số liệu đánh giá click end-to-end. | Phase 10 (điều kiện tiên quyết, `CP-10`); toàn bộ Phase 11 (xuất NIfTI / JSON / PNG); toàn bộ Phase 12, gồm **chỉnh sửa / vẽ tay mặt nạ** và **gói kết quả CT + SEG** (xuất, nạp lại 1 bước, nạp mặt nạ NIfTI rời); Phase 13 phần A: Dockerfile, `compose.yaml` chạy cục bộ, `ci.yml` (test + build image không push + Playwright e2e trên compose), bảo mật tối thiểu (kiểm tra tệp tải lên, chống zip-slip / zip bomb, không PHI trong log, container không chạy root). | `CP-10` → `CP-11` → `CP-12` → `CP-13A` | Ngay (code Phase 11 có thể viết song song Phase 10) |
 | **B — Triển khai & vòng đời mô hình** *(bắt buộc cho mục tiêu "deploy như DevOps, cập nhật được mô hình tốt hơn")* | Chạy từ image GHCR có tag cố định trên máy đích; nâng cấp / khôi phục ứng dụng và mô hình không build lại image. | Phase 13 phần B: `compose.prod.yaml`, `release.yml` (`linux/amd64` → GHCR), Trivy + SBOM + Dependabot, header bảo mật + filesystem chỉ đọc, đo và chốt SLO p95 trên máy đích, `RUNBOOK.md` + triển khai trên máy đích (máy Local hoặc máy chủ mạng nội bộ; truy cập nội bộ hoặc Basic Auth) + diễn tập nâng cấp / khôi phục; toàn bộ Phase 14. | `CP-13B` → `CP-14` | Sau `CP-13A`; chủ dự án có thể lùi tới sau bản thảo báo cáo LaTeX |
-| **C — Mở rộng tùy chọn** *(không chặn cổng nào)* | Tính năng nâng cao, làm khi có thời gian hoặc nhu cầu thật. | `M1` xuất DICOM-SEG (`highdicom`); `M2` Prometheus + Grafana (profile `monitoring`; endpoint `/metrics` vẫn thuộc A); `M3` image đa kiến trúc `arm64`; `M4` VPS công khai có tên miền + Caddy TLS + xác thực; `M5` hàng đợi tác vụ bất đồng bộ; `M6` đăng nhập OIDC; `M7` viewer DICOM đầy đủ (OHIF / Cornerstone, xem `Y12`); `M8` tập ngoại viện thứ hai chưa từng dùng để chọn mô hình (§14.4). | Mỗi mục có reviewer riêng khi mở | Khi chủ dự án quyết định mở từng mục |
+| **C — Mở rộng tùy chọn** *(không chặn cổng nào)* | Tính năng nâng cao, làm khi có thời gian hoặc nhu cầu thật. | `M1` xuất / đọc DICOM-SEG (`highdicom`), kể cả tùy chọn nhúng DICOM-SEG vào gói kết quả; `M2` Prometheus + Grafana (profile `monitoring`; endpoint `/metrics` vẫn thuộc A); `M3` image đa kiến trúc `arm64`; `M4` VPS công khai có tên miền + Caddy TLS + xác thực; `M5` hàng đợi tác vụ bất đồng bộ; `M6` đăng nhập OIDC; `M7` viewer DICOM đầy đủ (OHIF / Cornerstone, xem `Y12`); `M8` tập ngoại viện thứ hai chưa từng dùng để chọn mô hình (§14.4); `M9` ký số gói kết quả để xác thực nguồn gốc (`Y17`). | Mỗi mục có reviewer riêng khi mở | Khi chủ dự án quyết định mở từng mục |
 
 **Quy tắc chặng**:
 1. Không ký cổng của chặng sau khi cổng của chặng trước chưa ký. Code có thể viết trước theo ghi chú phụ thuộc, nhưng không chạy để lấy số liệu báo cáo.
@@ -525,7 +525,7 @@ Báo cáo thăng hạng được **commit vào git** cạnh registry (trọng s�
 
 #### 11.3 Thư viện suy luận `caafseg` (`app/backend/caafseg/` — không phụ thuộc torch)
 
-- **`io`**: đọc DICOM series từ `.zip` (pydicom + SimpleITK `ImageSeriesReader`, chọn series CT có nhiều lát nhất nếu zip chứa nhiều series), NIfTI, MHD/RAW → `Volume(hu: int16 (Z,Y,X), spacing_zyx, origin, direction, meta_an_toàn)`. Ép về **cùng hướng trục với dữ liệu huấn luyện** (axial, thứ tự hàng/cột như LUNA16 `.mhd` hướng đơn vị; xử lý ca lật như `P1-BUG2`), từ chối ảnh xiên > 5°, không phải CT, hoặc không phải khối 3D đều lát.
+- **`io`**: đọc DICOM series từ `.zip` (pydicom + SimpleITK `ImageSeriesReader`, chọn series CT có nhiều lát nhất nếu zip chứa nhiều series), NIfTI, MHD/RAW → `Volume(hu: int16 (Z,Y,X), spacing_zyx, origin, direction, meta_an_toàn)`. Ép về **cùng hướng trục với dữ liệu huấn luyện** (axial, thứ tự hàng/cột như LUNA16 `.mhd` hướng đơn vị; xử lý ca lật như `P1-BUG2`), từ chối ảnh xiên > 5°, không phải CT, hoặc không phải khối 3D đều lát. Việc ép hướng chỉ là hoán vị / lật trục **kèm cập nhật `direction` và `origin`** để tọa độ thế giới (mm) của mọi voxel không đổi; nhờ vậy mặt nạ xuất ra chồng khít cả lên `ct.nii.gz` của gói lẫn lên DICOM gốc khi mở trong 3D Slicer. `Volume.hu` giữ **HU gốc** (đã áp rescale slope/intercept, chưa floor, chưa cửa sổ); `floor_hu` / `window_hu` chỉ áp khi cắt patch cho mô hình. Không giữ tên tệp gốc hay bất kỳ tag DICOM định danh nào trong `meta_an_toàn` (`Y14`).
 - **`preprocess`**: dùng `src.data.ct_utils` để floor HU, cắt patch 64×64 quanh `(cy, cx)` cố định cho mọi lát, cửa sổ HU → `[0, 1]` đúng như `pack_h5`.
 - **`runtime`**: ONNX Runtime CPU (mặc định), tùy chọn `CUDAExecutionProvider`; phiên dùng lại giữa các request; số luồng cấu hình qua biến môi trường (`ORT_NUM_THREADS`, mặc định = số vCPU).
 - **Suy luận theo lô có trần**: mọi lời gọi mô hình gom thành lô tối đa `MAX_BATCH` patch (mặc định 8). Trần này cần thiết vì PAM ở 64×64 có ma trận attention 4.096 × 4.096 fp32 ≈ 64 MiB **mỗi patch** (chưa kể bản sao trung gian của softmax), nên lô 32 patch đã tốn > 2 GB, vượt trần RAM §13.6. `MAX_BATCH` chốt bằng số đo ở `11.4` (ms/patch và RAM đỉnh theo cỡ lô) và ghi vào `bundle.yaml.runtime`.
@@ -534,9 +534,18 @@ Báo cáo thăng hạng được **commit vào git** cạnh registry (trọng s�
   2. **Lan truyền**: dùng cùng tâm, dự đoán các lát `z0 ± k` cho tới khi gặp `stop_after_empty` (mặc định 1) lát rỗng liên tiếp hoặc chạm `max_half_extent_mm` (mặc định 20 mm); hoặc người dùng tự đặt `z_range`. Để dùng được suy luận theo lô, mỗi hướng dự đoán từng khối `MAX_BATCH` lát rồi cắt tại lát dừng; vài lát dự đoán thừa sau điểm dừng bị bỏ, kết quả giống hệt dự đoán tuần tự.
   3. **Định tâm lại**: tính trọng tâm 3D trong mặt phẳng của mặt nạ dự đoán, cắt lại mọi lát quanh tâm mới và dự đoán lần cuối (`recenter_iters`, mặc định 1). Dải lát đã biết nên chạy hết theo lô.
   4. **Hậu xử lý**: ngưỡng `threshold` của bundle; giữ thành phần liên thông 3D chứa (hoặc gần nhất) điểm click; ghép về khối gốc.
-  5. **Số đo**: số lát, thể tích (mm³), đường kính tương đương 3D và 2D lớn nhất (mm, cùng công thức `ct_utils.compute_nodule_diameters`), trục dài/ngắn trên lát lớn nhất, xác suất trung bình trong mặt nạ.
-  6. **Cờ cảnh báo**: mặt nạ chạm biên patch (khối u có thể vượt khung 64×64 → bị cắt cụt), ca ngoài miền `domain` của bundle (spacing, độ dày lát, đường kính > 30 mm), lan truyền dừng do chạm `max_half_extent_mm`.
+  5. **Số đo**: gọi `measure` (bên dưới), cộng thêm xác suất trung bình trong mặt nạ (chỉ có với mặt nạ AI).
+  6. **Cờ cảnh báo**: mặt nạ AI chạm biên patch (khối u có thể vượt khung 64×64 → bị cắt cụt), ca ngoài miền `domain` của bundle (spacing, độ dày lát, đường kính > 30 mm), lan truyền dừng do chạm `max_half_extent_mm`.
 - **`export`** *(chặng A)*: mặt nạ NIfTI (`.nii.gz`, cùng hình học với ảnh gốc), JSON số đo, PNG chồng mặt nạ. `[M1]` **DICOM-SEG** (khi đầu vào là DICOM, dùng `highdicom`).
+- **`measure`** *(chặng A)* — **một nguồn sự thật cho số đo** của mọi mặt nạ (`ai`, `ai_edited`, `manual`, mặt nạ nạp từ gói hoặc từ phần mềm ngoài), có `measure_version: 1` ghi kèm kết quả:
+  - Gọi lại hàm đóng băng của `src.data.ct_utils`: `compute_nodule_diameters(mask, spacing_zyx)` → đường kính tương đương 3D và 2D lớn nhất (mm); `compute_patch_morphology(hu_2d, mask_2d)` trên lát có diện tích lớn nhất → `mean_hu`, `min_hu`, `std_hu`, `solidity` của lát đó.
+  - Mã mới (không có trong `ct_utils`, có test đơn vị riêng): số lát và `z_range`; thể tích = số voxel × `sz·sy·sx` (mm³); thống kê HU 3D trên toàn mặt nạ (trung bình, độ lệch chuẩn, min, max, trung vị); **trục dài** = đường kính Feret lớn nhất trên mọi lát trục, tính theo mm với spacing `y`/`x` riêng; **trục ngắn** = độ rộng lớn nhất vuông góc với trục dài trên cùng lát đó; cờ `touches_image_border` (mặt nạ chạm biên ảnh) và số thành phần liên thông 3D.
+  - Đây là số đo hình học tái lập được từ mặt nạ, **không** phải phép đo đã kiểm định lâm sàng (không thay RECIST / Fleischner / Lung-RADS, xem `Y16`).
+- **`edit`** *(chặng A)*: mã hóa / giải mã RLE theo lát (hàng-ưu-tiên trên lưới `(Y, X)` của lát, giống định dạng trả về của `segment`); áp một bản chỉnh sửa gồm các lát được thay thế toàn bộ hoặc bị xóa; kiểm tra kích thước lát và `z` hợp lệ; quản lý `revision` (tăng 1 mỗi lần lưu) cho khóa lạc quan; khi một mặt nạ `ai` được sửa lần đầu thì giữ bản `ai_raw`, đổi `origin` thành `ai_edited` và tính `ai_vs_edited` = `{dice_3d, volume_change_pct}`.
+- **`package`** *(chặng A)* — đọc / ghi **gói kết quả CT + SEG** (cấu trúc §12.2):
+  - **Ghi**: mọi tệp NIfTI đi qua **một hàm duy nhất** dùng SimpleITK: CT dựng từ mảng `int16 (Z, Y, X)` mới (không chép metadata DICOM) rồi đặt `spacing`, `origin`, `direction`; mỗi mặt nạ `uint8 {0, 1}` lấy hình học bằng `CopyInformation(ct)` nên lưới voxel và affine trùng tuyệt đối. Trường văn bản của header NIfTI (`descrip`, `aux_file`, `intent_name`) đặt giá trị cố định không định danh, không ghi extension. Gói được ghi ra **tệp tạm trong thư mục phiên** rồi stream về client (`FileResponse`), không dựng trong RAM: mục `.nii.gz` lưu kiểu `ZIP_STORED` (đã nén gzip, tránh nén hai lần), mục JSON/văn bản dùng `ZIP_DEFLATED`. Tên tệp tải về `caafseg_study_<study_id rút gọn>_<YYYYMMDD-HHMM>.zip` (thời điểm xuất, không chứa tên tệp gốc hay mã bệnh nhân).
+  - **Đọc**: (1) chỉ chấp nhận đúng danh sách mục `package.json`, `SHA256SUMS`, `ct.nii.gz`, `segmentations/<sid>.nii.gz`, `segmentations/<sid>_ai_raw.nii.gz` với `sid` khớp `^[A-Za-z0-9_-]{1,32}$`; mục khác, đường dẫn tuyệt đối, `..`, symlink → từ chối; (2) kiểm tra tổng dung lượng giải nén và tỷ lệ nén của zip; với mỗi `.nii.gz`, đọc header 348 byte đầu sau giải nén để lấy kích thước, từ chối nếu vượt giới hạn (§12.2) **trước khi** giải nén phần dữ liệu, rồi giải nén có trần = kích thước khai báo trong header; (3) `package.json` ≤ 1 MB, kiểm schema bằng Pydantic, `package_schema_version` phải được hỗ trợ; (4) đối chiếu `SHA256SUMS` cho mọi mục; (5) mỗi mặt nạ phải **khớp hình học** với `ct.nii.gz`: `shape` bằng nhau tuyệt đối, `spacing` và `origin` lệch ≤ 1e-3 mm, `direction` lệch ≤ 1e-5 (header NIfTI lưu số thực 32 bit, xem `Y15`), giá trị chỉ gồm `{0, 1}` (hoặc nhãn đơn `{0, N}` thì quy về `{0, 1}`; nhiều nhãn khác 0 → từ chối, yêu cầu xuất từng segment); (6) **tính lại mọi số đo** bằng `measure` từ CT + mặt nạ, so với số đo khai báo trong `package.json` (sai lệch tương đối > 1e-3 hoặc khác `measure_version` → cờ `measurement_mismatch`, luôn hiển thị số đo tính lại); `ai_vs_edited` tính lại từ tệp `_ai_raw` nếu có. Mọi lỗi kiểm tra ở bước 3–5 trả `422` kèm lý do không chứa PHI.
+  - Nguồn gốc (`origin`, `model`, ghi chú) đọc từ gói là **thông tin tự khai báo**: `SHA256SUMS` chỉ phát hiện tệp hỏng, không chống sửa có chủ đích (`Y17`, `M9`).
 
 #### 11.4 Kiểm thử tương đương huấn luyện ↔ phục vụ (golden tests, `app/backend/tests/`)
 
@@ -589,23 +598,88 @@ Backend import `src.data.ct_utils` từ gốc repo (image backend chép `src/__i
 | `GET` | `/metrics` | Prometheus (độ trễ, số request, thời gian suy luận, nhãn `model_id`/`model_version`) |
 | `GET` | `/api/v1/info` | Phiên bản ứng dụng, mô hình đang dùng, cảnh báo mục đích sử dụng |
 | `GET` | `/api/v1/models` | Danh sách bundle trong registry và stage |
-| `POST` | `/api/v1/studies` | Tải ảnh (multipart: `.zip` DICOM / `.nii(.gz)` / `.mhd`+`.raw`) → `study_id`, kích thước, spacing, cảnh báo miền |
-| `GET` | `/api/v1/studies/{id}/slices/{z}` | Ảnh lát PNG theo cửa sổ (`window=lung|mediastinum|custom&wl&ww`) |
-| `POST` | `/api/v1/studies/{id}/segmentations` | Body `{click: {z, y, x}, z_range?, model?: "id@version"}` → mặt nạ (RLE theo lát), số đo, cờ, `model_id@version`, thời gian |
-| `GET` | `/api/v1/studies/{id}/segmentations/{sid}/export?format=nifti|json|png` | Tải kết quả (`dicom-seg` thêm ở `M1`) |
+| `POST` | `/api/v1/studies` | Tải ảnh (multipart: `.zip` DICOM / `.nii(.gz)` / `.mhd`+`.raw`) → `study_id`, kích thước, spacing, cảnh báo miền. Nếu tệp là `.zip` có `package.json` ở gốc thì chuyển sang xử lý như `import-package` (một ô tải lên duy nhất trên giao diện) |
+| `POST` | `/api/v1/studies/import-package` | Nạp lại **gói kết quả** `.zip` (§11.3 `package`, đủ 6 bước kiểm tra) → `study_id` mới, danh sách phân đoạn đã khôi phục, `warnings` (ví dụ `measurement_mismatch`) |
+| `GET` | `/api/v1/studies/{id}/slices/{z}` | Ảnh lát PNG theo cửa sổ (`window=lung\|mediastinum\|custom&wl&ww`), 1 pixel PNG = 1 voxel, không nội suy |
+| `GET` | `/api/v1/studies/{id}/slices/{z}/hu` | Mảng HU `int16` của lát (`application/octet-stream`, kích thước trong header) — dùng cho HU dưới con trỏ và kẹp ngưỡng HU của cọ vẽ |
+| `POST` | `/api/v1/studies/{id}/segmentations` | Body `{click: {z, y, x}, z_range?, model?: "id@version"}` → `sid`, mặt nạ (RLE theo lát), số đo, cờ, `model_id@version`, thời gian; `origin: "ai"` |
+| `POST` | `/api/v1/studies/{id}/segmentations/manual` | Tạo phân đoạn vẽ tay không gọi AI. Body `{slices: {z: rle}, note?}` (≥ 1 lát không rỗng) → `sid`, số đo; `origin: "manual"` |
+| `GET` | `/api/v1/studies/{id}/segmentations` | Danh sách phân đoạn trong phiên: `sid`, `origin`, `revision`, số đo, cờ, ghi chú |
+| `GET` | `/api/v1/studies/{id}/segmentations/{sid}` | Mặt nạ RLE + provenance + số đo; `?layer=ai_raw` trả bản AI gốc của mặt nạ `ai_edited` |
+| `PATCH` | `/api/v1/studies/{id}/segmentations/{sid}` | Body `{base_revision, slices: {z: rle \| null}, note?}` (`null` = xóa mặt nạ lát đó) → `revision` mới, số đo tính lại, `origin` (`ai` → `ai_edited` ở lần sửa đầu), `ai_vs_edited`. `base_revision` lệch → `409` |
+| `DELETE` | `/api/v1/studies/{id}/segmentations/{sid}` | Xóa một phân đoạn khỏi phiên |
+| `POST` | `/api/v1/studies/{id}/segmentations/import` | Nạp một mặt nạ `.nii`/`.nii.gz` từ phần mềm ngoài (ví dụ 3D Slicer) lên ca đang mở, kiểm tra hình học như bước 5 của `package` → `sid`; `origin: "manual"`, `source: "external_import"` |
+| `GET` | `/api/v1/studies/{id}/segmentations/{sid}/export?format=nifti\|json\|png` | Tải kết quả lẻ của một phân đoạn (`dicom-seg` thêm ở `M1`) |
+| `GET` | `/api/v1/studies/{id}/export-package` | Tải **gói kết quả** `.zip` của cả ca (`?sids=s001,s003` để lọc, mặc định mọi phân đoạn; `?include_ai_raw=true` mặc định), stream từ tệp tạm |
 | `DELETE` | `/api/v1/studies/{id}` | Xóa ngay phiên và mọi dữ liệu |
 | `POST` | `/api/v1/admin/reload-registry` | Đọc lại `registry.yaml`, nạp và tự kiểm bundle `production` mới; lỗi thì giữ bundle cũ. Cần `ADMIN_TOKEN`; làm ở Phase 14.2 |
 
 - Giới hạn: dung lượng tải lên (`MAX_UPLOAD_MB`, mặc định 1024), số lát (≤ 1.500), thời gian xử lý; chống zip-slip, zip bomb, tệp không phải ảnh.
-- Phiên lưu trong thư mục tạm (volume `tmpfs` hoặc đĩa), TTL mặc định 60 phút, dọn định kỳ.
+- Mã lỗi thống nhất: `400` dữ liệu sai dạng, `409` xung đột `revision`, `413` vượt dung lượng, `415` định dạng không hỗ trợ, `422` gói hoặc mặt nạ không qua kiểm tra toàn vẹn / schema / hình học.
+- **Nguồn gốc mặt nạ (provenance)** lưu cùng mỗi phân đoạn: `origin ∈ {"ai", "ai_edited", "manual"}`, `source ∈ {"app", "external_import"}`, `model` (`id@version`, `null` với `manual`), `click_zyx`, `z_range`, `revision`, `created_at`, `edited_at` (thời điểm thao tác trên công cụ, không phải ngày chụp), `measure_version`, `ai_vs_edited` (`{dice_3d, volume_change_pct}` khi `ai_edited`), `flags`, `note`. Ghi chú `note` là văn bản tự do ≤ 500 ký tự, giao diện nhắc **không nhập thông tin định danh**, không bao giờ ghi vào log (`Y14`).
+
+**Gói kết quả CT + SEG** (`export-package` / `import-package`, `package_schema_version: 1`):
+
+```
+caafseg_study_<id>_<YYYYMMDD-HHMM>.zip
+  package.json                    # mô tả gói (schema bên dưới)
+  SHA256SUMS                      # SHA-256 của mọi tệp còn lại trong gói
+  ct.nii.gz                       # CT int16 HU gốc, đã ép hướng như §11.3 io, đủ spacing/origin/direction, không metadata DICOM
+  segmentations/<sid>.nii.gz      # mặt nạ uint8 {0,1} từng phân đoạn, cùng lưới voxel & affine với ct.nii.gz
+  segmentations/<sid>_ai_raw.nii.gz   # chỉ với origin = ai_edited (mặc định có): bản AI gốc để đối chiếu khi mở lại
+```
+
+```json
+{
+  "package_schema_version": 1,
+  "app_version": "1.0.0",
+  "measure_version": 1,
+  "created_at": "2026-12-08T10:15:00Z",
+  "disclaimer": "Công cụ nghiên cứu, không phải thiết bị y tế, không dùng cho chẩn đoán.",
+  "ct": {
+    "file": "ct.nii.gz", "dtype": "int16",
+    "shape_zyx": [300, 512, 512], "spacing_zyx_mm": [1.25, 0.7, 0.7],
+    "origin_xyz_mm": [-180.0, -200.0, -350.0], "direction": [1, 0, 0, 0, 1, 0, 0, 0, 1],
+    "source_format": "dicom", "domain_warnings": []
+  },
+  "segmentations": [
+    {
+      "sid": "s001", "file": "segmentations/s001.nii.gz", "ai_raw_file": "segmentations/s001_ai_raw.nii.gz",
+      "origin": "ai_edited", "source": "app", "model": "caafseg-lidc-caaf_hausdorff@1.0.0",
+      "click_zyx": [152, 240, 301], "z_range": [146, 158], "revision": 3,
+      "created_at": "2026-12-08T10:02:11Z", "edited_at": "2026-12-08T10:09:40Z",
+      "measurements": {"n_slices": 13, "volume_mm3": 1234.5, "diam_3d_mm": 13.3, "diam_2d_max_mm": 14.1,
+                       "long_axis_mm": 15.8, "short_axis_mm": 11.2, "hu_mean": -120.4, "hu_std": 210.7,
+                       "hu_min": -812, "hu_max": 190, "hu_median": -95, "solidity_max_slice": 0.91,
+                       "n_components": 1, "touches_image_border": false},
+      "ai_vs_edited": {"dice_3d": 0.91, "volume_change_pct": -7.5},
+      "flags": [], "note": "tổn thương thùy trên phải"
+    }
+  ]
+}
+```
+
+Trường `origin` của phân đoạn là **nguồn gốc mặt nạ**; tọa độ hình học của ảnh nằm ở `ct.origin_xyz_mm` để không nhầm hai khái niệm. Gói không chứa tag DICOM nào (không `PatientID`, `StudyDate`, `InstitutionName`, tên tệp gốc). Ví dụ số liệu ở trên chỉ minh họa định dạng.
+- Phiên lưu trong thư mục tạm **trên đĩa** (volume riêng, không dùng `tmpfs` vì `tmpfs` chiếm RAM và một CT 300 lát đã ~150 MiB, `Y13`): khối HU lưu dạng `.npy` và mở bằng memory-map, mặt nạ và tệp gói tạm nằm cùng thư mục. TTL mặc định 60 phút, **trượt theo hoạt động** (mỗi request gia hạn), giao diện cảnh báo 5 phút trước khi hết hạn kèm nút tải gói kết quả (`Y18`); `MAX_SESSIONS` (mặc định 8) giới hạn số phiên đồng thời; khi khởi động backend xóa mọi thư mục phiên còn sót.
 - Đồng bộ trong v1 (một request = một lần segment); nếu đo được p95 vượt SLO thì chuyển sang hàng đợi tác vụ `[M5]` (ghi ở `OPEN_ISSUES` Y7; quy tắc chặng 3).
 - Xác thực: v1 dựa vào reverse proxy (Basic Auth hoặc mạng nội bộ) + `ADMIN_TOKEN` cho tác vụ quản trị (`POST /api/v1/admin/reload-registry`); OIDC để sau `[M6]`.
 
 #### 12.3 Frontend Next.js
 
-- **Trang**: Tải ảnh → Trình xem → Kết quả. Banner cảnh báo "Công cụ nghiên cứu, không dùng cho chẩn đoán" luôn hiển thị.
+- **Trang**: Tải lên → Trình xem → Kết quả. Banner cảnh báo "Công cụ nghiên cứu, không dùng cho chẩn đoán" luôn hiển thị.
+- **Một ô tải lên duy nhất** với 2 lựa chọn rõ ràng: "Tải ảnh CT mới" (DICOM `.zip` / NIfTI / MHD) hoặc "Mở lại gói kết quả `.zip` đã lưu"; backend tự nhận diện gói (`package.json` ở gốc) nên chọn nhầm vẫn chạy đúng.
 - **Trình xem lát** (canvas): thanh trượt lát, cuộn chuột, preset cửa sổ (phổi / trung thất), zoom/pan, hiển thị tọa độ & HU dưới con trỏ; **click để đặt điểm** → gọi segment; chồng mặt nạ (độ mờ chỉnh được, viền), danh sách nốt đã phân đoạn, bảng số đo, cờ cảnh báo, nút xuất.
 - Ảnh lát lấy từ backend dạng PNG (frontend không tự đọc DICOM) để hướng ảnh luôn đồng nhất với phía suy luận.
+- **Ánh xạ màn hình ↔ voxel** (`Y15`): 1 pixel PNG = 1 voxel; voxel `(y, x)` chiếm ô `[x, x+1) × [y, y+1)` trong hệ tọa độ ảnh; một hàm duy nhất `screenToVoxel` = nghịch đảo phép zoom/pan (kể cả hệ số co giãn khi spacing `y` ≠ `x`) rồi lấy `floor`; lớp mặt nạ vẽ với `imageSmoothingEnabled = false`. Mọi công cụ vẽ đi qua hàm này, có test vitest.
+- **Chỉnh sửa & vẽ tay mặt nạ** (chặng A):
+  - **Cọ vẽ / Tẩy** (`Brush` / `Eraser`): bán kính theo px hoặc mm (mm quy đổi riêng theo spacing `y`, `x` → hình elip trên lưới voxel); tùy chọn **kẹp theo ngưỡng HU** dùng mảng `slices/{z}/hu`: cọ chỉ tô voxel có HU trong `[lo, hi]` (mặc định chỉ cận dưới −800 HU để không lem ra khí; người dùng hạ ngưỡng khi vẽ nốt kính mờ).
+  - **Đa giác / Lasso** (`Polygon` / `Lasso`): tô đặc hoặc xóa; voxel thuộc vùng khi **tâm** voxel nằm trong đa giác.
+  - **Undo / Redo** theo từng nét / từng đa giác (`Ctrl+Z` / `Ctrl+Y`, tối đa 100 bước, lịch sử nằm ở client và mất khi tải lại trang; bản đã lưu trên server không mất).
+  - Bật/tắt và đổi màu **lớp AI gốc** (`ai_raw`) để so với lớp đã sửa; xóa mặt nạ của lát hiện tại; tạo **phân đoạn vẽ tay mới** không cần click AI; xóa cả phân đoạn.
+  - **Lưu** gửi `PATCH` (hoặc `POST .../manual`) chỉ với các lát đã đổi kèm `base_revision`; bảng số đo cập nhật từ phản hồi của server (server là nguồn sự thật, client hiện trạng thái "chưa lưu"); lỗi `409` → báo có tab khác đã sửa và tải lại bản mới nhất.
+  - Ô **ghi chú** ≤ 500 ký tự với nhắc nhở cố định "Không nhập tên, mã bệnh nhân, ngày sinh hay thông tin định danh".
+- **Chế độ mở lại gói kết quả**: sau `import-package`, mở thẳng trình xem với CT + mọi mặt nạ, bảng số đo (số tính lại), nguồn gốc `ai` / `ai_edited` / `manual`, ghi chú, lớp AI gốc nếu có, và nhãn "Thông tin nguồn gốc do gói tự khai báo, chưa xác thực"; cờ `measurement_mismatch` hiển thị rõ. Từ đây người dùng chỉnh tiếp, chạy AI trên nốt khác, rồi tải gói phiên bản mới.
+- Nút **"Tải gói kết quả (CT + mặt nạ)"** kèm thông báo: gói chứa ảnh CT đã bỏ thông tin định danh trong header nhưng vẫn là dữ liệu y tế, người dùng chịu trách nhiệm lưu trữ an toàn trên máy mình (`Y14`).
 - Hiển thị `model_id@version` và liên kết model card trên mọi kết quả.
 - Tiếng Việt mặc định, cấu trúc sẵn i18n (`vi`, `en`); khả năng truy cập cơ bản (phím tắt, tương phản).
 - Client API sinh từ OpenAPI của backend (`openapi-typescript`), CI kiểm tra client không lệch schema.
@@ -617,7 +691,7 @@ Backend import `src.data.ct_utils` từ gốc repo (image backend chép `src/__i
 - **`Dockerfile.backend`**: multi-stage `python:3.12-slim`, cài bằng `uv sync --frozen --no-dev`, chạy **`uvicorn --workers 1`**, user không phải root, `HEALTHCHECK` gọi `/readyz`, không chứa trọng số mô hình.
   - **v1 chỉ 1 tiến trình** vì 3 lý do: (1) `reload-registry` chỉ đổi mô hình trong tiến trình nhận request, nhiều worker sẽ chạy lẫn phiên bản mô hình; (2) mỗi worker nạp riêng một phiên ONNX Runtime nên RAM nhân theo số worker; (3) phiên tạm và bộ đệm volume nằm trong bộ nhớ tiến trình. Song song hóa nằm **bên trong** ONNX Runtime (`ORT_NUM_THREADS`). Cần thêm thông lượng thì chạy thêm replica container sau proxy, và khi đó đổi mô hình bằng khởi động lại cuốn chiếu thay vì `reload-registry`.
 - **`Dockerfile.frontend`**: multi-stage `node:20-alpine` (hoặc LTS hiện hành), `next build` với `output: "standalone"`, user không phải root.
-- **Reverse proxy**: Caddy (chặng A/B chạy HTTP nội bộ hoặc Basic Auth; TLS tự động khi có tên miền thuộc `M4`), định tuyến `/api`, `/healthz`, `/readyz` → backend, còn lại → frontend; `/metrics` chỉ mở trong mạng nội bộ. Khai báo rõ timeout ≥ 120 s cho `POST /api/v1/studies` (tải ảnh lớn) và `.../segmentations`, cùng giới hạn kích thước body khớp `MAX_UPLOAD_MB`; frontend hiển thị trạng thái đang xử lý.
+- **Reverse proxy**: Caddy (chặng A/B chạy HTTP nội bộ hoặc Basic Auth; TLS tự động khi có tên miền thuộc `M4`), định tuyến `/api`, `/healthz`, `/readyz` → backend, còn lại → frontend; `/metrics` chỉ mở trong mạng nội bộ. Khai báo rõ timeout ≥ 120 s cho `.../segmentations`, và ≥ 300 s (cấu hình được) cho các đường truyền tệp lớn `POST /api/v1/studies`, `POST /api/v1/studies/import-package` và `GET .../export-package` (gói ~100 MB qua đường 5 Mbps mất ~3 phút, `Y13`); giới hạn kích thước body khớp `MAX_UPLOAD_MB`; không bật buffer toàn bộ response ở proxy để giữ stream; frontend hiển thị tiến độ tải lên / tải xuống.
 - Image gắn nhãn OCI (`org.opencontainers.image.revision`, `version`, `source`).
 
 #### 13.2 docker compose
@@ -634,7 +708,9 @@ Backend import `src.data.ct_utils` từ gốc repo (image backend chép `src/__i
   - **Luôn kiểm**: schema registry, `sha256` đúng định dạng, đúng một `production`, mỗi bundle lên `staging`/`production` có `promotion_report.md` + `promotion.json` trong git, `promotion.json` đạt tiêu chí §14.2 và `sha256` trong đó khớp `registry.yaml`.
   - **`uri: https://`** (ví dụ GitHub Release asset): tải bundle về và tính lại SHA-256.
   - **`uri: file://`**: CI không xác minh được trọng số; backend tự kiểm SHA-256 lúc nạp (§11.1) và `/readyz` báo lỗi nếu lệch.
-- *(A)* **E2E**: Playwright chạy trên `docker compose` dựng trong CI với bundle thử, kịch bản tải ca mẫu → click → nhận mặt nạ → xuất NIfTI.
+- *(A)* **E2E**: Playwright chạy trên `docker compose` dựng trong CI với bundle thử, 2 kịch bản:
+  1. Tải ca mẫu → click → nhận mặt nạ → xuất NIfTI.
+  2. **Vòng đời chỉnh sửa & gói kết quả**: tải CT → click AI → sửa mặt nạ bằng Brush (thêm) và Polygon (xóa) tại tọa độ voxel xác định trước (chuyển sang tọa độ màn hình bằng cùng hàm `screenToVoxel`) → lưu, kiểm số đo thay đổi và `origin = ai_edited` → tạo một phân đoạn `manual` có ghi chú → tải gói `.zip` → `DELETE` phiên → tải lên **duy nhất** gói vừa tải → xác nhận số lát, mọi mặt nạ (so RLE từng lát), số đo, `origin`, ghi chú và lớp AI gốc khớp 100%, không có cờ `measurement_mismatch`.
 - Bí mật chỉ qua GitHub Secrets / biến môi trường; không commit `.env`.
 
 #### 13.4 Triển khai, cập nhật & khôi phục (runbook `app/deploy/RUNBOOK.md`) *(chặng B)*
@@ -649,6 +725,8 @@ Backend import `src.data.ct_utils` từ gốc repo (image backend chép `src/__i
 *Chặng A* (tối thiểu, bắt buộc từ bản chạy cục bộ đầu tiên):
 - Không ghi PHI ra log/đĩa lâu dài; ẩn danh hóa header DICOM ngay khi đọc (chỉ giữ thông tin hình học); xóa phiên theo TTL và khi `DELETE`.
 - Kiểm tra loại tệp theo nội dung (magic bytes), giới hạn dung lượng giải nén, chặn đường dẫn tương đối trong zip.
+- **Nạp gói kết quả và mặt nạ rời**: danh sách mục cho phép cố định, kiểm kích thước từ header NIfTI trước khi giải nén từng `.nii.gz` (chống gzip bomb lồng trong zip), `package.json` ≤ 1 MB kiểm bằng schema, `SHA256SUMS`, khớp hình học (§11.3 `package`); thông báo lỗi và log chỉ ghi mã lỗi, không ghi nội dung ghi chú hay tên tệp gốc.
+- **Xuất gói**: chỉ dựng từ mảng pixel + hình học, không chép metadata DICOM; tệp gói tạm xóa ngay sau khi tải xong hoặc theo TTL.
 - CORS chỉ cho origin cấu hình; container chạy user không phải root; phụ thuộc được ghim (`uv.lock`, `pnpm-lock.yaml`).
 
 *Chặng B* (khi triển khai từ GHCR):
@@ -659,7 +737,7 @@ Backend import `src.data.ct_utils` từ gốc repo (image backend chép `src/__i
 
 - *(A)* Log JSON có `request_id`, `model_id@version`, thời gian từng bước (đọc ảnh, tiền xử lý, suy luận, hậu xử lý); không có PHI.
 - *(A)* Endpoint `/metrics` (Prometheus format). `[M2]` Prometheus + dashboard Grafana mẫu (profile `monitoring`).
-- **SLO đề xuất (đo sơ bộ ở `11.4`, đo trên máy đích và chốt ở `CP-13B`)**: trên máy tham chiếu 4 vCPU / 8 GB RAM, p95 thời gian `segment` ≤ 15 s cho nốt ≤ 40 lát; tải và đọc CT 300 lát ≤ 20 s; bộ nhớ backend ≤ 3 GB.
+- **SLO đề xuất (đo sơ bộ ở `11.4`, đo trên máy đích và chốt ở `CP-13B`)**: trên máy tham chiếu 4 vCPU / 8 GB RAM, p95 thời gian `segment` ≤ 15 s cho nốt ≤ 40 lát; tải và đọc CT 300 lát ≤ 20 s; lưu một lần chỉnh sửa (`PATCH` + tính lại số đo) ≤ 2 s; dựng gói kết quả CT 300 lát ≤ 30 s và nạp lại gói ≤ 30 s (không tính thời gian truyền mạng); bộ nhớ backend ≤ 3 GB với `MAX_SESSIONS` phiên mở.
 
 ### Phase 14 — Vòng đời mô hình (cập nhật mô hình tốt hơn về sau)
 
@@ -708,9 +786,9 @@ Backend import `src.data.ct_utils` từ gốc repo (image backend chép `src/__i
 | P9 | `src.report` | `--exp-root`, `--out-dir`, `--ckpt`, `--seed`, `--include-sensitivity` | 5 |
 | P9 | `src.visualize` | `--run-dirs`, `--kind`, `--out-dir`, `--data-dir`, `--ckpt`, `--split`, `--patch-ids`, `--layer`, `--dataset` | 9 |
 | P10 | `tools/download_external_nsclc.py` *(công cụ, ngoài hợp đồng notebook)* | `--out-dir`, `--lidc-index`, `--max-diameter-mm`, `--max-slice-thickness-mm`, `--min-margin-px`, `--min-slices`, `--max-patients`, `--seg-batch-size`, `--ct-batch-size`, `--estimate-only` / `--dry-run` | 11 |
-| P10 | `src.data.preprocess_nsclc` *(dự kiến)* | `--raw-dir`, `--selected`, `--out-dir`, `--config`, `--workers`, `--limit` | 6 |
-| P10 | `src.evaluate_external` *(dự kiến)* | `--run-dir`, `--data-dir`, `--ext-dataset`, `--ckpt`, `--batch-size`, `--save-preds`/`--no-save-preds` | 6 |
-| P10 | `src.external_report` *(dự kiến)* | `--exp-root`, `--ext-dataset`, `--ckpt`, `--seed`, `--selected`, `--n-boot`, `--boot-seed`, `--out-dir` | 8 |
+| P10 | `src.data.preprocess_nsclc` | `--raw-dir`, `--selected`, `--out-dir`, `--config`, `--workers`, `--limit` | 6 |
+| P10 | `src.evaluate_external` | `--run-dir`, `--data-dir`, `--ext-dataset`, `--ckpt`, `--batch-size`, `--save-preds`/`--no-save-preds` | 6 |
+| P10 | `src.external_report` | `--exp-root`, `--ext-dataset`, `--ckpt`, `--seed`, `--selected`, `--n-boot`, `--boot-seed`, `--out-dir` | 8 |
 | P11 | `src.export_bundle` *(dự kiến, cần torch)* | `--run-dir`, `--ckpt`, `--version`, `--bundle-id`, `--out-dir`, `--opset`, `--parity-data`, `--parity-n` | 8 |
 | P11 | `caafseg.eval.click_eval` *(dự kiến, `app/backend`)* | `--raw-dir`, `--selected`, `--model-store`, `--model`, `--jitter-px`, `--repeats`, `--seed`, `--n-boot`, `--out-dir` | 9 |
 | P14 | `caafseg.eval.evaluate_bundle` *(dự kiến, `app/backend`)* | `--candidate`, `--baseline`, `--model-store`, `--data-dir`, `--nsclc-raw-dir`, `--out-dir`, `--n-boot` | 7 |
@@ -726,7 +804,7 @@ Mọi notebook đều tự đủ; **cell đầu tiên luôn là cell tham số**
 | `00_colab_data_survey.ipynb` | Local CLI *(hoặc Colab CPU)* | `src.data.build_index` + khảo sát | Lập `data/index/`, kiểm tra 1.018 scan LIDC & 888 scan / 1.186 nốt LUNA16, vẽ chồng 5 scan, chốt `configs/data.yaml` |
 | `01_colab_preprocess.ipynb` | Local CLI *(hoặc Colab CPU)* | `preprocess_lidc`, `preprocess_luna16`, `make_splits`, `pack_h5` | Tiền xử lý (resume theo `_DONE`), chia tập `patient` 0% rò rỉ, đóng gói `.h5` + SHA-256 + vẽ lưới 32 patch |
 | `10_colab_train.ipynb` | **Colab GPU `L4` / `T4`** (Standard RAM) | `pytest`, `src.train` | Chạy `pytest` đầy đủ, đo tham số/VRAM/EDT, smoke test 11 configs, `--overfit-steps`, train đơn lẻ hoặc `RUN_QUEUE`, `--resume` |
-| `11_colab_evaluate.ipynb` | **Colab GPU `T4` / `L4`** (Standard RAM) | `src.evaluate` | Đánh giá 1, nhiều run hoặc `"ALL"`, lặp qua `CKPTS` (`["last", "best"]`) |
+| `11_colab_evaluate.ipynb` | **Colab GPU `T4` / `L4`** (Standard RAM) | `src.evaluate`, `src.evaluate_external` | Đánh giá 1, nhiều run hoặc `"ALL"`, lặp qua `CKPTS` (`["last", "best"]`); Phase 10: `RUN_EXTERNAL = True` suy luận 16 run chính (hoặc `"MAIN16+EXTRA"`) trên `nsclc/test.h5` → `eval_ext-nsclc_<ckpt>/` |
 | `12_colab_stats_figures.ipynb` | **Colab GPU `T4` / `L4`** (Standard RAM) | `src.report`, `src.stats_test`, `src.visualize` | Sinh bảng Markdown (kể cả `sensitivity.md`), kiểm định t-test + Wilcoxon (chặn cặp khác tập dữ liệu / khác tập test S1), lọc ứng viên C1–C5 **riêng từng nhóm** `luna16` / `lidc` / `luna16_s1` (176 `patch_id` trùng tên giữa test LUNA16 và LIDC), vẽ `dotplot`, `diffmap`, `gradcam`, `weights` theo nhóm với đúng `.h5` (`processed` hoặc `processed_s1_slice`) và Figure 2 gộp LUNA16 + LIDC bằng **một** lệnh `--kind loss` (`VIZ_LOSS_RUN_DIRS`) — một lần *Run all* |
 
 ### Cell tham số đầy đủ (ánh xạ 1-1 tới Phụ lục A)
@@ -811,7 +889,7 @@ AUGMENT = None                         # --augment / --no-augment
 EXTRA_SET = []                         # lặp --set
 ```
 
-#### 4. `11_colab_evaluate.ipynb` (Colab GPU — đủ 100% 8 CLI arg của `src.evaluate`)
+#### 4. `11_colab_evaluate.ipynb` (Colab GPU — đủ 100% 8 CLI arg của `src.evaluate` + 6 CLI arg của `src.evaluate_external`)
 ```python
 REPO_URL = "https://github.com/NguyenMinhTri24072005/MV_CAAFNet.git"
 BRANCH = "main"
@@ -831,16 +909,16 @@ DATASET_OVERRIDE = None                # --dataset (None = đọc từ config_re
 BATCH_SIZE = None                      # --batch-size
 THRESHOLD = None                       # --threshold
 SAVE_PREDS = True                      # --save-preds / --no-save-preds
-```
 
-**Khối tham số ngoại viện (Phase 10, dự kiến — thêm vào cùng cell 1, đủ 100% 6 CLI arg của `src.evaluate_external`; `RUN_DIRS`, `CKPTS`, `LOCAL_DATA_DIR`, `BATCH_SIZE`, `SAVE_PREDS` dùng chung với khối trên):**
-```python
+# Phase 10 — kiểm định ngoại viện (src.evaluate_external; LOCAL_DATA_DIR, BATCH_SIZE, SAVE_PREDS dùng chung với khối trên)
 RUN_EXTERNAL = False                   # True = chạy thêm src.evaluate_external sau src.evaluate
 EXT_DATASET = "nsclc"                  # --ext-dataset (đọc <LOCAL_DATA_DIR>/nsclc/test.h5)
 EXT_RUN_DIRS = "MAIN16"                # --run-dir: "MAIN16" (16 run *_s42 của Table 5–7) | "MAIN16+EXTRA" (thêm imp-karimi-aug-cos, 2 run S3, seed 7/123) | list
 EXT_CKPTS = ["last"]                   # --ckpt (phân tích chính "last"; "best" chỉ là phân tích phụ)
 # Không có THRESHOLD: evaluate_external luôn dùng eval.threshold của run (SPECS §10.0.1, OPEN_ISSUES X6)
 ```
+
+Cell `## 2b` của notebook: `"MAIN16"` → 8 run `luna16/*_s42` + 8 run `lidc/*_s42` (`baseline_resunetpp`, `pa_resunet`, `ca_resunet`, `pcam_dice`, `caaf_dice`, `caaf_sobel`, `caaf_laplacian`, `caaf_hausdorff`); `"MAIN16+EXTRA"` thêm `luna16/caaf_hausdorff_s42__{imp-karimi-aug-cos,s3-lam-0.2,s3-karimi-sq}` và `luna16/caaf_hausdorff_s{7,123}`; mọi run `__s1-slice` bị từ chối. Dữ liệu được chép từ `DRIVE_ROOT/data/processed/nsclc` và kiểm SHA-256 như các tập nội bộ; `RUN_DIRS = []` để chỉ chạy phần ngoại viện. Phân tích theo bệnh nhân (`src.external_report`) chạy Local, không thuộc notebook.
 
 #### 4b. `13_colab_export_bundle.ipynb` *(Phase 11, dự kiến — Colab CPU/GPU, đủ 100% 8 CLI arg của `src.export_bundle`)*
 ```python
@@ -937,8 +1015,11 @@ GRADCAM_LAYERS = ["aaf1", "aaf2", "aaf3"] # --layer
 | P3 / P4 | `test_grad_flow.py` | Gradient khác 0 cho mọi loss, đạo hàm chiều FN âm chặt của `bidir_soft` (**`N2`**), kiểm tra không bão hòa `CAM` ở `64×64` (`C14`) |
 | P4 | `test_edt.py`, `test_losses.py`, `test_metrics.py` | Kiểm chứng bằng tay ca dịch 1 pixel, dự đoán rỗng `empty_value = 90.51`, `Miss Rate = 1 - Sensitivity`, thang `[0,1]` vs `%` |
 | P5 / P0B | `test_ct_utils.py`, `test_data.py` | Không sửa mảng tại chỗ; `center_mode ∈ {"3d", "2d"}` (**`N6`**); `drop_last` khi `N % B == 1` (**`N8`**); 0% rò rỉ bệnh nhân; SHA-256 `manifest.json` |
-| P10 | `test_external.py` *(dự kiến)* | `preprocess_nsclc` trên CT + SEG DICOM tổng hợp (ánh xạ frame → lát, mặt nạ không bị cắt cụt, `patch_id` đúng mẫu, kiểm tra SHA-256 danh sách chọn); `evaluate_external` từ chối ghi vào `eval_test_*`/`eval_val_*` và không có cờ `--threshold`; `external_report` tổng hợp Dice theo bệnh nhân, bootstrap tất định theo `boot_seed`, Wilcoxon ghép cặp theo bệnh nhân, Holm |
+| P10 | `test_external.py` | `preprocess_nsclc` trên CT + SEG DICOM tổng hợp (ánh xạ frame → lát, mặt nạ không bị cắt cụt, `patch_id` đúng mẫu, kiểm tra SHA-256 danh sách chọn); `evaluate_external` từ chối ghi vào `eval_test_*`/`eval_val_*` và không có cờ `--threshold`; `external_report` tổng hợp Dice theo bệnh nhân, bootstrap tất định theo `boot_seed`, Wilcoxon ghép cặp theo bệnh nhân, Holm |
 | P11 | `app/backend/tests/test_golden_*.py`, `test_io.py`, `test_segment.py` *(dự kiến)* | Patch phục vụ trùng từng bit với `.h5` huấn luyện; `prob` ONNX khớp `preds.npz`; 3 định dạng đầu vào cho cùng mảng HU & hướng; lan truyền lát, định tâm lại, thành phần liên thông, cờ cảnh báo; parity ONNX ↔ PyTorch trong `export_bundle` |
-| P12 | `app/backend/tests/test_api_*.py`, `app/frontend/tests/` *(dự kiến)* | Hợp đồng REST/OpenAPI, giới hạn tải lên, zip-slip/zip bomb, TTL & `DELETE` xóa dữ liệu, không PHI trong log; vitest cho viewer/state; Playwright e2e tải ảnh → click → xuất |
+| P12 | `app/backend/tests/test_api_*.py`, `app/frontend/tests/` *(dự kiến)* | Hợp đồng REST/OpenAPI, giới hạn tải lên, zip-slip/zip bomb, TTL trượt & `DELETE` xóa dữ liệu, `MAX_SESSIONS`, không PHI trong log; vitest cho viewer/state; Playwright e2e (2 kịch bản §13.3) |
+| P12 | `app/backend/tests/test_measure.py`, `test_edit.py` *(dự kiến)* | `measure` trên khối cầu / elip tổng hợp có thể tích và trục biết trước (spacing đẳng hướng và không đẳng hướng), khớp `ct_utils.compute_nodule_diameters`; RLE mã hóa ↔ giải mã; `PATCH` đổi `ai` → `ai_edited`, giữ `ai_raw`, tính `ai_vs_edited`; xóa lát bằng `null`; `base_revision` cũ → `409`; `manual` không có `model` |
+| P12 | `app/backend/tests/test_package.py` *(dự kiến)* | **Round-trip** export → import trên CT tổng hợp: mảng HU và mọi mặt nạ trùng từng bit, số đo / provenance / ghi chú giữ nguyên, không cờ `measurement_mismatch`; đọc lại bằng nibabel: affine CT = affine mặt nạ, `qform` ≈ `sform`, tọa độ thế giới của một voxel mốc khớp SimpleITK; không có chuỗi định danh nào trong header NIfTI và `package.json`. **Từ chối** (`422` / `400`): sai một byte so với `SHA256SUMS`, mặt nạ lệch `shape` / `spacing` / `origin` / `direction`, mặt nạ nhiều nhãn, `package_schema_version` lạ, mục ngoài danh sách, `../` / đường dẫn tuyệt đối / symlink (zip-slip), zip bomb và `.nii.gz` có header khai kích thước vượt giới hạn; `segmentations/import` cùng các kiểm tra hình học |
+| P12 | `app/frontend/tests/` vitest *(dự kiến)* | `screenToVoxel` đúng ở mọi mức zoom/pan và khi spacing `y` ≠ `x`; bán kính mm → elip voxel; tô đa giác theo tâm voxel; kẹp HU; Undo/Redo; chỉ gửi các lát đã đổi |
 | P13 / P14 | CI `ci.yml`, `release.yml`, `model-validate.yml` *(dự kiến)* | Build image, Trivy, SBOM, e2e trên compose; schema `registry.yaml`, SHA-256 bundle, đúng một `production`, có `promotion_report.md` đạt tiêu chí §14.2 |
 | P6 / P9 | `test_report_stats.py`, `test_e2e_pipeline.py` | Kiểm thử tích hợp đầu-cuối từ `make_splits → pack_h5 → train (steplr/plateau) → resume → evaluate → stats_test → report → visualize` |
