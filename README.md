@@ -22,7 +22,8 @@
 3. [Bảng giả định & hiệu chỉnh kỹ thuật `[P]/[A]/[F]`, các phát hiện `N1–N9`, lỗi thực địa và giới hạn `MEF-PN35`](#3-bảng-giả-định--hiệu-chỉnh-kỹ-thuật-pafn-các-phát-hiện-n1n9-lỗi-thực-địa-và-giới-hạn-mef-pn35)
 4. [Kết quả thực nghiệm đối chiếu với bài báo](#4-kết-quả-thực-nghiệm-đối-chiếu-với-bài-báo)
 5. [Hướng dẫn tái lập đầu-cuối](#5-hướng-dẫn-tái-lập-đầu-cuối)
-6. [Hạn chế, trung thực khoa học & tài liệu tham khảo](#6-hạn-chế-trung-thực-khoa-học--tài-liệu-tham-khảo)
+6. [Kiểm định lâm sàng ngoại viện (NSCLC-Radiogenomics)](#6-kiểm-định-lâm-sàng-ngoại-viện-nsclc-radiogenomics)
+7. [Hạn chế, trung thực khoa học & tài liệu tham khảo](#7-hạn-chế-trung-thực-khoa-học--tài-liệu-tham-khảo)
 
 ---
 
@@ -585,14 +586,291 @@ uv run pytest tests/test_losses.py -k hausdorff               # một tập con
 
 ---
 
-## 6. Hạn chế, trung thực khoa học & tài liệu tham khảo
+## 6. Kiểm định lâm sàng ngoại viện (NSCLC-Radiogenomics)
+
+> **Phạm vi.** Đây là phần **mở rộng ngoài bài báo** (SPECS §10, Phase 10): đo khả năng tổng quát hóa của các mô hình **đã huấn luyện và đã ký ở `CP-9`** sang một tập CT lâm sàng độc lập. Phần này **không thay đổi bất kỳ con số nào** của Table 5–7 ở Mục 4; mọi đầu ra nằm riêng ở [`reports/external/`](reports/external/) và `experiments/<ds>/<run>/eval_ext-nsclc_last/`. Cổng **`CP-10` đã được đối soát số học độc lập và chốt duyệt ngày 2026-12-09** (commit `a8708d5`, `Gemini 4 Neon (High)`).
+>
+> **Quy ước số.** Các bảng ở Mục 6.3, 6.5–6.9 được **chép nguyên văn** từ `reports/external/nsclc_table.md` và `reports/external/nsclc_strata.md` (giữ dấu thập phân `.` của tệp nguồn, không làm tròn lại); phần lời bình dùng dấu phẩy như phần còn lại của README. Dice trong mục này tính theo **điểm %**.
+
+### 6.1. Nguồn dữ liệu và ground truth
+
+- **Nguồn**: NCI Imaging Data Commons (`idc-index`, chỉ mục v25), collection `nsclc_radiogenomics` (211 bệnh nhân); tải CT + SEG bằng `tools/download_external_nsclc.py`. Tập này **độc lập với LIDC-IDRI/LUNA16**: 0 `SeriesInstanceUID`, 0 `PatientID` và 0 `seg_uid` trùng (kiểm tra bằng `data/index/ct_scans.csv`).
+- **Ground truth**: chỉ dùng mặt nạ khối u **gốc của collection** (`ePAD Generated DSO*`, `3D Slicer segmentation result`), chọn qua `seg_index` của IDC: `AlgorithmType` không chứa `AUTOMATIC`, đúng 1 segment, chuỗi tham chiếu là CT. Kết quả: **144 SEG / 144 bệnh nhân, toàn bộ thuộc nhóm `R01` (Stanford)**, do **một người vẽ bán tự động**. Loại 371 SEG AIMI (AI tự động, hoặc 2 segment phổi + u, hoặc vẽ trên PET).
+- **Nguyên tắc bất biến** (SPECS §10.0): chỉ suy luận (không huấn luyện lại, không hiệu chỉnh xác suất, ngưỡng `eval.threshold = 0,5`, checkpoint `last`); tiêu chí chọn ca chốt **trước** khi chạy mô hình và niêm phong bằng SHA-256; không sửa mã đóng băng `v3.3-phase8-freeze` (chỉ thêm tệp mới); không ghi vào `eval_test_*`; **đơn vị thống kê là bệnh nhân** (mỗi bệnh nhân đúng 1 khối u).
+
+### 6.2. Tiêu chí chọn ca C0–C6 (chốt trước khi chạy mô hình)
+
+| # | Tiêu chí | Căn cứ | Còn lại (BN) |
+|---|---|---|---|
+| C0 | Có SEG khối u do người vẽ trên CT | Ground truth hợp lệ | 144 |
+| C1 | Đọc được mặt nạ 1 segment, không rỗng | Tránh gộp nhãn phổi + u | 144 |
+| C2 | `SliceThickness` và khoảng cách lát ≤ 2,5 mm, thể tích đều lát (`volume_geometry_index`) | Khớp tiêu chí chọn scan của LUNA16 | 139 |
+| C3 | ≥ 3 lát dương tính | Đủ lát để tổng hợp theo bệnh nhân | 139 |
+| C4 | Đường kính 2D tương đương (lát có diện tích lớn nhất) ≤ 30 mm | Ranh giới lâm sàng nodule/mass; sát cận trên LUNA16 (train ≤ 27,4 mm, test ≤ 32,3 mm) | 83 |
+| C5 | Mặt nạ lọt khung `64×64` cắt quanh trọng tâm 3D cố định, lề ≥ 5 px mỗi phía | Đúng hình học patch (`center_mode: 3d`, spacing gốc) | **66** |
+| C6 | Lấy **toàn bộ** bệnh nhân đạt (`--max-patients 0`), không lấy mẫu | Tối đa cỡ mẫu, tránh chọn lọc | **66** |
+
+- **Tập đã chọn**: 66 bệnh nhân / 66 chuỗi CT / **1.073 lát dương tính**; đường kính 2D 10,1–29,0 mm (`[10,15)`: 18, `[15,20)`: 17, `[20,30]`: 31); pixel spacing 0,62–0,98 mm; độ dày lát 0,625 (3) / 1,0 (9) / 1,25 (47) / 2,5 mm (7); kernel `LUNG` 32, `STANDARD` 16, `B45f` 7, `BONEPLUS` 5, `BONE` 4, `B50f` 1, `B31f` 1; thuốc cản quang có ghi ở 32/66 chuỗi (34 chuỗi để trống = **không rõ**, không phải "không tiêm"); dung lượng CT 9,12 GB, 66/66 chuỗi khớp `instanceCount` của IDC.
+- **Niêm phong (SHA-256)**: `nsclc_selected.csv` = `833ab5249f8121ca8db98b851e902199784102f411483d33ce0722e1bc436307`; `nsclc_seg_survey.csv` = `d41b17235a5dc6f92048b10f0b875898af6d2304717344ac56d482b4d2cbe261`. Hai giá trị này đã được **tính lại trên đĩa** khi soạn mục này và khớp 100% giá trị niêm phong ở SPECS §10.1; `reports/external/nsclc_table.md` cũng ghi `nsclc_selected.csv` "khớp niêm phong".
+- **Mô hình & mặt nạ**: 66 BN → 1.073 patch `64×64` cắt quanh trọng tâm 3D cố định (`center_mode: 3d`, spacing gốc), đã kiểm tra `0` mặt nạ bị cắt cụt/chạm biên, `0` mặt nạ rỗng, sai lệch đường kính đo lại `≤ 0,0050 mm`, và kiểm tra trực quan 12/12 ca QC (`reports/external/qc/qc_nsclc_{01,02}.png`).
+
+### 6.3. Sơ đồ loại trừ (211 → 144 → 139 → 83 → 66)
+
+| Bước | Số bệnh nhân còn lại |
+|---|---|
+| Collection `nsclc_radiogenomics` (IDC) | 211 |
+| C0–C1: có SEG khối u người vẽ trên CT, 1 segment, không rỗng | 144 |
+| C2: độ dày & khoảng cách lát ≤ 2,5 mm, thể tích đều lát | 139 |
+| C3: ≥ 3 lát dương tính | 139 |
+| C4: đường kính 2D ≤ 30 mm | 83 |
+| C5: lọt khung 64×64 quanh trọng tâm 3D, lề ≥ 5 px | 66 |
+
+Hai bước `C0–C1` được gộp thành một dòng (144 → 144) và `C3` không loại thêm ca nào (139 → 139); `C6` lấy toàn bộ ca đạt nên không lọc thêm. Do đó chuỗi rút gọn là **211 → 144 → 139 → 83 → 66**: `C2` (độ dày/khoảng cách lát ≤ 2,5 mm) loại 5 ca, `C4` (đường kính 2D ≤ 30 mm) loại 56 ca, `C5` (lọt khung `64×64`, lề ≥ 5 px) loại 17 ca. Bước loại lớn nhất là `C4` — nghĩa là cohort cuối **chỉ gồm khối u nhỏ-vừa**.
+
+### 6.4. Giao thức đánh giá
+
+- 16 run `seed 42` của Table 5–7 (8 `luna16` + 8 `lidc`: `baseline_resunetpp`, `pa_resunet`, `ca_resunet`, `pcam_dice`, `caaf_dice`, `caaf_sobel`, `caaf_laplacian`, `caaf_hausdorff`), `ckpt = last`, ngưỡng `0,5`, suy luận qua `src/evaluate_external.py`.
+- **Dice theo bệnh nhân** = trung bình Dice các patch của bệnh nhân, rồi trung bình 66 bệnh nhân; **KTC 95% bootstrap theo bệnh nhân** (`n_boot = 10000`, `boot_seed = 2024`). Metric theo patch (mean ± std) chỉ để tham khảo. `Δ` = Dice BN ngoại viện − Dice BN trên test nội bộ của cùng run (cùng định nghĩa, `eval_test_last`).
+- Kiểm định **ghép cặp theo bệnh nhân (`n = 66`)**: Wilcoxon signed-rank là kiểm định chính, paired t-test để đối chiếu; hiệu chỉnh Holm **trong từng nhóm** (H1: 2 kiểm định; phụ; khám phá — mỗi nhóm hiệu chỉnh riêng). Chưa hiệu chỉnh giữa các nhóm.
+
+### 6.5. Kết quả chính (16 run seed 42)
+
+| Huấn luyện | Mô hình | Dice theo BN (KTC 95%) | Dice patch | IoU patch | Sens patch | Dice gộp | Pred/GT | Rỗng (%) | Dice BN test nội bộ | Δ (ngoại − nội) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| LUNA16 | baseline_resunetpp | 60.42 [56.73, 64.13] | 59.83 ± 29.14 | 48.39 ± 27.93 | 51.44 ± 29.77 | 72.51 | 0.629 | 4.6 | 81.54 | -21.12 |
+| LUNA16 | pa_resunet | 60.44 [56.65, 64.25] | 59.87 ± 29.48 | 48.56 ± 28.26 | 51.65 ± 30.20 | 72.96 | 0.636 | 6.2 | 81.65 | -21.20 |
+| LUNA16 | ca_resunet | 60.70 [57.01, 64.42] | 59.98 ± 29.39 | 48.66 ± 28.25 | 51.63 ± 30.04 | 72.84 | 0.636 | 4.4 | 81.48 | -20.77 |
+| LUNA16 | pcam_dice | 59.83 [56.18, 63.47] | 59.26 ± 30.16 | 48.14 ± 28.64 | 50.77 ± 30.38 | 72.53 | 0.628 | 7.0 | 81.29 | -21.45 |
+| LUNA16 | caaf_dice | 60.62 [56.92, 64.35] | 60.08 ± 29.29 | 48.73 ± 28.14 | 51.91 ± 30.01 | 73.08 | 0.639 | 5.6 | 82.07 | -21.45 |
+| LUNA16 | caaf_sobel | 60.03 [56.31, 63.70] | 59.53 ± 29.95 | 48.36 ± 28.58 | 51.01 ± 30.11 | 72.90 | 0.631 | 6.6 | 81.24 | -21.21 |
+| LUNA16 | caaf_laplacian | 60.00 [56.27, 63.69] | 59.23 ± 29.92 | 48.03 ± 28.53 | 51.16 ± 30.47 | 72.75 | 0.635 | 5.9 | 81.53 | -21.53 |
+| LUNA16 | caaf_hausdorff | 58.90 [54.91, 62.85] | 58.07 ± 29.86 | 46.78 ± 28.40 | 48.96 ± 29.72 | 71.33 | 0.597 | 6.6 | 81.64 | -22.74 |
+| LIDC-IDRI | baseline_resunetpp | 61.65 [57.96, 65.34] | 60.76 ± 28.11 | 49.06 ± 27.35 | 51.66 ± 28.95 | 72.86 | 0.618 | 4.1 | 77.93 | -16.28 |
+| LIDC-IDRI | pa_resunet | 61.28 [57.40, 65.09] | 60.40 ± 29.36 | 49.10 ± 28.22 | 51.39 ± 29.80 | 73.23 | 0.618 | 3.8 | 77.29 | -16.01 |
+| LIDC-IDRI | ca_resunet | 61.11 [57.38, 64.85] | 60.41 ± 29.04 | 49.01 ± 28.05 | 51.52 ± 29.73 | 73.05 | 0.622 | 4.8 | 77.92 | -16.81 |
+| LIDC-IDRI | pcam_dice | 62.45 [58.74, 66.12] | 61.46 ± 28.66 | 49.99 ± 27.69 | 52.79 ± 29.47 | 73.73 | 0.637 | 4.1 | 78.30 | -15.85 |
+| LIDC-IDRI | caaf_dice | 60.81 [57.17, 64.45] | 60.27 ± 29.11 | 48.89 ± 28.14 | 51.65 ± 29.77 | 73.08 | 0.628 | 4.8 | 78.10 | -17.30 |
+| LIDC-IDRI | caaf_sobel | 60.60 [56.92, 64.28] | 59.84 ± 29.28 | 48.48 ± 28.21 | 50.83 ± 29.68 | 72.66 | 0.618 | 4.9 | 77.80 | -17.19 |
+| LIDC-IDRI | caaf_laplacian | 61.45 [57.81, 65.15] | 60.55 ± 28.92 | 49.15 ± 28.09 | 51.49 ± 29.71 | 72.95 | 0.617 | 3.9 | 78.48 | -17.03 |
+| LIDC-IDRI | caaf_hausdorff | 59.63 [55.71, 63.50] | 58.66 ± 29.60 | 47.30 ± 28.19 | 49.29 ± 29.49 | 71.63 | 0.594 | 5.0 | 78.25 | -18.62 |
+
+**Đọc bảng** (chỉ mô tả):
+
+1. **Sụt giảm lớn và đồng đều khi sang miền ngoại viện.** Dice theo bệnh nhân ngoại viện chỉ còn **58,90–62,45 %**, tức `Δ` từ **−15,85** (LIDC-IDRI `pcam_dice`) đến **−22,74** (LUNA16 `caaf_hausdorff`) so với test nội bộ (77,29–82,07 %). Sụt giảm của các mô hình huấn luyện trên LIDC-IDRI (−15,85 … −18,62) nhỏ hơn các mô hình huấn luyện trên LUNA16 (−20,77 … −22,74).
+2. **Các mô hình gần như không phân biệt được nhau ở ngoại viện**: trong cùng một tập huấn luyện, các KTC 95% của 8 mô hình chồng lấn gần hoàn toàn (độ rộng mỗi KTC ≈ 7–8 điểm %, trong khi khoảng cách giữa các trung bình ≤ 2,82 điểm %).
+3. **Co mặt nạ**: `Pred/GT` chỉ 0,594–0,639 (mô hình dự đoán nhỏ hơn nhãn ~36–41%), dự đoán rỗng 3,8–7,0 % số patch. `caaf_hausdorff` có `Pred/GT` thấp nhất ở cả hai tập huấn luyện (0,597 và 0,594) và Dice BN thấp nhất (58,90 và 59,63).
+4. Sụt giảm này **gộp nhiều nguồn** (khác bệnh viện/máy quét/kernel, khối u lớn hơn phân bố huấn luyện, khác định nghĩa ground truth — xem Mục 6.11); phép đo không tách riêng được từng nguồn.
+
+### 6.6. Giả thuyết chính H1 (khai báo trước, Holm trên 2 kiểm định)
+
+| So sánh (A vs B) | Δ TB A − B (điểm %) | KTC 95% Δ | Wilcoxon p | p Holm | t-test p | p Holm (t) | n BN (A>B / A<B / =) |
+|---|---|---|---|---|---|---|---|
+| LUNA16: caaf_hausdorff vs baseline_resunetpp | -1.53 | [-2.51, -0.49] | 0.00145 | 0.00145 | 0.00457 | 0.00457 | 66 (20/46/0) |
+| LIDC-IDRI: caaf_hausdorff vs baseline_resunetpp | -2.02 | [-3.06, -0.97] | 7.78e-05 | 0.000156 | 0.000403 | 0.000806 | 66 (18/48/0) |
+
+**Kết quả: H1 không được ủng hộ — hướng chênh lệch ngược với kỳ vọng của bài báo.** Trên cả hai tập huấn luyện, `caaf_hausdorff` có Dice BN **thấp hơn** `baseline_resunetpp` (−1,53 điểm %, KTC 95% [−2,51, −0,49], Wilcoxon `p_Holm = 0,00145`; và −2,02 điểm %, [−3,06, −0,97], `p_Holm = 0,000156`; 46/66 và 48/66 bệnh nhân có baseline tốt hơn). Chênh lệch có ý nghĩa thống kê nhưng **nhỏ về độ lớn** (~1,5–2 điểm %, so với sụt giảm miền ≈ 21 điểm %), và theo hướng bất lợi cho mô hình đề xuất. Chiều này **phù hợp** với hiện tượng co mặt nạ của `bidir_soft` đã chẩn đoán ở Mục 4.7 (`Pred/GT` thấp nhất), nhưng phép đo ngoại viện **không chứng minh quan hệ nhân quả** và không tách được yếu tố nào khác.
+
+### 6.7. So sánh phụ (Holm trong nhóm)
+
+| So sánh (A vs B) | Δ TB A − B (điểm %) | KTC 95% Δ | Wilcoxon p | p Holm | t-test p | p Holm (t) | n BN (A>B / A<B / =) |
+|---|---|---|---|---|---|---|---|
+| LUNA16: caaf_dice vs pcam_dice (AAC) | +0.78 | [0.08, 1.48] | 0.0459 | 0.275 | 0.0354 | 0.213 | 66 (40/26/0) |
+| LUNA16: caaf_hausdorff vs caaf_dice (Hausdorff) | -1.72 | [-2.74, -0.67] | 0.000162 | 0.00178 | 0.00198 | 0.0198 | 66 (16/50/0) |
+| LIDC-IDRI: caaf_dice vs pcam_dice (AAC) | -1.64 | [-2.57, -0.72] | 0.00109 | 0.0109 | 0.000896 | 0.00986 | 66 (20/46/0) |
+| LIDC-IDRI: caaf_hausdorff vs caaf_dice (Hausdorff) | -1.17 | [-2.13, -0.19] | 0.0089 | 0.0801 | 0.0206 | 0.165 | 66 (23/43/0) |
+| baseline_resunetpp: huấn luyện LIDC-IDRI vs LUNA16 | +1.23 | [0.21, 2.26] | 0.0376 | 0.263 | 0.0242 | 0.169 | 66 (39/27/0) |
+| pa_resunet: huấn luyện LIDC-IDRI vs LUNA16 | +0.84 | [-0.18, 1.89] | 0.118 | 0.592 | 0.125 | 0.624 | 66 (39/27/0) |
+| ca_resunet: huấn luyện LIDC-IDRI vs LUNA16 | +0.41 | [-0.60, 1.42] | 0.616 | 1 | 0.434 | 0.869 | 66 (31/35/0) |
+| pcam_dice: huấn luyện LIDC-IDRI vs LUNA16 | +2.61 | [1.46, 3.71] | 1.46e-05 | 0.000175 | 2.9e-05 | 0.000348 | 66 (49/17/0) |
+| caaf_dice: huấn luyện LIDC-IDRI vs LUNA16 | +0.19 | [-0.73, 1.08] | 0.55 | 1 | 0.686 | 0.869 | 66 (39/27/0) |
+| caaf_sobel: huấn luyện LIDC-IDRI vs LUNA16 | +0.58 | [-0.35, 1.50] | 0.321 | 1 | 0.234 | 0.702 | 66 (35/31/0) |
+| caaf_laplacian: huấn luyện LIDC-IDRI vs LUNA16 | +1.45 | [0.34, 2.59] | 0.0256 | 0.205 | 0.0151 | 0.136 | 66 (43/23/0) |
+| caaf_hausdorff: huấn luyện LIDC-IDRI vs LUNA16 | +0.74 | [-0.26, 1.68] | 0.257 | 1 | 0.144 | 0.624 | 66 (36/30/0) |
+
+Điểm đáng chú ý (đọc cùng cột `p Holm`):
+
+- **`AAC` so với `PCAM` tĩnh (`caaf_dice` vs `pcam_dice`)**: LUNA16 `+0,78` nhưng `p_Holm = 0,275` (không có ý nghĩa sau hiệu chỉnh); **LIDC-IDRI `−1,64`, `p_Holm = 0,0109`** — `PCAM` tĩnh tốt hơn `AAC` ở ngoại viện, ngược với chiều của bài báo. Hai tập huấn luyện cho kết luận khác nhau về dấu, nên không có bằng chứng ổn định rằng `AAC` giúp tổng quát hóa.
+- **Đóng góp của Hausdorff (`caaf_hausdorff` vs `caaf_dice`)**: `−1,72` (LUNA16, `p_Holm = 0,00178`, có ý nghĩa) và `−1,17` (LIDC-IDRI, `p_Holm = 0,0801`, không có ý nghĩa sau Holm; Wilcoxon thô `p = 0,0089`).
+- **Tập huấn luyện LIDC-IDRI vs LUNA16 (cùng cấu hình)**: tất cả chênh lệch dương (`+0,19 … +2,61`), nhưng chỉ `pcam_dice` đạt ý nghĩa sau Holm (`+2,61`, `p_Holm = 0,000175`); 7/8 cặp còn lại không đạt (kể cả `baseline_resunetpp` `p_Holm = 0,263`).
+- Các kiểm định này chỉ có **1 seed** mỗi cấu hình; biến thiên seed (Mục 6.8) nhỏ nhưng chỉ đo trên một cấu hình.
+
+### 6.8. Phân tích khám phá (không thay kết luận chính)
+
+> **Nhãn: KHÁM PHÁ / hậu nghiệm.** `imp-karimi-aug-cos` (D4 augmentation + `karimi_sq` + `cosine`) được chọn **sau khi đã xem kết quả nội bộ** (Mục 4.7) và đổi ba yếu tố cùng lúc, nên **không** thay thế H1 và không quy kết được đóng góp từng thành phần. `S3` (`λ = 0,2`, `karimi_sq`) cũng là độ nhạy Phase 8C. Holm riêng nhóm, chỉ mô hình LUNA16.
+
+| So sánh (A vs B) | Δ TB A − B (điểm %) | KTC 95% Δ | Wilcoxon p | p Holm | t-test p | p Holm (t) | n BN (A>B / A<B / =) |
+|---|---|---|---|---|---|---|---|
+| LUNA16: imp-karimi-aug-cos vs caaf_hausdorff | +5.39 | [4.26, 6.57] | 4.23e-11 | 1.69e-10 | 1.76e-13 | 7.05e-13 | 66 (60/6/0) |
+| LUNA16: imp-karimi-aug-cos vs baseline_resunetpp | +3.86 | [2.74, 5.11] | 3.22e-08 | 9.67e-08 | 3.63e-08 | 1.09e-07 | 66 (53/13/0) |
+| LUNA16: s3-lam-0.2 vs caaf_hausdorff | +1.68 | [0.76, 2.62] | 0.000378 | 0.000756 | 0.000784 | 0.00157 | 66 (48/18/0) |
+| LUNA16: s3-karimi-sq vs caaf_hausdorff | +1.78 | [0.80, 2.77] | 0.000825 | 0.000825 | 0.000926 | 0.00157 | 66 (48/18/0) |
+
+| Huấn luyện | Mô hình | Dice theo BN (KTC 95%) | Dice patch | IoU patch | Sens patch | Dice gộp | Pred/GT | Rỗng (%) | Dice BN test nội bộ | Δ (ngoại − nội) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| LUNA16 | caaf_hausdorff_s42__imp-karimi-aug-cos | 64.28 [60.80, 67.73] | 64.24 ± 28.38 | 53.02 ± 27.80 | 55.83 ± 29.08 | 76.14 | 0.673 | 3.3 | 84.23 | -19.94 |
+| LUNA16 | caaf_hausdorff_s42__s3-lam-0.2 | 60.58 [56.91, 64.21] | 60.24 ± 29.50 | 48.95 ± 28.23 | 51.61 ± 29.98 | 73.36 | 0.632 | 6.1 | 81.65 | -21.07 |
+| LUNA16 | caaf_hausdorff_s42__s3-karimi-sq | 60.68 [56.90, 64.36] | 60.01 ± 29.27 | 48.64 ± 28.12 | 51.48 ± 29.80 | 73.06 | 0.633 | 4.9 | 81.44 | -20.76 |
+
+**Biến thiên seed** (`luna16/caaf_hausdorff`, Dice BN, không kiểm định): s7 58.76, s42 58.90, s123 58.67 → mean ± std 58.77 ± 0.11.
+
+Nhận xét: gói `imp-karimi-aug-cos` đạt Dice BN ngoại viện **64,28** (cao nhất toàn bộ bảng), hơn `caaf_hausdorff` +5,39 và hơn `baseline_resunetpp` +3,86 điểm % (cả hai `p_Holm < 10⁻⁷`); tuy vậy `Δ` so với nội bộ vẫn là −19,94, tức vẫn mất ~20 điểm % khi sang ngoại viện. Hai biến thể `S3` chỉ hơn `caaf_hausdorff` ~1,7 điểm % và (60,58 / 60,68) xấp xỉ baseline (60,42), nhất quán với chẩn đoán "co mặt nạ" nhưng không vượt baseline. Do `imp-karimi-aug-cos` là cấu hình hậu nghiệm, kết quả này là **giả thuyết cần kiểm chứng độc lập** (tập ngoài khác, seed khác), không phải kết luận.
+
+### 6.9. Phân tầng mô tả (không kiểm định)
+
+Dice theo bệnh nhân (%) trong từng tầng, KTC 95% bootstrap theo bệnh nhân. **Chỉ mô tả, không kiểm định**; tầng nhỏ có KTC rất rộng; các tầng **không độc lập** (kernel, độ dày lát và kích thước u đan xen nhau). Bốn bảng đầy đủ (16 mô hình × tầng) nằm trong các khối mở rộng dưới đây; nguồn: [`reports/external/nsclc_strata.md`](reports/external/nsclc_strata.md).
+
+<details>
+<summary><b>Phân tầng theo đường kính 2D (mm)</b></summary>
+
+| Huấn luyện | Mô hình | [10,15) (n=18) | [15,20) (n=17) | [20,30] (n=31) |
+|---|---|---|---|---|
+| LUNA16 | baseline_resunetpp | 66.50 [60.70, 72.01] | 55.02 [47.05, 63.14] | 59.85 [54.63, 65.17] |
+| LUNA16 | pa_resunet | 66.32 [59.97, 72.13] | 54.51 [46.64, 62.71] | 60.28 [54.92, 65.78] |
+| LUNA16 | ca_resunet | 66.36 [60.53, 71.86] | 55.20 [47.08, 63.46] | 60.44 [55.14, 65.83] |
+| LUNA16 | pcam_dice | 65.90 [59.94, 71.49] | 53.91 [46.14, 61.89] | 59.56 [54.39, 64.87] |
+| LUNA16 | caaf_dice | 66.12 [59.95, 71.95] | 54.48 [46.80, 62.53] | 60.79 [55.47, 66.21] |
+| LUNA16 | caaf_sobel | 65.90 [60.01, 71.30] | 53.77 [46.06, 61.61] | 60.05 [54.70, 65.50] |
+| LUNA16 | caaf_laplacian | 65.87 [60.03, 71.36] | 53.38 [45.34, 61.66] | 60.22 [54.97, 65.47] |
+| LUNA16 | caaf_hausdorff | 65.68 [59.63, 71.35] | 52.63 [44.69, 60.65] | 58.40 [52.55, 64.25] |
+| LIDC-IDRI | baseline_resunetpp | 68.27 [62.16, 73.91] | 56.02 [48.64, 63.89] | 60.90 [55.54, 66.20] |
+| LIDC-IDRI | pa_resunet | 67.91 [62.24, 73.25] | 54.81 [46.75, 63.24] | 60.98 [55.42, 66.58] |
+| LIDC-IDRI | ca_resunet | 67.63 [61.41, 73.31] | 55.94 [48.61, 63.52] | 60.17 [54.72, 65.79] |
+| LIDC-IDRI | pcam_dice | 68.20 [62.06, 73.69] | 57.39 [50.08, 64.84] | 61.87 [56.27, 67.50] |
+| LIDC-IDRI | caaf_dice | 67.27 [61.80, 72.46] | 55.29 [47.67, 63.14] | 60.08 [54.80, 65.54] |
+| LIDC-IDRI | caaf_sobel | 67.17 [61.39, 72.56] | 55.20 [47.86, 62.82] | 59.76 [54.43, 65.32] |
+| LIDC-IDRI | caaf_laplacian | 67.73 [61.67, 73.14] | 55.60 [48.14, 63.31] | 61.02 [55.60, 66.49] |
+| LIDC-IDRI | caaf_hausdorff | 66.14 [60.05, 71.82] | 54.19 [46.26, 62.53] | 58.83 [53.03, 64.67] |
+
+</details>
+
+<details>
+<summary><b>Phân tầng theo kernel tái tạo</b></summary>
+
+| Huấn luyện | Mô hình | LUNG (n=32) | STANDARD (n=16) | BONE/BONEPLUS (n=9) | Siemens B* (n=5) | khác (n=4) |
+|---|---|---|---|---|---|---|
+| LUNA16 | baseline_resunetpp | 56.93 [51.90, 62.13] | 57.55 [49.81, 64.93] | 71.54 [64.09, 78.61] | 59.21 [49.13, 67.79] | 76.33 [62.28, 86.68] |
+| LUNA16 | pa_resunet | 57.71 [52.85, 62.79] | 56.06 [47.92, 63.99] | 71.70 [63.27, 79.31] | 59.35 [47.74, 69.51] | 75.92 [61.29, 86.92] |
+| LUNA16 | ca_resunet | 57.44 [52.64, 62.56] | 58.00 [49.81, 65.62] | 71.15 [62.82, 78.70] | 59.88 [48.87, 70.19] | 75.19 [59.93, 86.09] |
+| LUNA16 | pcam_dice | 57.07 [52.37, 61.96] | 56.51 [48.29, 64.40] | 69.73 [61.13, 77.68] | 57.20 [47.99, 66.42] | 76.30 [62.69, 86.28] |
+| LUNA16 | caaf_dice | 57.84 [52.82, 63.08] | 56.28 [48.56, 63.76] | 71.49 [64.15, 78.45] | 59.81 [48.64, 69.09] | 76.77 [63.31, 86.82] |
+| LUNA16 | caaf_sobel | 56.45 [51.72, 61.34] | 56.96 [48.65, 64.86] | 72.02 [65.37, 78.42] | 58.65 [48.50, 67.28] | 75.65 [58.28, 88.06] |
+| LUNA16 | caaf_laplacian | 57.18 [52.28, 62.21] | 56.11 [47.70, 64.04] | 71.94 [65.26, 78.26] | 56.84 [47.03, 65.76] | 75.20 [60.68, 84.98] |
+| LUNA16 | caaf_hausdorff | 55.55 [50.54, 60.76] | 54.33 [45.71, 62.47] | 71.49 [63.69, 78.08] | 57.73 [47.63, 67.66] | 77.03 [61.36, 88.05] |
+| LIDC-IDRI | baseline_resunetpp | 57.98 [52.91, 63.15] | 58.97 [51.72, 66.38] | 73.09 [64.19, 79.65] | 60.81 [50.87, 69.33] | 77.08 [64.65, 86.34] |
+| LIDC-IDRI | pa_resunet | 57.18 [52.01, 62.50] | 58.29 [50.37, 66.20] | 75.02 [67.34, 81.25] | 60.69 [52.96, 68.43] | 75.85 [60.86, 87.70] |
+| LIDC-IDRI | ca_resunet | 58.05 [53.15, 63.11] | 57.83 [50.26, 65.50] | 72.28 [63.45, 79.78] | 59.70 [50.37, 68.79] | 75.41 [59.23, 86.80] |
+| LIDC-IDRI | pcam_dice | 59.67 [54.60, 64.78] | 58.77 [51.07, 66.23] | 73.54 [65.90, 80.25] | 60.97 [49.02, 70.50] | 76.20 [62.04, 87.35] |
+| LIDC-IDRI | caaf_dice | 57.50 [52.54, 62.54] | 58.80 [50.92, 66.42] | 70.43 [61.96, 77.94] | 59.22 [52.36, 65.96] | 75.59 [60.55, 86.64] |
+| LIDC-IDRI | caaf_sobel | 57.61 [52.88, 62.52] | 57.40 [49.81, 65.02] | 71.19 [62.47, 79.07] | 58.91 [49.63, 68.19] | 75.68 [59.57, 87.40] |
+| LIDC-IDRI | caaf_laplacian | 58.57 [53.47, 63.74] | 57.96 [50.33, 65.55] | 72.28 [64.85, 78.93] | 59.48 [50.43, 67.97] | 76.59 [63.73, 87.70] |
+| LIDC-IDRI | caaf_hausdorff | 56.24 [50.80, 61.76] | 55.81 [47.84, 63.63] | 71.64 [64.59, 77.96] | 58.52 [48.52, 67.45] | 76.46 [60.38, 88.45] |
+
+</details>
+
+<details>
+<summary><b>Phân tầng theo thuốc cản quang</b></summary>
+
+| Huấn luyện | Mô hình | có ghi (n=32) | không rõ (n=34) |
+|---|---|---|---|
+| LUNA16 | baseline_resunetpp | 61.08 [55.63, 66.60] | 59.81 [54.77, 64.62] |
+| LUNA16 | pa_resunet | 61.69 [56.18, 67.28] | 59.27 [54.07, 64.25] |
+| LUNA16 | ca_resunet | 61.48 [56.00, 67.00] | 59.97 [54.92, 64.76] |
+| LUNA16 | pcam_dice | 60.45 [55.13, 65.89] | 59.25 [54.16, 64.11] |
+| LUNA16 | caaf_dice | 61.35 [55.87, 66.93] | 59.93 [54.87, 64.78] |
+| LUNA16 | caaf_sobel | 60.46 [54.99, 65.93] | 59.62 [54.51, 64.58] |
+| LUNA16 | caaf_laplacian | 60.63 [55.16, 66.14] | 59.41 [54.20, 64.30] |
+| LUNA16 | caaf_hausdorff | 59.55 [53.95, 65.20] | 58.28 [52.73, 63.67] |
+| LIDC-IDRI | baseline_resunetpp | 61.69 [56.38, 67.12] | 61.62 [56.50, 66.59] |
+| LIDC-IDRI | pa_resunet | 61.06 [55.45, 66.78] | 61.49 [56.16, 66.63] |
+| LIDC-IDRI | ca_resunet | 61.50 [56.23, 66.88] | 60.74 [55.58, 65.81] |
+| LIDC-IDRI | pcam_dice | 62.81 [57.37, 68.37] | 62.10 [57.00, 66.97] |
+| LIDC-IDRI | caaf_dice | 61.15 [55.94, 66.45] | 60.49 [55.30, 65.41] |
+| LIDC-IDRI | caaf_sobel | 61.17 [56.05, 66.47] | 60.07 [54.87, 65.12] |
+| LIDC-IDRI | caaf_laplacian | 61.38 [55.88, 66.92] | 61.53 [56.57, 66.37] |
+| LIDC-IDRI | caaf_hausdorff | 59.38 [53.72, 65.11] | 59.87 [54.45, 65.10] |
+
+</details>
+
+<details>
+<summary><b>Phân tầng theo độ dày lát</b></summary>
+
+| Huấn luyện | Mô hình | ≤ 1,25 mm (n=59) | 2,5 mm (n=7) |
+|---|---|---|---|
+| LUNA16 | baseline_resunetpp | 60.74 [56.75, 64.68] | 57.74 [46.34, 66.29] |
+| LUNA16 | pa_resunet | 60.92 [56.94, 64.92] | 56.40 [43.94, 66.96] |
+| LUNA16 | ca_resunet | 61.02 [57.12, 64.90] | 58.05 [44.88, 68.14] |
+| LUNA16 | pcam_dice | 60.34 [56.52, 64.19] | 55.57 [42.69, 66.25] |
+| LUNA16 | caaf_dice | 61.06 [57.10, 64.99] | 56.87 [45.10, 66.88] |
+| LUNA16 | caaf_sobel | 60.32 [56.45, 64.17] | 57.60 [44.02, 68.80] |
+| LUNA16 | caaf_laplacian | 60.34 [56.44, 64.21] | 57.13 [43.67, 68.02] |
+| LUNA16 | caaf_hausdorff | 59.19 [55.04, 63.29] | 56.43 [42.77, 67.30] |
+| LIDC-IDRI | baseline_resunetpp | 61.68 [57.58, 65.72] | 61.40 [52.53, 68.83] |
+| LIDC-IDRI | pa_resunet | 61.61 [57.53, 65.64] | 58.52 [45.59, 70.13] |
+| LIDC-IDRI | ca_resunet | 61.50 [57.55, 65.45] | 57.80 [45.85, 68.40] |
+| LIDC-IDRI | pcam_dice | 62.46 [58.45, 66.36] | 62.29 [50.80, 72.01] |
+| LIDC-IDRI | caaf_dice | 61.02 [57.07, 64.91] | 58.98 [48.19, 68.08] |
+| LIDC-IDRI | caaf_sobel | 60.95 [56.99, 64.86] | 57.68 [46.81, 67.09] |
+| LIDC-IDRI | caaf_laplacian | 61.91 [57.91, 65.84] | 57.65 [46.64, 66.98] |
+| LIDC-IDRI | caaf_hausdorff | 59.85 [55.62, 64.02] | 57.78 [46.24, 67.95] |
+
+</details>
+
+Quan sát mô tả (không suy diễn nhân quả):
+
+- **Đường kính**: Dice BN không đơn điệu theo kích thước — cao nhất ở `[10,15)` (65,68–68,27), thấp nhất ở `[15,20)` (52,63–57,39), trung gian ở `[20,30]` (58,40–61,87).
+- **Kernel**: nhóm `BONE/BONEPLUS` (n = 9) cao hơn rõ (69,73–75,02) so với `LUNG` (n = 32, 55,55–59,67) và `STANDARD` (n = 16, 54,33–58,97); nhóm `khác` (n = 4) và `Siemens B*` (n = 5) quá nhỏ để diễn giải. Có thể có yếu tố gây nhiễu (kích thước u, độ dày lát) — chưa phân tách.
+- **Thuốc cản quang**: "có ghi" (n = 32) và "không rõ" (n = 34) khác nhau không quá ~2,4 điểm % và KTC chồng lấn mạnh; "không rõ" **không** có nghĩa là không tiêm.
+- **Độ dày lát**: nhóm 2,5 mm chỉ có n = 7 (KTC rộng, ví dụ 42,77–67,30 cho `caaf_hausdorff` LUNA16), nên không đủ để kết luận.
+- Thứ tự tương đối giữa các mô hình (ví dụ `caaf_hausdorff` thấp nhất ở hầu hết các tầng lớn) giống Mục 6.5; các khác biệt này **không** được kiểm định theo tầng.
+
+### 6.10. Hình ảnh (thư mục [`reports/external/figures/`](reports/external/figures/))
+
+| Dotplot Dice theo bệnh nhân (66 BN) | Dice theo đường kính |
+|---|---|
+| ![dotplot patient dice](reports/external/figures/dotplot_patient_dice_nsclc_last_s42.png) | ![dice vs diameter](reports/external/figures/dice_vs_diameter_nsclc_last_s42.png) |
+
+| Bản đồ sai khác — LUNA16 `caaf_hausdorff`, 6 ca (tốt nhất / trung vị / kém nhất) |
+|---|
+| ![diffmap nsclc](reports/external/figures/diffmap_luna16_caaf_hausdorff_s42_nsclc_last.png) |
+
+Kiểm tra trực quan mặt nạ ground truth chồng lên CT (12 ca): [`qc_nsclc_01.png`](reports/external/qc/qc_nsclc_01.png), [`qc_nsclc_02.png`](reports/external/qc/qc_nsclc_02.png).
+
+### 6.11. Hạn chế của kiểm định ngoại viện (SPECS §10.5)
+
+1. **Ground truth chỉ do 1 người vẽ bán tự động** (ePAD / 3D Slicer), trong khi nhãn LIDC-IDRI/LUNA16 là đồng thuận ≥ 50% của tới 4 bác sĩ → khác định nghĩa biên; **không so sánh Dice ngoại viện với giới hạn liên người đọc của LIDC** (X2).
+2. **Chỉ 1 nơi** (Stanford, nhóm `R01`, đa số máy GE) → chưa đại diện cho đa trung tâm.
+3. **Khối u NSCLC (10–29 mm) lớn hơn phân bố huấn luyện** (trung vị LUNA16 8,8 mm) → lệch miền kích thước (X3).
+4. **Đã loại khối u > 30 mm hoặc không lọt khung `64×64`** quanh trọng tâm 3D (`C4`, `C5`) → kết quả **không đại diện cho mọi khối u NSCLC**; patch luôn cắt quanh trọng tâm mặt nạ thật (như nội bộ) nên **không đo được lỗi định vị** (không phải quy trình lâm sàng đầu-cuối).
+5. **Thông tin thuốc cản quang thiếu ở 34/66 ca** (ô trống = **không rõ**, không suy ra "không tiêm") (X5).
+6. **Ngưỡng 0,5, `ckpt = last` và 16 run seed 42 cố định trước khi chạy**; `best`, seed 7/123, `imp-karimi-aug-cos` và `S3` chỉ là phân tích phụ/khám phá, không thay kết luận chính (X6).
+
+Hạn chế bổ sung của phần diễn giải ở mục này:
+
+7. **Một seed cho 16 run chính**; biến thiên seed chỉ đo cho `luna16/caaf_hausdorff` (58,77 ± 0,11), không suy rộng cho các mô hình khác.
+8. **Cỡ mẫu n = 66** và cohort đơn nhóm: KTC rộng (≈ 7–8 điểm %); chưa hiệu chỉnh đa so sánh **giữa** các nhóm kiểm định (H1, phụ, khám phá); các p-value phụ/khám phá mang tính mô tả.
+9. **Sụt giảm ngoại viện không tách được nguyên nhân**: khác miền ảnh (máy/kernel), khác loại tổn thương (nốt sàng lọc vs khối u NSCLC), khác định nghĩa ground truth và lệch kích thước đều đóng góp; phân tầng chỉ để mô tả.
+10. **Không phải thiết bị y tế**; kết quả không dùng để suy ra hiệu năng lâm sàng.
+
+### 6.12. Tái sinh báo cáo
+
+Phân tích hậu kỳ, chạy Local, không cần torch, đọc `experiments/<ds>/<run>/eval_ext-nsclc_last/` và `data/NSCLC-Radiogenomics/nsclc_selected.csv`:
+
+```powershell
+uv run python -X utf8 -m src.external_report --exp-root experiments --ext-dataset nsclc --ckpt last --seed 42 --out-dir reports/external
+```
+
+Tệp sinh ra: `reports/external/nsclc_table.md` (bảng chính, kiểm định, sơ đồ loại trừ, hạn chế), `reports/external/nsclc_strata.md` (phân tầng), `reports/external/stats/*.json` (+ `summary.json`), `reports/external/figures/*.png`, `reports/external/qc/*.png`.
+
+---
+
+## 7. Hạn chế, trung thực khoa học & tài liệu tham khảo
 
 **Hạn chế.**
 
 1. **Không tái lập con số tuyệt đối** của bài báo; khoảng chênh `−1,44 … −10,43` điểm % (Table 5/7) và các giá trị `t`, `p` của Table 6. Khóa luận không khẳng định bài báo sai; chỉ báo cáo rằng dưới giao thức *patient-level* công khai, không nhân bản patch, không đạt được các con số đó.
 2. **Một seed cho hầu hết run** (3 seed chỉ cho `caaf_hausdorff` trên LUNA16); LIDC-IDRI chỉ 1 seed; chưa hiệu chỉnh đa so sánh cho các kiểm định.
 3. **Kiểm định ở mức patch lạc quan** vì các patch cùng nốt tương quan; ưu tiên số liệu mức nốt/bệnh nhân khi kết luận về chênh lệch.
-4. **Cấu hình cải tiến `imp-karimi-aug-cos`** là hậu nghiệm, đồng thời đổi ba yếu tố (mất khả năng quy kết), và chưa kiểm chứng trên tập ngoài; **thử nghiệm `S4/S5/S6` chưa thực hiện**.
+4. **Cấu hình cải tiến `imp-karimi-aug-cos`** là hậu nghiệm, đồng thời đổi ba yếu tố (mất khả năng quy kết), và chỉ mới được kiểm tra ở mức khám phá trên tập ngoài (Mục 6.8; không thay kết luận chính); **thử nghiệm `S4/S5/S6` chưa thực hiện**.
 5. **LIDC-IDRI** thiếu các run `pcam_{sobel,laplacian,hausdorff}` nên không có Table 6 cho bộ này.
 6. **MEF-PN35** không có dữ liệu; mọi kết luận lâm sàng của bài báo nằm ngoài phạm vi kiểm chứng (Mục 3.4).
 7. `w` và `γ` không độc lập định danh; tương quan theo patch giữa `w1` và diện tích nốt gần `0`, nên không nên diễn giải `AAC` như cơ chế điều phối theo kích thước nốt.
