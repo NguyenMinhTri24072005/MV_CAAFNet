@@ -1,0 +1,40 @@
+# Thư viện suy luận caafseg (SPECS §11.3) — môi trường uv riêng, KHÔNG phụ thuộc torch (OPEN_ISSUES Y1, Y7).
+# Tiền xử lý import thẳng `src.data.ct_utils` ở gốc repo (một nguồn sự thật); xem caafseg/_ctutils.py.
+#   cd app/backend && uv sync && uv run pytest -q
+[project]
+name = "caafseg"
+version = "0.1.0"
+description = "Suy luận CAAF-ResUNet (ONNX Runtime CPU): click → mặt nạ 3D nốt phổi. Công cụ nghiên cứu, không dùng cho chẩn đoán."
+requires-python = "==3.12.*"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "SimpleITK>=2.4",
+    "pydicom>=3.0",
+    "onnxruntime>=1.20",
+    "pyyaml>=6.0",
+    "pillow>=10.0",
+    "scikit-image>=0.24",   # solidity trong ct_utils.compute_patch_morphology
+]
+
+[project.optional-dependencies]
+# Đánh giá hàng loạt (click_eval) đọc lại SEG bằng src.data.preprocess_lidc (cần pandas)
+eval = ["pandas>=2.2", "tqdm>=4.66"]
+
+[dependency-groups]
+# onnx: dựng mô hình ONNX tổng hợp cho test (không cần torch); h5py: golden test đọc .h5 huấn luyện
+dev = ["pytest>=8.3", "onnx>=1.17", "h5py>=3.11", "pandas>=2.2", "tqdm>=4.66"]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "caafseg"
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# "../.." = gốc repo → import được `src.data.ct_utils` (đóng băng, chỉ import)
+pythonpath = [".", "../.."]
+addopts = "-p no:cacheprovider"

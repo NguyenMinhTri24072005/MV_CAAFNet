@@ -789,13 +789,13 @@ Trường `origin` của phân đoạn là **nguồn gốc mặt nạ**; tọa �
 | P10 | `src.data.preprocess_nsclc` | `--raw-dir`, `--selected`, `--out-dir`, `--config`, `--workers`, `--limit` | 6 |
 | P10 | `src.evaluate_external` | `--run-dir`, `--data-dir`, `--ext-dataset`, `--ckpt`, `--batch-size`, `--save-preds`/`--no-save-preds` | 6 |
 | P10 | `src.external_report` | `--exp-root`, `--ext-dataset`, `--ckpt`, `--seed`, `--selected`, `--n-boot`, `--boot-seed`, `--out-dir` | 8 |
-| P11 | `src.export_bundle` *(dự kiến, cần torch)* | `--run-dir`, `--ckpt`, `--version`, `--bundle-id`, `--out-dir`, `--opset`, `--parity-data`, `--parity-n` | 8 |
-| P11 | `caafseg.eval.click_eval` *(dự kiến, `app/backend`)* | `--raw-dir`, `--selected`, `--model-store`, `--model`, `--jitter-px`, `--repeats`, `--seed`, `--n-boot`, `--out-dir` | 9 |
+| P11 | `src.export_bundle` | `--run-dir`, `--ckpt`, `--version`, `--bundle-id`, `--out-dir`, `--opset`, `--parity-data`, `--parity-n` | 8 |
+| P11 | `caafseg.eval.click_eval` | `--raw-dir`, `--selected`, `--model-store`, `--model`, `--jitter-px`, `--repeats`, `--seed`, `--n-boot`, `--out-dir` | 9 |
 | P14 | `caafseg.eval.evaluate_bundle` *(dự kiến, `app/backend`)* | `--candidate`, `--baseline`, `--model-store`, `--data-dir`, `--nsclc-raw-dir`, `--out-dir`, `--n-boot` | 7 |
 
 ---
 
-## Phụ lục B — Đặc tả 5 Notebook Colab Pro (`notebooks/`, đủ 100% tham số CLI)
+## Phụ lục B — Đặc tả 7 Notebook (`notebooks/`, đủ 100% tham số CLI)
 
 Mọi notebook đều tự đủ; **cell đầu tiên luôn là cell tham số** chứa 100% tham số CLI của Phụ lục A. Khuyến nghị chọn Runtime: **`L4 GPU` (Standard RAM)** hoặc **`T4 GPU` (Standard RAM, bật `AMP = True`)** cho các notebook `10, 11, 12` để tối ưu ngân sách 160 Compute Units.
 
@@ -806,6 +806,8 @@ Mọi notebook đều tự đủ; **cell đầu tiên luôn là cell tham số**
 | `10_colab_train.ipynb` | **Colab GPU `L4` / `T4`** (Standard RAM) | `pytest`, `src.train` | Chạy `pytest` đầy đủ, đo tham số/VRAM/EDT, smoke test 11 configs, `--overfit-steps`, train đơn lẻ hoặc `RUN_QUEUE`, `--resume` |
 | `11_colab_evaluate.ipynb` | **Colab GPU `T4` / `L4`** (Standard RAM) | `src.evaluate`, `src.evaluate_external` | Đánh giá 1, nhiều run hoặc `"ALL"`, lặp qua `CKPTS` (`["last", "best"]`); Phase 10: `RUN_EXTERNAL = True` suy luận 16 run chính (hoặc `"MAIN16+EXTRA"`) trên `nsclc/test.h5` → `eval_ext-nsclc_<ckpt>/` |
 | `12_colab_stats_figures.ipynb` | **Colab GPU `T4` / `L4`** (Standard RAM) | `src.report`, `src.stats_test`, `src.visualize` | Sinh bảng Markdown (kể cả `sensitivity.md`), kiểm định t-test + Wilcoxon (chặn cặp khác tập dữ liệu / khác tập test S1), lọc ứng viên C1–C5 **riêng từng nhóm** `luna16` / `lidc` / `luna16_s1` (176 `patch_id` trùng tên giữa test LUNA16 và LIDC), vẽ `dotplot`, `diffmap`, `gradcam`, `weights` theo nhóm với đúng `.h5` (`processed` hoặc `processed_s1_slice`) và Figure 2 gộp LUNA16 + LIDC bằng **một** lệnh `--kind loss` (`VIZ_LOSS_RUN_DIRS`) — một lần *Run all* |
+| `13_colab_export_bundle.ipynb` | Colab **CPU** (GPU không bắt buộc) | `pytest`, `src.export_bundle` | Phase 11: xuất model bundle ONNX (`model.onnx`, `weights.pt`, `bundle.yaml`, `eval/`, `SHA256SUMS`) cho một run hoặc danh sách rút gọn sau `CP-10`, cổng parity ONNX ↔ PyTorch trên `nsclc/test.h5`, in dòng `registry.yaml` (`stage: candidate`) |
+| `20_user_inference.ipynb` | Local (môi trường `app/backend`) *hoặc* Colab CPU, không torch | `caafseg` (thư viện) / REST API, `caafseg.eval.click_eval` | Phase 11: dùng mô hình như người dùng (đọc CT, click, mặt nạ 3D, số đo, cờ, xuất NIfTI/JSON/PNG) và đánh giá click hàng loạt trên 66 BN NSCLC |
 
 ### Cell tham số đầy đủ (ánh xạ 1-1 tới Phụ lục A)
 
@@ -920,9 +922,17 @@ EXT_CKPTS = ["last"]                   # --ckpt (phân tích chính "last"; "bes
 
 Cell `## 2b` của notebook: `"MAIN16"` → 8 run `luna16/*_s42` + 8 run `lidc/*_s42` (`baseline_resunetpp`, `pa_resunet`, `ca_resunet`, `pcam_dice`, `caaf_dice`, `caaf_sobel`, `caaf_laplacian`, `caaf_hausdorff`); `"MAIN16+EXTRA"` thêm `luna16/caaf_hausdorff_s42__{imp-karimi-aug-cos,s3-lam-0.2,s3-karimi-sq}` và `luna16/caaf_hausdorff_s{7,123}`; mọi run `__s1-slice` bị từ chối. Dữ liệu được chép từ `DRIVE_ROOT/data/processed/nsclc` và kiểm SHA-256 như các tập nội bộ; `RUN_DIRS = []` để chỉ chạy phần ngoại viện. Phân tích theo bệnh nhân (`src.external_report`) chạy Local, không thuộc notebook.
 
-#### 4b. `13_colab_export_bundle.ipynb` *(Phase 11, dự kiến — Colab CPU/GPU, đủ 100% 8 CLI arg của `src.export_bundle`)*
+#### 4b. `13_colab_export_bundle.ipynb` *(Phase 11 — Colab CPU là đủ, đủ 100% 8 CLI arg của `src.export_bundle`)*
 ```python
-REPO_URL, BRANCH, DRIVE_ROOT = ...     # như các notebook khác
+REPO_URL = "https://github.com/NguyenMinhTri24072005/MV_CAAFNet.git"
+BRANCH = "main"
+DRIVE_ROOT = "/content/drive/MyDrive/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/MV_CAAFNet"
+DRIVE_DATA_SUBDIR = "data/processed"
+LOCAL_DATA_DIR = "/content/processed"  # nơi chép .h5 parity (kiểm SHA-256 theo manifest.json)
+EXP_ROOT = f"{DRIVE_ROOT}/experiments"
+VERIFY_H5_SHA256 = True
+RUN_TESTS = True                       # chạy tests/test_export_bundle.py (cần torch) trước khi xuất
+
 RUN_DIR = "lidc/caaf_hausdorff_s42"    # --run-dir (tương đối theo EXP_ROOT)
 CKPT = "last"                          # --ckpt
 VERSION = "1.0.0"                      # --version
@@ -933,8 +943,13 @@ PARITY_DATA = "/content/processed/nsclc/test.h5"  # --parity-data
 PARITY_N = 256                         # --parity-n
 ```
 
-#### 4c. `20_user_inference.ipynb` *(Phase 11, dự kiến — Local hoặc Colab CPU, không cần GPU)*
+`RUN_DIR` có thể là list (danh sách rút gọn sau `CP-10`, §11.2; khi đó `BUNDLE_ID = None`). Notebook chép `nsclc/test.h5` từ `DRIVE_ROOT/data/processed` (kiểm SHA-256), chạy `tests/test_export_bundle.py` (torch), gọi `python -m src.export_bundle` cho từng run, rồi kiểm lại bundle bằng `caafseg.bundle.load_bundle` và in dòng `registry.yaml` (`stage: candidate`). Cell setup cài thêm `onnx`, `onnxruntime` (không đưa vào `requirements-colab.txt` để giữ danh sách gói Phase 0).
+
+#### 4c. `20_user_inference.ipynb` *(Phase 11 — Local (kernel môi trường `app/backend`) hoặc Colab CPU, không cần GPU/torch; đủ 100% 9 CLI arg của `caafseg.eval.click_eval`)*
 ```python
+REPO_URL = "https://github.com/NguyenMinhTri24072005/MV_CAAFNet.git"
+BRANCH = "main"
+DRIVE_ROOT = "/content/drive/MyDrive/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/MV_CAAFNet"
 MODE = "library"                       # "library" (gọi caafseg trực tiếp) | "client" (gọi REST API đã deploy)
 API_URL = None                         # ví dụ "https://caafseg.example.org" khi MODE = "client"
 MODEL_STORE = "models"                 # --model-store
@@ -949,7 +964,10 @@ REPEATS = 3                            # --repeats
 SEED = 2024                            # --seed
 N_BOOT = 10000                         # --n-boot
 OUT_DIR = "reports/external"           # --out-dir
+VIEW_SLICES = 6                        # số lát xem trước khi CLICK_ZYX = None
 ```
+
+Đường dẫn tương đối tính theo gốc repo. Cell setup: trên Colab clone repo (GH_TOKEN qua Colab Secrets) và `pip install` thư viện của `caafseg` (không torch); ở Local dùng repo chứa notebook (`cd app/backend && uv run --with jupyter jupyter lab ../../notebooks/20_user_inference.ipynb`). Phần hàng loạt gọi `python -m caafseg.eval.click_eval` với `PYTHONPATH = app/backend + gốc repo`; `MODE = "client"` dùng hợp đồng REST §12.2 (tải ảnh, `POST .../segmentations`, tải mặt nạ NIfTI) — chạy được khi Phase 12 xong.
 
 #### 5. `12_colab_stats_figures.ipynb` (Colab GPU — đủ 100% CLI của `report`, `stats_test`, `visualize`)
 ```python
@@ -1009,14 +1027,16 @@ GRADCAM_LAYERS = ["aaf1", "aaf2", "aaf3"] # --layer
 | Giai đoạn | Tệp kiểm thử | Nội dung kiểm chứng bắt buộc |
 |---|---|---|
 | P2 / P0B | `test_config.py` | Merge `base` + config con; `--set` đúng kiểu; khóa lạ $\to$ `KeyError`; `make_run_name` tất định; kiểm tra `format_eta` & `progress_iter` |
-| P0B / P6 | `test_notebooks_contract.py` | Hợp đồng 3 chiều AST `build_parser()` ↔ Cell 1 của 5 Notebooks ↔ `SPECS.md` Phụ lục A & B; chống lộ secret / `pylidc` |
+| P0B / P6 / P11 | `test_notebooks_contract.py` | Hợp đồng 3 chiều AST `build_parser()` ↔ Cell 1 của 7 Notebooks ↔ `SPECS.md` Phụ lục A & B (gồm `src.export_bundle` và `caafseg.eval.click_eval` ở `app/backend`); chống lộ secret / `pylidc` (quét cả `app/backend`); `src.export_bundle` không import torch ở mức module; `app/backend` không import torch / `src.models`, `pyproject.toml` + `uv.lock` không kéo torch |
 | P3 / P0B | `test_shapes.py` | Đủ **11 config** (gồm `caaf_dice.yaml`), `shortcut_kernel ∈ {1, 3}`, `att_sigmoid ∈ {False, True}`, shape mọi tầng §3.6 |
 | P3 | `test_aac.py`, `test_aaf_modes.py` | `w.shape == (B, 2)`, `sum == 1`, tách biệt tham số giữa `se / pa / ca / static / adaptive` |
 | P3 / P4 | `test_grad_flow.py` | Gradient khác 0 cho mọi loss, đạo hàm chiều FN âm chặt của `bidir_soft` (**`N2`**), kiểm tra không bão hòa `CAM` ở `64×64` (`C14`) |
 | P4 | `test_edt.py`, `test_losses.py`, `test_metrics.py` | Kiểm chứng bằng tay ca dịch 1 pixel, dự đoán rỗng `empty_value = 90.51`, `Miss Rate = 1 - Sensitivity`, thang `[0,1]` vs `%` |
 | P5 / P0B | `test_ct_utils.py`, `test_data.py` | Không sửa mảng tại chỗ; `center_mode ∈ {"3d", "2d"}` (**`N6`**); `drop_last` khi `N % B == 1` (**`N8`**); 0% rò rỉ bệnh nhân; SHA-256 `manifest.json` |
 | P10 | `test_external.py` | `preprocess_nsclc` trên CT + SEG DICOM tổng hợp (ánh xạ frame → lát, mặt nạ không bị cắt cụt, `patch_id` đúng mẫu, kiểm tra SHA-256 danh sách chọn); `evaluate_external` từ chối ghi vào `eval_test_*`/`eval_val_*` và không có cờ `--threshold`; `external_report` tổng hợp Dice theo bệnh nhân, bootstrap tất định theo `boot_seed`, Wilcoxon ghép cặp theo bệnh nhân, Holm |
-| P11 | `app/backend/tests/test_golden_*.py`, `test_io.py`, `test_segment.py` *(dự kiến)* | Patch phục vụ trùng từng bit với `.h5` huấn luyện; `prob` ONNX khớp `preds.npz`; 3 định dạng đầu vào cho cùng mảng HU & hướng; lan truyền lát, định tâm lại, thành phần liên thông, cờ cảnh báo; parity ONNX ↔ PyTorch trong `export_bundle` |
+| P11 | `app/backend/tests/test_golden_{preprocess,inference,io}.py` (dữ liệu Local; tự bỏ qua khi thiếu) | 5 ca NSCLC + 5 ca LUNA16 (hướng đơn vị): patch `caafseg` từ ảnh gốc trùng từng bit với `image` trong `test.h5`; `prob` ONNX của mọi bundle trong `models/` khớp `preds.npz` (≤ 1e-3, `pred_bin` ≥ 99,99%); 1 ca NSCLC ở DICOM zip / NIfTI / MHD cho cùng mảng HU, spacing, origin, hướng |
+| P11 | `app/backend/tests/test_io.py`, `test_segment.py`, `test_measure.py`, `test_bundle.py`, `test_export_preprocess.py`, `test_click_eval.py`, `test_no_torch.py` | DICOM tổng hợp: HU, ép hướng (ca nằm sấp lật về LPS, tọa độ thế giới không đổi), từ chối ảnh xiên > 5° / không axial / không CT / lát không đều, zip-slip & zip bomb, không PHI trong `meta`; mô hình ONNX tổng hợp: lan truyền dừng đúng, kết quả độc lập cỡ lô, `z_range`, định tâm lại, thành phần liên thông gần click, cờ `touches_patch_border` / `max_half_extent_reached` / `out_of_domain:*`; `measure` khớp `compute_nodule_diameters`, Feret có spacing không đẳng hướng; bundle sai SHA-256 / thừa-thiếu tệp / `interface_version`, `preproc_version` lạ bị từ chối, registry đúng một `production`; NIfTI xuất cùng hình học CT và chồng khít DICOM gốc; `click_eval` tất định, gộp theo BN, đối chiếu GT với `mask` của `test.h5`; không import torch / `src.models` |
+| P11 | `tests/test_export_bundle.py` | CLI 8 tham số; `config_stem` / id mặc định; cổng parity (`max\|Δ\|` ≤ 1e-4, ≥ 99,99%); khối `preprocessing` chép từ `configs/data.yaml`; bundle do `export_bundle` ghi được `caafseg.bundle` nạp, `SHA256SUMS` + dòng registry; xuất ONNX thật + parity trên mô hình khởi tạo ngẫu nhiên (cần torch/onnx/onnxruntime → chạy Colab) |
 | P12 | `app/backend/tests/test_api_*.py`, `app/frontend/tests/` *(dự kiến)* | Hợp đồng REST/OpenAPI, giới hạn tải lên, zip-slip/zip bomb, TTL trượt & `DELETE` xóa dữ liệu, `MAX_SESSIONS`, không PHI trong log; vitest cho viewer/state; Playwright e2e (2 kịch bản §13.3) |
 | P12 | `app/backend/tests/test_measure.py`, `test_edit.py` *(dự kiến)* | `measure` trên khối cầu / elip tổng hợp có thể tích và trục biết trước (spacing đẳng hướng và không đẳng hướng), khớp `ct_utils.compute_nodule_diameters`; RLE mã hóa ↔ giải mã; `PATCH` đổi `ai` → `ai_edited`, giữ `ai_raw`, tính `ai_vs_edited`; xóa lát bằng `null`; `base_revision` cũ → `409`; `manual` không có `model` |
 | P12 | `app/backend/tests/test_package.py` *(dự kiến)* | **Round-trip** export → import trên CT tổng hợp: mảng HU và mọi mặt nạ trùng từng bit, số đo / provenance / ghi chú giữ nguyên, không cờ `measurement_mismatch`; đọc lại bằng nibabel: affine CT = affine mặt nạ, `qform` ≈ `sform`, tọa độ thế giới của một voxel mốc khớp SimpleITK; không có chuỗi định danh nào trong header NIfTI và `package.json`. **Từ chối** (`422` / `400`): sai một byte so với `SHA256SUMS`, mặt nạ lệch `shape` / `spacing` / `origin` / `direction`, mặt nạ nhiều nhãn, `package_schema_version` lạ, mục ngoài danh sách, `../` / đường dẫn tuyệt đối / symlink (zip-slip), zip bomb và `.nii.gz` có header khai kích thước vượt giới hạn; `segmentations/import` cùng các kiểm tra hình học |

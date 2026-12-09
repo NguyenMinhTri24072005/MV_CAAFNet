@@ -1,0 +1,6 @@
+# Registry model bundle (SPECS §11.1, OPEN_ISSUES Y10) — theo dõi bằng git, KHÔNG chứa trọng số.
+# Bundle nằm ở MODEL_STORE (Local: models/<id>/<version>/, gitignore) do src.export_bundle / notebook 13 xuất ra.
+# Mỗi mục: {id, version, uri, sha256, stage}; sha256 = SHA-256 của tệp SHA256SUMS trong bundle (caafseg.bundle.bundle_digest);
+# uri: file://<id>/<version> (tương đối theo MODEL_STORE) | file:///đường/dẫn/tuyệt/đối | https://... (Phase 13B);
+# stage ∈ {candidate, staging, production, archived}; đúng một production khi chạy dịch vụ (chọn theo SPECS §11.6, CP-11).
+bundles: []

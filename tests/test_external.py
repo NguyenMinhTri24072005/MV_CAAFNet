@@ -25,7 +25,7 @@ from src import evaluate_external, external_report  # noqa: E402
 from src.data import pack_h5, preprocess_nsclc  # noqa: E402
 from src.data.ct_utils import crop_patch  # noqa: E402
 from src.utils import load_config  # noqa: E402
-from tests.test_data import DZ, ORIGIN, PS, write_ct, write_seg  # noqa: E402
+from test_data import DZ, ORIGIN, PS, write_ct, write_seg  # noqa: E402 — không qua gói `tests` (Colab có gói `tests` khác trong site-packages)
 
 DATA_CFG = ROOT / "configs" / "data.yaml"
 ZN, HN, WN = 10, 80, 80

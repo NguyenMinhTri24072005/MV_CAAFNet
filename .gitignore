@@ -20,3 +20,6 @@ desktop.ini
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Model bundle (ONNX + weights.pt, ~50 MB mỗi bundle) — chỉ registry trong app/models/ được commit
+/models/

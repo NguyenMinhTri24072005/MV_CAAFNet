@@ -1,6 +1,6 @@
 """Hợp đồng Notebook ↔ CLI ↔ SPECS Phụ lục A/B (không cần torch).
 
-- 5 notebook là JSON / nbformat hợp lệ, cell đầu tiên là code cell tham số, không còn chuỗi cũ.
+- 7 notebook là JSON / nbformat hợp lệ, cell đầu tiên là code cell tham số, không còn chuỗi cũ.
 - Mọi cờ `--...` notebook lắp vào lệnh `python -m src.<script>` đều có thật trong `build_parser()`.
 - Mỗi script ở Phụ lục A có đúng số lượng & tên tham số; 100% tham số được lộ ra ở cell 1 và truyền vào lệnh.
 - Không có token / secret hardcode trong notebook hay mã nguồn.
@@ -24,8 +24,12 @@ if str(ROOT) not in sys.path:
 from src import utils  # noqa: E402
 
 NB_DIR = ROOT / "notebooks"
+BACKEND = ROOT / "app" / "backend"
+BACKEND_FILES = [p for p in [*BACKEND.glob("caafseg/**/*.py"), *BACKEND.glob("tests/*.py"), BACKEND / "pyproject.toml",
+                             *(ROOT / "app" / "models").glob("**/*.yaml")] if p.is_file()]
 NOTEBOOKS = ["00_colab_data_survey.ipynb", "01_colab_preprocess.ipynb", "10_colab_train.ipynb",
-             "11_colab_evaluate.ipynb", "12_colab_stats_figures.ipynb"]
+             "11_colab_evaluate.ipynb", "12_colab_stats_figures.ipynb", "13_colab_export_bundle.ipynb",
+             "20_user_inference.ipynb"]
 SCRIPTS = {
     "src.data.build_index": "src/data/build_index.py",
     "src.data.preprocess_lidc": "src/data/preprocess_lidc.py",
@@ -41,6 +45,9 @@ SCRIPTS = {
     "src.data.preprocess_nsclc": "src/data/preprocess_nsclc.py",
     "src.evaluate_external": "src/evaluate_external.py",
     "src.external_report": "src/external_report.py",
+    # Phase 11 — model bundle (cần torch) & đánh giá click (thư viện caafseg ở app/backend, không torch)
+    "src.export_bundle": "src/export_bundle.py",
+    "caafseg.eval.click_eval": "app/backend/caafseg/eval/click_eval.py",
 }
 # Tham số CLI → biến ở cell 1 của notebook tương ứng (hợp đồng Phụ lục B)
 EXPOSURE = {
@@ -77,6 +84,12 @@ EXPOSURE = {
                           "--data-dir": "LOCAL_DATA_DIR", "--ckpt": "VIZ_CKPT", "--split": "VIZ_SPLIT",
                           "--patch-ids": "PATCH_IDS", "--layer": "GRADCAM_LAYERS", "--dataset": "VIZ_DATASET_OVERRIDE"},
     },
+    "13_colab_export_bundle.ipynb": {"src.export_bundle": {
+        "--run-dir": "RUN_DIR", "--ckpt": "CKPT", "--version": "VERSION", "--bundle-id": "BUNDLE_ID",
+        "--out-dir": "OUT_DIR", "--opset": "OPSET", "--parity-data": "PARITY_DATA", "--parity-n": "PARITY_N"}},
+    "20_user_inference.ipynb": {"caafseg.eval.click_eval": {
+        "--raw-dir": "RAW_DIR", "--selected": "SELECTED", "--model-store": "MODEL_STORE", "--model": "MODEL",
+        "--jitter-px": "JITTER_PX", "--repeats": "REPEATS", "--seed": "SEED", "--n-boot": "N_BOOT", "--out-dir": "OUT_DIR"}},
 }
 SPEC = (ROOT / "docs" / "PLANNING" / "SPECS.md").read_text(encoding="utf-8")
 HELPERS = {"src.train": ("train_args(",)}  # hàm trong notebook dựng danh sách tham số cho `python -m src.train`
@@ -108,7 +121,7 @@ def appendix_a() -> dict[str, tuple[set[str], int]]:
     section = SPEC.split("## Phụ lục A", 1)[1].split("\n## ", 1)[0]
     out = {}
     for line in section.splitlines():
-        m = re.match(r"\|\s*P\d+\s*\|\s*`(src\.[\w.]+)`\s*\|(.*)\|\s*(\d+)\s*\|\s*$", line)
+        m = re.match(r"\|\s*P\d+\s*\|\s*`((?:src|caafseg)\.[\w.]+)`\s*\|(.*)\|\s*(\d+)\s*\|\s*$", line)
         if not m:
             continue
         flags = set(re.findall(r"`(--[a-z0-9-]+)`", m[2]))
@@ -220,7 +233,7 @@ SECRET_PATTERNS = [
 
 def scanned_files() -> list[Path]:
     files = [*NB_DIR.glob("*.ipynb"), *ROOT.glob("src/**/*.py"), *ROOT.glob("tests/*.py"), *ROOT.glob("configs/*.yaml"),
-             *ROOT.glob("requirements-*.txt"), ROOT / ".gitignore"]
+             *ROOT.glob("requirements-*.txt"), ROOT / ".gitignore", *BACKEND_FILES]
     return [f for f in files if f.name != Path(__file__).name]
 
 
@@ -255,3 +268,28 @@ def test_evaluate_external_has_no_threshold():
     for code in code_cells(load_nb("11_colab_evaluate.ipynb"))[1:]:
         if '"src.evaluate_external"' in code:
             assert '"--threshold"' not in code and "THRESHOLD" not in code
+
+
+def test_export_bundle_torch_is_lazy():
+    """`src.export_bundle` import được không cần torch (torch chỉ import trong `export_bundle()`)."""
+    tree = ast.parse((ROOT / SCRIPTS["src.export_bundle"]).read_text(encoding="utf-8"))
+    top = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
+    names = {a.name for n in top for a in n.names} | {n.module for n in top if isinstance(n, ast.ImportFrom)}
+    assert not any(str(x).startswith(("torch", "onnx", "src.models")) for x in names)
+
+
+def test_backend_has_no_torch_imports():
+    """SPECS §12.1: app/backend không import torch / src.models / src.losses (kiểm cả ở pytest gốc)."""
+    pat = re.compile(r"^\s*(import\s+torch|from\s+torch|import\s+src\.(models|losses)|from\s+src\.(models|losses)"
+                     r"|from\s+src\s+import\s+(models|losses))", re.M)
+    files = [p for p in BACKEND_FILES if p.suffix == ".py"]
+    assert files, "không thấy app/backend/caafseg"
+    assert [str(p.relative_to(ROOT)) for p in files if pat.search(p.read_text(encoding="utf-8"))] == []
+    import tomllib
+
+    proj = tomllib.loads((BACKEND / "pyproject.toml").read_text(encoding="utf-8"))
+    deps = [*proj["project"]["dependencies"], *sum(proj["project"].get("optional-dependencies", {}).values(), []),
+            *sum(proj.get("dependency-groups", {}).values(), [])]
+    assert not [d for d in deps if re.match(r"(torch|torchvision)\b", d, re.I)]
+    lock = (BACKEND / "uv.lock").read_text(encoding="utf-8")
+    assert not re.search(r'^name = "torch', lock, re.M), "uv.lock của backend kéo torch vào"
