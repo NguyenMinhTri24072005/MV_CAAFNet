@@ -8,4 +8,4 @@ bundles:
   - {id: caafseg-lidc-caaf_laplacian, version: "1.0.0", uri: "file://caafseg-lidc-caaf_laplacian/1.0.0", sha256: d2673398f448b8590c9b03b3d1d9c177a2dab384b2d80c3254d1f899c1ab1bef, stage: candidate}
   - {id: caafseg-lidc-pcam_dice, version: "1.0.0", uri: "file://caafseg-lidc-pcam_dice/1.0.0", sha256: f8f64e3e908940da8154876c59fdb2fd215f8364537f10263bb15dd3e1d2bfed, stage: candidate}
   - {id: caafseg-luna16-baseline_resunetpp, version: "1.0.0", uri: "file://caafseg-luna16-baseline_resunetpp/1.0.0", sha256: ee1604818591102dc090d8e27c847e45bd30ace5fa179f314ae531a41aff16e2, stage: candidate}
-  - {id: caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos, version: "1.0.0", uri: "file://caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos/1.0.0", sha256: 3e2397c0d987b8918755617acd3d0db0f7b9b815eb4fca30750b7bcce8185983, stage: candidate}
+  - {id: caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos, version: "1.0.0", uri: "file://caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos/1.0.0", sha256: 716df9ed7b7bb67a92d5da11b16e6e4dbd89f6d66b3a3a3a55a5fdf3d5179e1f, stage: production}
