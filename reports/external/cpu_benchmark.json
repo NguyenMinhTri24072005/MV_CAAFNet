@@ -1,0 +1,307 @@
+{
+  "created": "2026-12-09T10:19:20Z",
+  "device": "Intel64 Family 6 Model 126 Stepping 5, GenuineIntel (4 logical CPUs)",
+  "os": "Windows 11",
+  "python": "3.12.10",
+  "ort_threads": 4,
+  "batches_tested": [
+    1,
+    4,
+    8,
+    16
+  ],
+  "warmup": 2,
+  "repeats": 5,
+  "slo": {
+    "segment_40_slices_sec": 15.0,
+    "backend_ram_mb": 3072.0
+  },
+  "bundles": [
+    {
+      "id": "caafseg-lidc-baseline_resunetpp",
+      "version": "1.0.0",
+      "label": "caafseg-lidc-baseline_resunetpp@1.0.0",
+      "bundle_dir": "E:\\COMPUTER SCIENCE\\NAM4_HK1_(2026-2027)\\CT208E\\MV_CAAFNet\\models\\caafseg-lidc-baseline_resunetpp\\1.0.0",
+      "model_name": "resunetpp",
+      "train_dataset": "lidc",
+      "nsclc_patient_dice": 61.65,
+      "batches": {
+        "1": {
+          "batch_size": 1,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 28.78,
+          "batch_mean_ms": 31.68,
+          "per_patch_median_ms": 28.78,
+          "per_patch_mean_ms": 31.68,
+          "peak_ram_mb": 112.2
+        },
+        "4": {
+          "batch_size": 4,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 120.71,
+          "batch_mean_ms": 124.22,
+          "per_patch_median_ms": 30.18,
+          "per_patch_mean_ms": 31.05,
+          "peak_ram_mb": 161.2
+        },
+        "8": {
+          "batch_size": 8,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 245.12,
+          "batch_mean_ms": 270.61,
+          "per_patch_median_ms": 30.64,
+          "per_patch_mean_ms": 33.83,
+          "peak_ram_mb": 211.1
+        },
+        "16": {
+          "batch_size": 16,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 532.0,
+          "batch_mean_ms": 569.88,
+          "per_patch_median_ms": 33.25,
+          "per_patch_mean_ms": 35.62,
+          "peak_ram_mb": 348.0
+        }
+      },
+      "chosen_max_batch": 1,
+      "est_case_20_slices_sec": 1.24,
+      "est_case_40_slices_sec": 2.39,
+      "est_case_20_slices_min_sec": 1.21,
+      "est_case_40_slices_min_sec": 2.36,
+      "slo_40_slices_pass": true
+    },
+    {
+      "id": "caafseg-lidc-caaf_laplacian",
+      "version": "1.0.0",
+      "label": "caafseg-lidc-caaf_laplacian@1.0.0",
+      "bundle_dir": "E:\\COMPUTER SCIENCE\\NAM4_HK1_(2026-2027)\\CT208E\\MV_CAAFNet\\models\\caafseg-lidc-caaf_laplacian\\1.0.0",
+      "model_name": "caaf_resunet",
+      "train_dataset": "lidc",
+      "nsclc_patient_dice": 61.45,
+      "batches": {
+        "1": {
+          "batch_size": 1,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 104.34,
+          "batch_mean_ms": 100.81,
+          "per_patch_median_ms": 104.34,
+          "per_patch_mean_ms": 100.81,
+          "peak_ram_mb": 367.3
+        },
+        "4": {
+          "batch_size": 4,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 370.18,
+          "batch_mean_ms": 373.58,
+          "per_patch_median_ms": 92.54,
+          "per_patch_mean_ms": 93.4,
+          "peak_ram_mb": 1184.7
+        },
+        "8": {
+          "batch_size": 8,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 876.11,
+          "batch_mean_ms": 1032.79,
+          "per_patch_median_ms": 109.51,
+          "per_patch_mean_ms": 129.1,
+          "peak_ram_mb": 2280.7
+        },
+        "16": {
+          "batch_size": 16,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 1558.06,
+          "batch_mean_ms": 1562.22,
+          "per_patch_median_ms": 97.38,
+          "per_patch_mean_ms": 97.64,
+          "peak_ram_mb": 4445.7
+        }
+      },
+      "chosen_max_batch": 1,
+      "est_case_20_slices_sec": 4.49,
+      "est_case_40_slices_sec": 8.66,
+      "est_case_20_slices_min_sec": 4.38,
+      "est_case_40_slices_min_sec": 8.56,
+      "slo_40_slices_pass": true
+    },
+    {
+      "id": "caafseg-lidc-pcam_dice",
+      "version": "1.0.0",
+      "label": "caafseg-lidc-pcam_dice@1.0.0",
+      "bundle_dir": "E:\\COMPUTER SCIENCE\\NAM4_HK1_(2026-2027)\\CT208E\\MV_CAAFNet\\models\\caafseg-lidc-pcam_dice\\1.0.0",
+      "model_name": "caaf_resunet",
+      "train_dataset": "lidc",
+      "nsclc_patient_dice": 62.45,
+      "batches": {
+        "1": {
+          "batch_size": 1,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 112.14,
+          "batch_mean_ms": 114.36,
+          "per_patch_median_ms": 112.14,
+          "per_patch_mean_ms": 114.36,
+          "peak_ram_mb": 367.5
+        },
+        "4": {
+          "batch_size": 4,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 443.16,
+          "batch_mean_ms": 462.32,
+          "per_patch_median_ms": 110.79,
+          "per_patch_mean_ms": 115.58,
+          "peak_ram_mb": 1183.7
+        },
+        "8": {
+          "batch_size": 8,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 939.78,
+          "batch_mean_ms": 1032.83,
+          "per_patch_median_ms": 117.47,
+          "per_patch_mean_ms": 129.1,
+          "peak_ram_mb": 2281.2
+        },
+        "16": {
+          "batch_size": 16,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 1951.5,
+          "batch_mean_ms": 2022.83,
+          "per_patch_median_ms": 121.97,
+          "per_patch_mean_ms": 126.43,
+          "peak_ram_mb": 4444.6
+        }
+      },
+      "chosen_max_batch": 1,
+      "est_case_20_slices_sec": 4.82,
+      "est_case_40_slices_sec": 9.31,
+      "est_case_20_slices_min_sec": 4.71,
+      "est_case_40_slices_min_sec": 9.2,
+      "slo_40_slices_pass": true
+    },
+    {
+      "id": "caafseg-luna16-baseline_resunetpp",
+      "version": "1.0.0",
+      "label": "caafseg-luna16-baseline_resunetpp@1.0.0",
+      "bundle_dir": "E:\\COMPUTER SCIENCE\\NAM4_HK1_(2026-2027)\\CT208E\\MV_CAAFNet\\models\\caafseg-luna16-baseline_resunetpp\\1.0.0",
+      "model_name": "resunetpp",
+      "train_dataset": "luna16",
+      "nsclc_patient_dice": 60.42,
+      "batches": {
+        "1": {
+          "batch_size": 1,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 33.17,
+          "batch_mean_ms": 59.85,
+          "per_patch_median_ms": 33.17,
+          "per_patch_mean_ms": 59.85,
+          "peak_ram_mb": 109.6
+        },
+        "4": {
+          "batch_size": 4,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 128.1,
+          "batch_mean_ms": 140.71,
+          "per_patch_median_ms": 32.03,
+          "per_patch_mean_ms": 35.18,
+          "peak_ram_mb": 161.8
+        },
+        "8": {
+          "batch_size": 8,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 321.15,
+          "batch_mean_ms": 347.22,
+          "per_patch_median_ms": 40.14,
+          "per_patch_mean_ms": 43.4,
+          "peak_ram_mb": 212.4
+        },
+        "16": {
+          "batch_size": 16,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 562.21,
+          "batch_mean_ms": 601.4,
+          "per_patch_median_ms": 35.14,
+          "per_patch_mean_ms": 37.59,
+          "peak_ram_mb": 347.0
+        }
+      },
+      "chosen_max_batch": 1,
+      "est_case_20_slices_sec": 1.43,
+      "est_case_40_slices_sec": 2.75,
+      "est_case_20_slices_min_sec": 1.39,
+      "est_case_40_slices_min_sec": 2.72,
+      "slo_40_slices_pass": true
+    },
+    {
+      "id": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos",
+      "version": "1.0.0",
+      "label": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+      "bundle_dir": "E:\\COMPUTER SCIENCE\\NAM4_HK1_(2026-2027)\\CT208E\\MV_CAAFNet\\models\\caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos\\1.0.0",
+      "model_name": "caaf_resunet",
+      "train_dataset": "luna16",
+      "nsclc_patient_dice": 64.28,
+      "batches": {
+        "1": {
+          "batch_size": 1,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 146.39,
+          "batch_mean_ms": 165.83,
+          "per_patch_median_ms": 146.39,
+          "per_patch_mean_ms": 165.83,
+          "peak_ram_mb": 367.3
+        },
+        "4": {
+          "batch_size": 4,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 1312.42,
+          "batch_mean_ms": 1269.8,
+          "per_patch_median_ms": 328.11,
+          "per_patch_mean_ms": 317.45,
+          "peak_ram_mb": 1184.7
+        },
+        "8": {
+          "batch_size": 8,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 1327.71,
+          "batch_mean_ms": 1816.61,
+          "per_patch_median_ms": 165.96,
+          "per_patch_mean_ms": 227.08,
+          "peak_ram_mb": 2281.7
+        },
+        "16": {
+          "batch_size": 16,
+          "threads": 4,
+          "repeats": 5,
+          "batch_median_ms": 2350.22,
+          "batch_mean_ms": 2459.04,
+          "per_patch_median_ms": 146.89,
+          "per_patch_mean_ms": 153.69,
+          "peak_ram_mb": 4445.0
+        }
+      },
+      "chosen_max_batch": 1,
+      "est_case_20_slices_sec": 6.29,
+      "est_case_40_slices_sec": 12.15,
+      "est_case_20_slices_min_sec": 6.15,
+      "est_case_40_slices_min_sec": 12.0,
+      "slo_40_slices_pass": true
+    }
+  ],
+  "chosen_max_batch": 1
+}

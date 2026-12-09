@@ -3,4 +3,9 @@
 # Mỗi mục: {id, version, uri, sha256, stage}; sha256 = SHA-256 của tệp SHA256SUMS trong bundle (caafseg.bundle.bundle_digest);
 # uri: file://<id>/<version> (tương đối theo MODEL_STORE) | file:///đường/dẫn/tuyệt/đối | https://... (Phase 13B);
 # stage ∈ {candidate, staging, production, archived}; đúng một production khi chạy dịch vụ (chọn theo SPECS §11.6, CP-11).
-bundles: []
+bundles:
+  - {id: caafseg-lidc-baseline_resunetpp, version: "1.0.0", uri: "file://caafseg-lidc-baseline_resunetpp/1.0.0", sha256: 46e8d446d1ed921399be1f8982e98666ea8925bfbb61e477a8cb68850afc132d, stage: candidate}
+  - {id: caafseg-lidc-caaf_laplacian, version: "1.0.0", uri: "file://caafseg-lidc-caaf_laplacian/1.0.0", sha256: d2673398f448b8590c9b03b3d1d9c177a2dab384b2d80c3254d1f899c1ab1bef, stage: candidate}
+  - {id: caafseg-lidc-pcam_dice, version: "1.0.0", uri: "file://caafseg-lidc-pcam_dice/1.0.0", sha256: f8f64e3e908940da8154876c59fdb2fd215f8364537f10263bb15dd3e1d2bfed, stage: candidate}
+  - {id: caafseg-luna16-baseline_resunetpp, version: "1.0.0", uri: "file://caafseg-luna16-baseline_resunetpp/1.0.0", sha256: ee1604818591102dc090d8e27c847e45bd30ace5fa179f314ae531a41aff16e2, stage: candidate}
+  - {id: caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos, version: "1.0.0", uri: "file://caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos/1.0.0", sha256: 3e2397c0d987b8918755617acd3d0db0f7b9b815eb4fca30750b7bcce8185983, stage: candidate}
