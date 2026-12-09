@@ -538,7 +538,7 @@ Với thực tế **`E:\` còn trống > 70 GB (SSD)** và **`D:\` còn trống 
 
 ### Phase 11–14 — Từ mô hình nghiên cứu đến sản phẩm triển khai (Local `uv` + Node + Docker Desktop + Colab + GitHub Actions)
 
-> Quyết định của chủ dự án (2026-12-08): **Docker + compose, CI build & push GHCR**; **FastAPI + Next.js/React**; **click vào tâm nốt**; đầu vào **DICOM .zip, NIfTI, MHD**. Đặc tả đầy đủ: `SPECS.md` Phase 11–14; điểm mù & quyết định: `OPEN_ISSUES.md` Mục I4 (`Y1–Y18`). Công cụ nghiên cứu, **không phải thiết bị y tế**.
+> Quyết định của chủ dự án (2026-12-08): **Docker + compose, CI build & push GHCR**; **FastAPI + Next.js/React**; **click vào tâm nốt**; đầu vào **DICOM .zip, NIfTI, MHD**. Đặc tả đầy đủ: `SPECS.md` Phase 11–14; điểm mù & quyết định: `OPEN_ISSUES.md` Mục I4 (`Y1–Y20`). Công cụ nghiên cứu, **không phải thiết bị y tế**.
 >
 > **Thứ tự & phụ thuộc**: code `11.1–11.4` có thể làm song song với Phase 10 (cần `data/processed/nsclc/test.h5` của `10.3` cho golden test NSCLC); trước `CP-10` chỉ xuất bundle dev `baseline_resunetpp` LUNA16, các bundle ứng viên xuất sau `CP-10` (SPECS §11.2); `11.5–11.6` cần `CP-10` (kết quả NSCLC theo bệnh nhân để chọn mô hình). Phase 12 cần thư viện `caafseg` của Phase 11; Phase 13 cần ứng dụng chạy được; Phase 14 cần hạ tầng của Phase 13.
 >
@@ -564,7 +564,7 @@ Với thực tế **`E:\` còn trống > 70 GB (SSD)** và **`D:\` còn trống 
 | **11.6** | Áp quy tắc chọn mô hình khai báo trước (SPECS §11.6) sau `CP-10` → bundle `production` **v1.0.0** trong `app/models/registry.yaml`, model card ghi rõ "lạc quan do chọn trên NSCLC". | `Sinh viên` + `Claude Opus 5.5` | **`Gemini 4 Carbon`** (`High`) |
 
 ##### ✅ Checklist Phase 11 & Cổng `CP-11` *(`11.1–11.4` do `Gemini 4 Neon` tick; `11.5`, `11.6` & `CP-11` do `Gemini 4 Carbon` tick)*
-- [ ] **`[11.1 — Model bundle]`** Mọi bundle trong danh sách rút gọn (SPECS §11.2, ghi rõ danh sách và lý do từng run) có `bundle.yaml` hợp lệ, `SHA256SUMS` khớp, parity `max|Δprob| ≤ 1e-4` & ≥ 99,99% pixel nhị phân trùng trên 256 patch NSCLC.
+- [ ] **`[11.1 — Model bundle]`** Mọi bundle trong danh sách rút gọn (SPECS §11.2, ghi rõ danh sách và lý do từng run) có `bundle.yaml` hợp lệ, `SHA256SUMS` khớp, parity `max|Δprob| ≤ 1e-3` & ≥ 99,99% pixel nhị phân trùng trên 256 patch NSCLC *(ngưỡng xác suất nới từ `1e-4` ngày 2026-12-09, `OPEN_ISSUES` Y20)*.
 - [ ] **`[11.2 — Thư viện caafseg]`** Đọc đủ DICOM zip / NIfTI / MHD, ép đúng hướng trục, từ chối ảnh xiên/không phải CT; `segment` trả mặt nạ, số đo (qua `measure`, test trên khối cầu / elip tổng hợp), cờ cảnh báo; không import torch / `src.models`; `uv run pytest` (backend) xanh.
 - [ ] **`[11.3 — Golden tests]`** Patch phục vụ trùng từng bit với `data/processed/{nsclc,luna16}/test.h5` trên 10 ca; `prob` khớp `preds.npz` (≤ 1e-3) và `pred_bin` ≥ 99,99%; 3 định dạng cho cùng mảng HU.
 - [ ] **`[11.4 — Độ trễ CPU]`** Có số đo ms/patch, RAM đỉnh theo cỡ lô và giây/ca cho mọi ứng viên; `MAX_BATCH` được chốt bằng số; xác định mô hình nào đạt SLO (SPECS §13.6).

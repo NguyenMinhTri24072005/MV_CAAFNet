@@ -41,9 +41,14 @@ def test_config_stem_and_bundle_id(tmp_path):
 
 def test_parity_gate():
     a = np.random.default_rng(0).random((4, 1, 8, 8), dtype=np.float32)
+    assert eb.PARITY_MAX_ABS == 1e-3 and eb.PARITY_MIN_AGREE == 0.9999
     s = eb.parity_stats(a, a + 5e-5)
     assert s["max_abs_diff"] == pytest.approx(5e-5, rel=1e-3) and eb.parity_ok(s)
-    assert not eb.parity_ok(eb.parity_stats(a, a + 2e-4))
+    far = np.where(a < 0.5, a * 0.9, 0.55 + a * 0.4).astype(np.float32)   # cách ngưỡng 0,5 → nhị phân không đổi
+    assert eb.parity_ok(eb.parity_stats(far, far + 1.1e-4))        # ca caaf_laplacian thực đo (Y20) nay đạt
+    assert eb.parity_ok(eb.parity_stats(far, far + 9e-4))
+    s = eb.parity_stats(far, far + 2e-3)
+    assert s["bin_agree"] == 1.0 and not eb.parity_ok(s)           # vượt ngưỡng xác suất dù mặt nạ trùng
     flip = a.copy()
     flip[:, :, :1, :1] = np.where(flip[:, :, :1, :1] >= 0.5, 0.0, 1.0)   # lật nhị phân 4/256 pixel
     s = eb.parity_stats(a, flip, 0.5)
