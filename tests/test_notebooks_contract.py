@@ -25,7 +25,8 @@ from src import utils  # noqa: E402
 
 NB_DIR = ROOT / "notebooks"
 BACKEND = ROOT / "app" / "backend"
-BACKEND_FILES = [p for p in [*BACKEND.glob("caafseg/**/*.py"), *BACKEND.glob("tests/*.py"), BACKEND / "pyproject.toml",
+BACKEND_FILES = [p for p in [*BACKEND.glob("caafseg/**/*.py"), *BACKEND.glob("caafseg_api/**/*.py"),
+                             *BACKEND.glob("tests/*.py"), BACKEND / "pyproject.toml",
                              *(ROOT / "app" / "models").glob("**/*.yaml")] if p.is_file()]
 NOTEBOOKS = ["00_colab_data_survey.ipynb", "01_colab_preprocess.ipynb", "10_colab_train.ipynb",
              "11_colab_evaluate.ipynb", "12_colab_stats_figures.ipynb", "13_colab_export_bundle.ipynb",

@@ -196,3 +196,75 @@ def _no_env_overrides(monkeypatch):
     for k in ("MAX_BATCH", "ORT_NUM_THREADS"):
         monkeypatch.delenv(k, raising=False)
     os.environ.setdefault("CAAFSEG_REPO_ROOT", str(REPO_ROOT))
+
+
+# ---------------------------------------------------------------------------
+# API (Phase 12): app FastAPI với bundle tổng hợp + thư mục phiên tạm
+# ---------------------------------------------------------------------------
+API = "/api/v1"
+
+
+def write_ct_nifti(path: Path, hu: np.ndarray, spacing_zyx=(1.0, 0.7, 0.7), origin=(-20.0, -30.0, -40.0),
+                   direction=(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0)) -> Path:
+    from caafseg.nifti import ct_image, write_nifti
+
+    return write_nifti(ct_image(hu, spacing_zyx, origin, direction), path)
+
+
+@pytest.fixture
+def api_factory(tmp_path, model_store):
+    """`make(**settings)` → `TestClient` đã chạy lifespan (nạp bundle, dọn phiên)."""
+    from fastapi.testclient import TestClient
+
+    from caafseg_api.main import create_app
+    from caafseg_api.settings import Settings
+
+    clients = []
+
+    def make(**over):
+        kw = {"model_store": model_store, "session_dir": tmp_path / "sessions", "purge_interval_s": 3600}
+        kw.update(over)
+        c = TestClient(create_app(Settings(**kw)))
+        c.__enter__()
+        clients.append(c)
+        return c
+
+    yield make
+    for c in clients:
+        c.__exit__(None, None, None)
+
+
+@pytest.fixture
+def client(api_factory):
+    return api_factory()
+
+
+@pytest.fixture
+def ct_case(tmp_path):
+    """CT NIfTI tổng hợp có 1 nốt cầu r = 6 mm tại (20, 48, 48)."""
+    hu, mask = sphere_volume()
+    return write_ct_nifti(tmp_path / "ct_in.nii.gz", hu), hu, mask
+
+
+def upload(client, path: Path, name: str = "ct.nii.gz", expect: int = 201):
+    with open(path, "rb") as f:
+        r = client.post(f"{API}/studies", files={"files": (name, f)})
+    assert r.status_code == expect, r.text
+    return r.json()
+
+
+@pytest.fixture
+def log_lines():
+    """Bắt log JSON của `caafseg_api` (đúng formatter thật)."""
+    import io
+    import logging
+
+    from caafseg_api.observability import JsonFormatter, get_logger
+
+    buf = io.StringIO()
+    h = logging.StreamHandler(buf)
+    h.setFormatter(JsonFormatter())
+    log = get_logger()
+    log.addHandler(h)
+    yield buf
+    log.removeHandler(h)

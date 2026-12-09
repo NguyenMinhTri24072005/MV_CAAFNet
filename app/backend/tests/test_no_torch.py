@@ -1,4 +1,5 @@
-"""SPECS §12.1: `app/backend` không import torch / `src.models` / `src.losses`; nạp `caafseg` không kéo torch vào."""
+"""SPECS §12.1: `app/backend` không import torch / `src.models` / `src.losses`; nạp `caafseg` và `caafseg_api` không kéo
+torch vào."""
 from __future__ import annotations
 
 import re
@@ -19,7 +20,8 @@ def test_no_forbidden_imports_in_source():
 
 
 def test_import_does_not_load_torch():
-    code = ("import sys; import caafseg, caafseg.export, caafseg.eval.click_eval; "
+    code = ("import sys; import caafseg, caafseg.export, caafseg.edit, caafseg.package, caafseg.eval.click_eval, "
+            "caafseg_api.main; caafseg_api.main.create_app(); "
             "bad = [m for m in sys.modules if m == 'torch' or m.startswith(('torch.', 'src.models', 'src.losses'))]; "
             "print(bad); assert not bad")
     r = subprocess.run([sys.executable, "-c", code], cwd=BACKEND, capture_output=True, text=True,

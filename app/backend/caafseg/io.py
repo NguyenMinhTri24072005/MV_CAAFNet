@@ -45,6 +45,14 @@ class VolumeError(ValueError):
     """Ảnh không hợp lệ cho mô hình; thông điệp không chứa PHI (không tên tệp, không tag định danh)."""
 
 
+class ZipLimitError(VolumeError):
+    """Zip vượt giới hạn số mục / dung lượng giải nén / tỷ lệ nén (nghi zip bomb) — API trả `413`."""
+
+
+class UnsupportedFormatError(VolumeError):
+    """Định dạng tệp không hỗ trợ — API trả `415`."""
+
+
 @dataclass
 class Volume:
     hu: np.ndarray                                   # int16 (Z, Y, X), hướng chuẩn LPS
@@ -249,13 +257,13 @@ def safe_extract_zip(zip_path: str | Path, dest: str | Path, max_entries: int = 
     with zipfile.ZipFile(zip_path) as zf:
         infos = [i for i in zf.infolist() if not i.is_dir()]
         if len(infos) > max_entries:
-            raise VolumeError(f"zip có {len(infos)} mục (> {max_entries})")
+            raise ZipLimitError(f"zip có {len(infos)} mục (> {max_entries})")
         total = sum(i.file_size for i in infos)
         if total > max_total_bytes:
-            raise VolumeError(f"zip giải nén {total / 1024 ** 3:.2f} GiB vượt giới hạn {max_total_bytes / 1024 ** 3:.2f} GiB")
+            raise ZipLimitError(f"zip giải nén {total / 1024 ** 3:.2f} GiB vượt giới hạn {max_total_bytes / 1024 ** 3:.2f} GiB")
         packed = sum(i.compress_size for i in infos)
         if packed and total / packed > max_ratio:
-            raise VolumeError(f"tỷ lệ nén zip {total / packed:.0f}× vượt giới hạn {max_ratio:.0f}× (nghi zip bomb)")
+            raise ZipLimitError(f"tỷ lệ nén zip {total / packed:.0f}× vượt giới hạn {max_ratio:.0f}× (nghi zip bomb)")
         for k, info in enumerate(infos):
             if _is_unsafe_member(info):
                 raise VolumeError("zip chứa đường dẫn không an toàn (tuyệt đối, '..' hoặc symlink)")
@@ -271,7 +279,7 @@ def safe_extract_zip(zip_path: str | Path, dest: str | Path, max_entries: int = 
                         break
                     written += len(block)
                     if written > info.file_size:
-                        raise VolumeError("mục zip giải nén vượt kích thước khai báo")
+                        raise ZipLimitError("mục zip giải nén vượt kích thước khai báo")
                     out.write(block)
     return len(infos)
 
@@ -306,7 +314,7 @@ def detect_format(path: str | Path) -> str:
         return "nifti"
     if name.endswith(MHD_SUFFIXES):
         return "mhd"
-    raise VolumeError("định dạng không hỗ trợ (cần thư mục DICOM, .zip DICOM, .nii/.nii.gz, .mhd/.mha)")
+    raise UnsupportedFormatError("định dạng không hỗ trợ (cần thư mục DICOM, .zip DICOM, .nii/.nii.gz, .mhd/.mha)")
 
 
 def read_volume(path: str | Path, workdir: str | Path | None = None) -> Volume:
@@ -320,8 +328,13 @@ def read_volume(path: str | Path, workdir: str | Path | None = None) -> Volume:
 
 
 def write_image(img: sitk.Image, path: str | Path) -> Path:
-    """Hàm ghi ảnh duy nhất (NIfTI / MHD) bằng SimpleITK — tự đổi LPS ↔ RAS cho NIfTI (Y15)."""
+    """Ghi ảnh bằng SimpleITK. NIfTI luôn đi qua hàm ghi NIfTI duy nhất `caafseg.nifti.write_nifti` (Y14, Y15);
+    MHD / MHA ghi thẳng (chỉ dùng cho test & công cụ nội bộ)."""
     path = Path(path)
+    if path.name.lower().endswith(NIFTI_SUFFIXES):
+        from caafseg.nifti import write_nifti
+
+        return write_nifti(img, path)
     path.parent.mkdir(parents=True, exist_ok=True)
     sitk.WriteImage(img, str(path), useCompression=path.name.lower().endswith(".gz"))
     return path

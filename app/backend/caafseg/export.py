@@ -1,8 +1,8 @@
 """Xuất kết quả phân đoạn (SPECS §11.3 `export`, chặng A): mặt nạ NIfTI, JSON số đo, PNG chồng mặt nạ.
 
-- NIfTI: mặt nạ `uint8 {0, 1}` dựng bằng `Volume.to_sitk(mask)` nên cùng lưới voxel & affine với ảnh đã ép hướng (và
-  chồng khít lên DICOM gốc khi mở trong 3D Slicer vì tọa độ thế giới không đổi). Ghi qua `caafseg.io.write_image`.
-  Header NIfTI do SimpleITK sinh, không chứa tag DICOM nào. DICOM-SEG thuộc `M1`.
+- NIfTI: mặt nạ `uint8 {0, 1}` lấy hình học bằng `CopyInformation(ct)` (`caafseg.nifti.mask_image`) nên cùng lưới voxel
+  & affine với ảnh đã ép hướng (và chồng khít lên DICOM gốc khi mở trong 3D Slicer vì tọa độ thế giới không đổi). Ghi
+  qua hàm ghi NIfTI duy nhất `caafseg.nifti.write_nifti` (header không định danh). DICOM-SEG thuộc `M1`.
 - JSON: số đo + cờ + nguồn gốc mô hình; không tên tệp gốc, không tag định danh (Y14).
 - PNG: lát có diện tích mặt nạ lớn nhất, cửa sổ phổi, viền mặt nạ màu đỏ; 1 pixel = 1 voxel (không nội suy).
 """
@@ -16,19 +16,24 @@ from typing import Any
 import numpy as np
 from scipy import ndimage
 
-from caafseg.io import Volume, write_image
+from caafseg.io import Volume
+from caafseg.nifti import ct_image, mask_image, write_nifti
 
 DISCLAIMER = "Công cụ nghiên cứu, không phải thiết bị y tế, không dùng cho chẩn đoán."
 WINDOWS = {"lung": (-600.0, 1500.0), "mediastinum": (40.0, 400.0)}   # (WL, WW)
 
 
-def export_mask_nifti(volume: Volume, mask: np.ndarray, path: str | Path) -> Path:
-    m = (np.asarray(mask) > 0).astype(np.uint8)
-    return write_image(volume.to_sitk(m), path)
+def volume_ct_image(volume: Volume):
+    return ct_image(volume.hu, volume.spacing_zyx, volume.origin_xyz, volume.direction)
+
+
+def export_mask_nifti(volume: Volume, mask: np.ndarray, path: str | Path, ct=None) -> Path:
+    """`ct` = ảnh CT SimpleITK dựng sẵn (tránh dựng lại khi xuất nhiều mặt nạ)."""
+    return write_nifti(mask_image(mask, ct if ct is not None else volume_ct_image(volume)), path)
 
 
 def export_ct_nifti(volume: Volume, path: str | Path) -> Path:
-    return write_image(volume.to_sitk(), path)
+    return write_nifti(volume_ct_image(volume), path)
 
 
 def _json_safe(obj: Any):
