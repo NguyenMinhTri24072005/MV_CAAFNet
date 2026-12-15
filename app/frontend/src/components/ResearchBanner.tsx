@@ -60,12 +60,14 @@ export function ResearchBanner() {
       </div>
       <div className="topbar-row">
         <Link href="/" className="brand">
+          <span className="brand-mark" aria-hidden="true" />
           caafseg
         </Link>
+        <span className="topbar-sep" aria-hidden="true" />
         <div className="topbar-model">
           {info?.model ? (
             <>
-              {t("banner.model", { model: "" })}
+              <span>{t("banner.model", { model: "" })}</span>
               <ModelRef model={info.model} />
             </>
           ) : info ? (

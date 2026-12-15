@@ -75,18 +75,22 @@ export function UploadPanel() {
   const done = progress && progress.total !== null && progress.loaded >= progress.total;
   return (
     <section className="card upload-card" aria-labelledby="upload-h">
-      <h1 id="upload-h">{t("upload.heading")}</h1>
-      <p>{t("upload.intro")}</p>
+      <div className="upload-header">
+        <h1 id="upload-h">{t("upload.heading")}</h1>
+        <p>{t("upload.intro")}</p>
+      </div>
       <div role="radiogroup" aria-label={t("upload.heading")} className="radio-cards">
         {(["ct", "package"] as Mode[]).map((m) => (
           <label key={m} className={`radio-card${mode === m ? " is-on" : ""}`}>
-            <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} disabled={busy} />
-            <span className="radio-title">{t(m === "ct" ? "upload.modeCt" : "upload.modePackage")}</span>
-            <span className="muted">{t(m === "ct" ? "upload.hintCt" : "upload.hintPackage")}</span>
+            <span className="radio-card-head">
+              <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} disabled={busy} />
+              <span className="radio-title">{t(m === "ct" ? "upload.modeCt" : "upload.modePackage")}</span>
+            </span>
+            <span className="muted small">{t(m === "ct" ? "upload.hintCt" : "upload.hintPackage")}</span>
           </label>
         ))}
       </div>
-      <p className="muted">{t("upload.autoDetect")}</p>
+      <p className="muted small">{t("upload.autoDetect")}</p>
 
       <div
         className={`dropzone${drag ? " is-drag" : ""}`}
@@ -101,7 +105,7 @@ export function UploadPanel() {
           if (!busy) pick(e.dataTransfer.files);
         }}
       >
-        <p>{t("upload.drop")}</p>
+        <p className="dropzone-title">{t("upload.drop")}</p>
         <input
           ref={inputRef}
           data-testid="upload-input"
@@ -112,18 +116,15 @@ export function UploadPanel() {
           aria-label={t("upload.choose")}
           onChange={(e) => pick(e.target.files)}
         />
-        {files.length > 0 && <p data-testid="upload-selected">{t("upload.selected", { names: files.map((f) => `${f.name} (${fmtBytes(f.size)})`).join(", ") })}</p>}
+        {files.length > 0 && (
+          <p className="upload-selected" data-testid="upload-selected">
+            {t("upload.selected", { names: files.map((f) => `${f.name} (${fmtBytes(f.size)})`).join(", ") })}
+          </p>
+        )}
       </div>
 
-      {server && (
-        <p className="muted">
-          {t("upload.limit", { mb: server.limits.max_upload_mb, slices: server.limits.max_slices, ttl: server.limits.session_ttl_min })}
-        </p>
-      )}
-      <p className="muted">{t("upload.privacy")}</p>
-
       {progress && (
-        <div aria-live="polite">
+        <div className="upload-progress-box" aria-live="polite">
           <progress value={progress.loaded} max={progress.total ?? undefined} data-testid="upload-progress" />
           <p>
             {done
@@ -133,11 +134,11 @@ export function UploadPanel() {
         </div>
       )}
       {error && (
-        <p role="alert" className="error-text" data-testid="upload-error">
+        <p role="alert" className="notice notice-error" data-testid="upload-error">
           {error}
         </p>
       )}
-      <div className="row">
+      <div className="upload-actions">
         <button type="button" className="btn btn-primary" data-testid="upload-start" disabled={busy || files.length === 0} onClick={start}>
           {t("upload.start")}
         </button>
@@ -146,6 +147,15 @@ export function UploadPanel() {
             {t("upload.cancel")}
           </button>
         )}
+      </div>
+
+      <div className="upload-meta">
+        {server && (
+          <p className="muted small">
+            {t("upload.limit", { mb: server.limits.max_upload_mb, slices: server.limits.max_slices, ttl: server.limits.session_ttl_min })}
+          </p>
+        )}
+        <p className="muted small">{t("upload.privacy")}</p>
       </div>
     </section>
   );

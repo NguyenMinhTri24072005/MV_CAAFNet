@@ -58,12 +58,12 @@ export function PackageDownload({ className }: { className?: string }) {
             </p>
           )}
           {progress && (
-            <div aria-live="polite">
+            <div className="upload-progress-box" aria-live="polite">
               <progress value={progress.loaded} max={progress.total ?? undefined} data-testid="package-progress" />
               <p>{t("export.downloading", { loaded: fmtBytes(progress.loaded), total: progress.total ? fmtBytes(progress.total) : "?" })}</p>
             </div>
           )}
-          <div className="row">
+          <div className="modal-actions">
             {anyDirty && (
               <button type="button" className="btn btn-primary" disabled={busy} data-testid="package-save-download" onClick={() => download(true)}>
                 {t("export.saveThenDownload")}
@@ -72,7 +72,7 @@ export function PackageDownload({ className }: { className?: string }) {
             <button type="button" className={anyDirty ? "btn" : "btn btn-primary"} disabled={busy} data-testid="package-confirm" onClick={() => download(false)}>
               {anyDirty ? t("export.downloadAnyway") : t("dialog.confirm")}
             </button>
-            <button type="button" className="btn" onClick={close}>
+            <button type="button" className="btn btn-ghost" onClick={close}>
               {t("export.cancel")}
             </button>
           </div>

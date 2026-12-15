@@ -54,20 +54,22 @@ function ShellInner({ children }: { children: ReactNode }) {
   return (
     <main className="page page-study">
       <div className="study-bar">
-        <div>
-          <span className="badge" data-testid="study-kind" data-kind={info.kind}>{info.kind === "package" ? t("study.kindPackage") : t("study.kindCt")}</span>{" "}
-          <span className="muted small" data-testid="study-shape">
+        <div className="study-bar-meta">
+          <span className="badge" data-testid="study-kind" data-kind={info.kind}>{info.kind === "package" ? t("study.kindPackage") : t("study.kindCt")}</span>
+          <span className="muted small mono" data-testid="study-shape">
             {t("study.shape", { nz: nz ?? 0, ny: ny ?? 0, nx: nx ?? 0, sz: fmt(sz, 2), sy: fmt(sy, 2), sx: fmt(sx, 2) })}
           </span>
         </div>
-        <nav className="row" aria-label={t("study.results")}>
-          <Link className="btn btn-sm" aria-current={!onResults ? "page" : undefined} href={base}>
-            {t("study.viewer")}
-          </Link>
-          <Link className="btn btn-sm" aria-current={onResults ? "page" : undefined} href={`${base}/results`} data-testid="nav-results">
-            {t("study.results")}
-          </Link>
-          <Link className="btn btn-sm" href="/">
+        <nav className="study-nav" aria-label={t("study.results")}>
+          <div className="seg-tabs">
+            <Link className="btn btn-sm" aria-current={!onResults ? "page" : undefined} href={base}>
+              {t("study.viewer")}
+            </Link>
+            <Link className="btn btn-sm" aria-current={onResults ? "page" : undefined} href={`${base}/results`} data-testid="nav-results">
+              {t("study.results")}
+            </Link>
+          </div>
+          <Link className="btn btn-sm btn-ghost" href="/">
             {t("study.newUpload")}
           </Link>
           <button
@@ -85,10 +87,10 @@ function ShellInner({ children }: { children: ReactNode }) {
         </nav>
       </div>
       {info.domain_warnings && info.domain_warnings.length > 0 && (
-        <p className="warn-text" data-testid="domain-warnings">{t("study.domainWarnings", { list: info.domain_warnings.join(", ") })}</p>
+        <p className="warn-banner" data-testid="domain-warnings">{t("study.domainWarnings", { list: info.domain_warnings.join(", ") })}</p>
       )}
       {warnings.length > 0 && (
-        <p className="warn-text" role="status" data-testid="package-warnings">{t("study.warnings", { list: warnings.join(", ") })}</p>
+        <p className="warn-banner" role="status" data-testid="package-warnings">{t("study.warnings", { list: warnings.join(", ") })}</p>
       )}
       <SessionWarning />
       <NoticeBar />

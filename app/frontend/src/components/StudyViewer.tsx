@@ -188,6 +188,7 @@ export function StudyViewer() {
   return (
     <div className="workspace">
       <aside className="toolbar" aria-label={t("tool.group")}>
+        <div className="section-label">{t("tool.group")}</div>
         <div role="toolbar" aria-label={t("tool.group")} className="tool-buttons">
           {TOOLS.map((x) => (
             <button
@@ -199,11 +200,12 @@ export function StudyViewer() {
               title={`${t(x.key)} (${x.hot})`}
               onClick={() => setTool(x.id)}
             >
-              {t(x.key)} <kbd>{x.hot}</kbd>
+              <span>{t(x.key)}</span>
+              <kbd>{x.hot}</kbd>
             </button>
           ))}
         </div>
-        <p className="muted small" data-testid="tool-hint">{hint}</p>
+        <p className="tool-hint-box" data-testid="tool-hint">{hint}</p>
 
         {tool === "click" && (
           <fieldset className="opts">
@@ -216,10 +218,16 @@ export function StudyViewer() {
                 </option>
               ))}
             </select>
-            <div className="row small">
-              <span>{t("seg.zRange")}:</span>
-              <input type="number" aria-label={t("seg.zFrom")} placeholder={t("seg.zFrom")} min={0} max={total - 1} value={zFrom} onChange={(e) => setZFrom(e.target.value)} className="num" />
-              <input type="number" aria-label={t("seg.zTo")} placeholder={t("seg.zTo")} min={0} max={total - 1} value={zTo} onChange={(e) => setZTo(e.target.value)} className="num" />
+            <span className="muted small">{t("seg.zRange")}</span>
+            <div className="num-pair">
+              <label>
+                {t("seg.zFrom")}
+                <input type="number" aria-label={t("seg.zFrom")} placeholder={t("seg.zFrom")} min={0} max={total - 1} value={zFrom} onChange={(e) => setZFrom(e.target.value)} className="num" />
+              </label>
+              <label>
+                {t("seg.zTo")}
+                <input type="number" aria-label={t("seg.zTo")} placeholder={t("seg.zTo")} min={0} max={total - 1} value={zTo} onChange={(e) => setZTo(e.target.value)} className="num" />
+              </label>
             </div>
           </fieldset>
         )}
@@ -227,7 +235,7 @@ export function StudyViewer() {
         {brushTool && (
           <fieldset className="opts" data-testid="brush-options">
             <legend>{t("brush.radius")}</legend>
-            <div className="row">
+            <div className="num-pair">
               <input
                 type="number"
                 aria-label={t("brush.radius")}
@@ -248,13 +256,13 @@ export function StudyViewer() {
               {t("brush.clamp")}
             </label>
             {clamp.enabled && (
-              <div className="row small">
+              <div className="num-pair">
                 <label>
-                  {t("brush.lo")}{" "}
+                  {t("brush.lo")}
                   <input type="number" data-testid="clamp-lo" className="num" value={clamp.lo ?? ""} onChange={(e) => setClamp((c) => ({ ...c, lo: e.target.value === "" ? null : Number(e.target.value) }))} />
                 </label>
                 <label>
-                  {t("brush.hi")}{" "}
+                  {t("brush.hi")}
                   <input type="number" data-testid="clamp-hi" className="num" value={clamp.hi ?? ""} onChange={(e) => setClamp((c) => ({ ...c, hi: e.target.value === "" ? null : Number(e.target.value) }))} />
                 </label>
               </div>
@@ -279,17 +287,18 @@ export function StudyViewer() {
           </fieldset>
         )}
 
-        <div className="row">
-          <button type="button" className="btn" data-testid="undo" disabled={!editor?.canUndo} onClick={undo} title="Ctrl+Z">
+        <hr />
+        <div className="history-row">
+          <button type="button" className="btn btn-sm" data-testid="undo" disabled={!editor?.canUndo} onClick={undo} title="Ctrl+Z">
             {t("edit.undo")}
           </button>
-          <button type="button" className="btn" data-testid="redo" disabled={!editor?.canRedo} onClick={redo} title="Ctrl+Y">
+          <button type="button" className="btn btn-sm" data-testid="redo" disabled={!editor?.canRedo} onClick={redo} title="Ctrl+Y">
             {t("edit.redo")}
           </button>
         </div>
         <button
           type="button"
-          className="btn"
+          className="btn btn-sm btn-block"
           data-testid="clear-slice"
           disabled={!editor || editor.count(z) === 0}
           onClick={() => {
@@ -299,44 +308,46 @@ export function StudyViewer() {
           {t("edit.clearSlice")}
         </button>
         <p className="muted small">{t("edit.historyHint", { n: 100 })}</p>
-        {selected && changed > 0 && <p className="muted small" data-testid="changed-slices">{t("edit.changedSlices", { n: changed })}</p>}
+        {selected && changed > 0 && <p className="muted small mono" data-testid="changed-slices">{t("edit.changedSlices", { n: changed })}</p>}
         <span className="visually-hidden" aria-live="polite">{touchedSlices}</span>
       </aside>
 
       <section className="stage" aria-label={t("study.viewer")}>
         <div className="stage-bar">
-          <div className="row" role="group" aria-label={t("viewer.window")}>
-            {(["lung", "mediastinum", "custom"] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                className="btn btn-sm"
-                aria-pressed={win.preset === p}
-                data-testid={`window-${p}`}
-                onClick={() => setWin(p === "custom" ? { preset: "custom", wl: win.wl, ww: win.ww } : presetWindow(p))}
-              >
-                {t(`viewer.${p}`)}
-              </button>
-            ))}
+          <div className="control-group">
+            <div className="seg-group" role="group" aria-label={t("viewer.window")}>
+              {(["lung", "mediastinum", "custom"] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  className="btn btn-sm"
+                  aria-pressed={win.preset === p}
+                  data-testid={`window-${p}`}
+                  onClick={() => setWin(p === "custom" ? { preset: "custom", wl: win.wl, ww: win.ww } : presetWindow(p))}
+                >
+                  {t(`viewer.${p}`)}
+                </button>
+              ))}
+            </div>
             {win.preset === "custom" && (
               <>
-                <label className="small">
+                <label className="small muted">
                   {t("viewer.wl")} <input type="number" className="num" value={win.wl} onChange={(e) => setWin({ ...win, wl: Number(e.target.value) })} />
                 </label>
-                <label className="small">
+                <label className="small muted">
                   {t("viewer.ww")} <input type="number" className="num" min={1} value={win.ww} onChange={(e) => setWin({ ...win, ww: Number(e.target.value) })} />
                 </label>
               </>
             )}
           </div>
-          <div className="row">
-            <button type="button" className="btn btn-sm" onClick={() => canvasHandle.current?.zoomBy(1.25)} aria-label={t("viewer.zoomIn")}>+</button>
+          <div className="seg-group">
             <button type="button" className="btn btn-sm" onClick={() => canvasHandle.current?.zoomBy(0.8)} aria-label={t("viewer.zoomOut")}>−</button>
             <button type="button" className="btn btn-sm" onClick={() => canvasHandle.current?.fit()}>{t("viewer.fit")}</button>
+            <button type="button" className="btn btn-sm" onClick={() => canvasHandle.current?.zoomBy(1.25)} aria-label={t("viewer.zoomIn")}>+</button>
           </div>
-          <div className="row small">
-            <label>
-              {t("viewer.opacity")}{" "}
+          <div className="control-group small">
+            <label className="opacity-control">
+              <span>{t("viewer.opacity")}</span>
               <input type="range" min={0.1} max={1} step={0.05} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} />
             </label>
             <label className="check"><input type="checkbox" checked={showFill} onChange={(e) => setShowFill(e.target.checked)} />{t("viewer.showFill")}</label>

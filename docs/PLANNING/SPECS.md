@@ -4,9 +4,9 @@
 |---|---|
 | Bài báo gốc | *CAAF-ResUNet: Adaptive Attention Fusion with Boundary-Aware Loss for Lung Nodule Segmentation*, Medicina 2025, 61, 1126 |
 | Bài báo tiền nhiệm đối chiếu | *ResUNet Model Enhanced with Multiple Attention Mechanisms for Effective Pulmonary Nodule Segmentation in CT Images* (Lai, Le, Nguyen — VNU J. Sci. 2025, 41(1), 1–29, Tài liệu tham khảo [12]) |
-| Nguồn tham khảo nội bộ | `docs/PDF/medicina-61-01126.pdf`, `docs/MARKDOWN/caaf_resunet_markdown/paper.md`, `caaf_unet_architecture.md`, `configs/paths.yaml` |
-| Lộ trình & Sổ điểm mù | `docs/PLANNING/PLAN.md` (**v3.3** — kèm Checklist `[ ]`/`[x]` do Model Review ký nhận, 12 Prompt chuẩn & phân vai `Gemini 4` / `Claude 5.5`) & `docs/PLANNING/OPEN_ISSUES.md` (**v3.0**, gồm `A*–G*` và **`N1–N9`**) |
-| Phiên bản | **v3.10 — 2026-12-09**: mã frontend Phase 12 (`app/frontend`, Next.js 16 App Router + TypeScript + pnpm): trình xem canvas, bộ công cụ chỉnh sửa, mở lại gói, nút nạp mặt nạ NIfTI rời (`segmentations/import`), i18n vi/en, client sinh từ `openapi.json`; 68 test vitest + 2 kịch bản Playwright §13.3 (4 test: kịch bản 1 × DICOM zip / NIfTI / MHD; chạy cục bộ với backend thử `tests/e2e/serve_backend.py`); sửa lỗi backend các endpoint nhị phân (`slices/{z}`, `slices/{z}/hu`, `export`, `export-package`) trả thân rỗng qua uvicorn do chép `content-length: 0` của `Response()` tạm. **v3.9 — 2026-12-09**: mã backend Phase 12 (`12.1`, `12.5`, `12.6` phía server): `app/backend/caafseg_api` (FastAPI, Pydantic v2, pydantic-settings, phiên trên đĩa + TTL trượt + `MAX_SESSIONS`, log JSON không PHI, `/metrics`), `caafseg.edit`, `caafseg.package`, `caafseg.nifti` (hàm ghi NIfTI duy nhất); chốt định dạng RLE, thêm `GET /api/v1/studies/{id}` (thông tin ca + gia hạn phiên) và header `X-Session-Expires-At` ở §12.2; `openapi.json` xuất tại `app/backend/`; Phụ lục C ghi các test P12 backend đã có. **v3.8 — 2026-12-09**: cổng parity của `src.export_bundle` (§11.2) nới `max|Δprob|` từ `1e-4` lên `1e-3`, giữ ≥ 99,99% pixel nhị phân trùng (`OPEN_ISSUES` Y20); Phụ lục A/B/C cập nhật cho mã Phase 11 (`src.export_bundle`, `caafseg.eval.click_eval`, notebook 13 và 20). **v3.7 — 2026-12-08**: mở rộng sản phẩm thành **công cụ phân đoạn & chỉnh sửa mặt nạ bảo toàn hình học** — 3 nguồn gốc mặt nạ (`ai`, `ai_edited`, `manual`), bộ công cụ vẽ (Brush/Eraser/Polygon, Undo/Redo), module số đo `caafseg.measure`, **gói kết quả CT + SEG** (`export-package` / `import-package`, `package.json` v1, `SHA256SUMS`) mở lại được trong 1 bước, nạp mặt nạ NIfTI rời; thêm `M9` (ký số gói) vào chặng C; điểm mù `Y13–Y18`. **v3.6 — 2026-12-08**: chia Phase 11–14 thành **3 chặng** — A (bản chạy được cục bộ + đánh giá lâm sàng, bắt buộc), B (triển khai từ GHCR + vòng đời mô hình, bắt buộc), C (mở rộng tùy chọn, không chặn cổng); tách cổng `CP-13` thành `CP-13A` / `CP-13B`. **v3.5 — 2026-12-08**: sửa Phase 11–14 theo phản biện của `Gemini 4 Neon` — backend 1 tiến trình (`uvicorn --workers 1`), `model-validate.yml` tách `https://` / `file://` và báo cáo thăng hạng lưu trong git, suy luận theo lô có trần RAM do attention N² của PAM, timeout proxy, chỉ xuất bundle cho danh sách rút gọn sau `CP-10`, thêm endpoint `reload-registry` vào bảng API. **v3.4 — 2026-12-08**: thêm **Phase 11–14** (lõi suy luận + model bundle + đánh giá click end-to-end, ứng dụng FastAPI + Next.js, DevOps Docker/compose/GitHub Actions/GHCR, vòng đời cập nhật mô hình; điểm mù `Y1–Y12` ở `OPEN_ISSUES.md` Mục I4). **v3.3 — 2026-12-08**: thêm **Phase 10 — Kiểm định lâm sàng ngoại viện trên NSCLC-Radiogenomics** (chỉ suy luận, không huấn luyện lại; tiêu chí chọn ca chốt trước khi chạy mô hình; điểm mù `X1–X8` trong `OPEN_ISSUES.md` Mục I3) và các dòng tương ứng ở Phụ lục A, C. **v3.2 — 2026-11-30** (chuẩn hóa trình quản lý môi trường **`uv 0.13.9`** trên Local SSD `E:`; cập nhật kiến trúc Hybrid HDD `D:` (>270 GB trống) → SSD `E:` (>70 GB trống, tổng đỉnh dự án ~4,4 GB) + Colab GPU `L4/T4`, chuẩn hóa `tqdm + ETA`, lấp đầy 9 điểm mù `N1–N9`, bổ sung `caaf_dice.yaml`, quy trình kiểm định chéo `Claude Opus 5.5 / Claude Sonnet 5.5 / Gemini 4 Carbon / Gemini 4 Neon / Gemini 4 Hydrogen / Sinh viên`) |
+| Nguồn tham khảo nội bộ | `docs/PDF/medicina-61-01126.pdf`, `docs/MARKDOWN/caaf_resunet_markdown/paper.md`, `caaf_unet_architecture.md`, `docs/PDF/2104.05215v2.pdf` (*SCPM-Net*, *Med. Image Anal.* 2022), `configs/paths.yaml` |
+| Lộ trình & Sổ điểm mù | `docs/PLANNING/PLAN.md` (**v3.9** — kèm Checklist `[ ]`/`[x]` do Model Review ký nhận, bộ Prompt chuẩn & phân vai Worker `Claude Opus 5.5` / Reviewer `Gemini 4`) & `docs/PLANNING/OPEN_ISSUES.md` (**v3.7**, gồm `A*–G*`, `N1–N9`, `X1–X8`, `Y1–Y20` và **`Z1–Z12`**) |
+| Phiên bản | **v3.11 — 2026-12-15**: thêm **Phase 15–18 (Chặng D) — Phát hiện nốt phổi tự động 3D (`SCPM-Net`) & Ghép nối 2 giai đoạn (`Detector → CAAF-ResUNet`)**: tiền xử lý 3D `1×1×1 mm³` + hộp bao phổi bảo toàn u sát màng phổi (`Z3, Z4`) + ánh xạ khứ hồi tọa độ 4 tầng (`Z8`) + khóa split 0% rò rỉ (`Z2`), mạng Baseline `SCPM-Net` cấu hình sâu qua YAML (`GroupNorm`, Top-$K=7$ Center-Points Matching, OHEM, Focal/Re-Focal, $L_{SIoU++}$ tách 3 miền hình cầu an toàn `fp32` `Z1, Z5, Z6`), xuất ONNX bundle + `registry_detect.yaml` tách biệt (`Z7, Z9`), tích hợp nút **"Quét gợi ý nốt (AI)"** 2 bước có bác sĩ duyệt (`Z10, Z11`), bộ đánh giá chuẩn hóa ghép nối `Auto Top-1` / `Assisted Top-K` (`Z12`), và quy trình cải tiến từng khối + thay nóng mô hình vào ứng dụng; bổ sung đầy đủ ma trận kiểm thử Phase 15–18 vào Phụ lục A, B, C. **v3.10 — 2026-12-09**: mã frontend Phase 12 (`app/frontend`, Next.js 16 App Router + TypeScript + pnpm): trình xem canvas, bộ công cụ chỉnh sửa, mở lại gói, nút nạp mặt nạ NIfTI rời (`segmentations/import`), i18n vi/en, client sinh từ `openapi.json`; 68 test vitest + 2 kịch bản Playwright §13.3 (4 test: kịch bản 1 × DICOM zip / NIfTI / MHD; chạy cục bộ với backend thử `tests/e2e/serve_backend.py`); sửa lỗi backend các endpoint nhị phân (`slices/{z}`, `slices/{z}/hu`, `export`, `export-package`) trả thân rỗng qua uvicorn do chép `content-length: 0` của `Response()` tạm. **v3.9 — 2026-12-09**: mã backend Phase 12 (`12.1`, `12.5`, `12.6` phía server): `app/backend/caafseg_api` (FastAPI, Pydantic v2, pydantic-settings, phiên trên đĩa + TTL trượt + `MAX_SESSIONS`, log JSON không PHI, `/metrics`), `caafseg.edit`, `caafseg.package`, `caafseg.nifti` (hàm ghi NIfTI duy nhất); chốt định dạng RLE, thêm `GET /api/v1/studies/{id}` (thông tin ca + gia hạn phiên) và header `X-Session-Expires-At` ở §12.2; `openapi.json` xuất tại `app/backend/`; Phụ lục C ghi các test P12 backend đã có. **v3.8 — 2026-12-09**: cổng parity của `src.export_bundle` (§11.2) nới `max|Δprob|` từ `1e-4` lên `1e-3`, giữ ≥ 99,99% pixel nhị phân trùng (`OPEN_ISSUES` Y20); Phụ lục A/B/C cập nhật cho mã Phase 11 (`src.export_bundle`, `caafseg.eval.click_eval`, notebook 13 và 20). **v3.7 — 2026-12-08**: mở rộng sản phẩm thành **công cụ phân đoạn & chỉnh sửa mặt nạ bảo toàn hình học** — 3 nguồn gốc mặt nạ (`ai`, `ai_edited`, `manual`), bộ công cụ vẽ (Brush/Eraser/Polygon, Undo/Redo), module số đo `caafseg.measure`, **gói kết quả CT + SEG** (`export-package` / `import-package`, `package.json` v1, `SHA256SUMS`) mở lại được trong 1 bước, nạp mặt nạ NIfTI rời; thêm `M9` (ký số gói) vào chặng C; điểm mù `Y13–Y18`. **v3.6 — 2026-12-08**: chia Phase 11–14 thành **3 chặng** — A (bản chạy được cục bộ + đánh giá lâm sàng, bắt buộc), B (triển khai từ GHCR + vòng đời mô hình, bắt buộc), C (mở rộng tùy chọn, không chặn cổng); tách cổng `CP-13` thành `CP-13A` / `CP-13B`. **v3.5 — 2026-12-08**: sửa Phase 11–14 theo phản biện của `Gemini 4 Neon` — backend 1 tiến trình (`uvicorn --workers 1`), `model-validate.yml` tách `https://` / `file://` và báo cáo thăng hạng lưu trong git, suy luận theo lô có trần RAM do attention N² của PAM, timeout proxy, chỉ xuất bundle cho danh sách rút gọn sau `CP-10`, thêm endpoint `reload-registry` vào bảng API. **v3.4 — 2026-12-08**: thêm **Phase 11–14** (lõi suy luận + model bundle + đánh giá click end-to-end, ứng dụng FastAPI + Next.js, DevOps Docker/compose/GitHub Actions/GHCR, vòng đời cập nhật mô hình; điểm mù `Y1–Y12` ở `OPEN_ISSUES.md` Mục I4). **v3.3 — 2026-12-08**: thêm **Phase 10 — Kiểm định lâm sàng ngoại viện trên NSCLC-Radiogenomics** (chỉ suy luận, không huấn luyện lại; tiêu chí chọn ca chốt trước khi chạy mô hình; điểm mù `X1–X8` trong `OPEN_ISSUES.md` Mục I3) và các dòng tương ứng ở Phụ lục A, C. **v3.2 — 2026-11-30** (chuẩn hóa trình quản lý môi trường **`uv 0.13.9`** trên Local SSD `E:`; cập nhật kiến trúc Hybrid HDD `D:` (>270 GB trống) → SSD `E:` (>70 GB trống, tổng đỉnh dự án ~4,4 GB) + Colab GPU `L4/T4`, chuẩn hóa `tqdm + ETA`, lấp đầy 9 điểm mù `N1–N9`, bổ sung `caaf_dice.yaml`, quy trình kiểm định chéo `Claude Opus 5.5 / Claude Sonnet 5.5 / Gemini 4 Carbon / Gemini 4 Neon / Gemini 4 Hydrogen / Sinh viên`) |
 
 ## Ký hiệu nguồn gốc thông số & Quy ước trục
 
@@ -769,7 +769,161 @@ Trường `origin` của phân đoạn là **nguồn gốc mặt nạ**; tọa �
 
 - Dùng lại NSCLC làm tiêu chí cho nhiều mô hình liên tiếp sẽ dần **khớp quá mức vào chính tập này**; cần bổ sung tập ngoại viện thứ hai (chưa từng dùng để chọn mô hình) trước khi công bố con số hiệu năng của mô hình mới.
 - Dữ liệu người dùng tải lên **không** được tự động dùng để huấn luyện lại (không lưu, không có nhãn, vấn đề đồng thuận).
-- Mô hình hiện không tự phát hiện nốt; một mô hình detector là hướng mở rộng riêng.
+- Mô hình phân đoạn `CAAF-ResUNet` không tự phát hiện nốt; để hỗ trợ bác sĩ không phải dò chấm tay từng lát trên toàn khối CT, dự án mở rộng module phát hiện tự động 3D độc lập tại **Phase 15–18 (Chặng D)** ngay dưới đây.
+
+---
+
+## Phase 15–18 (Chặng D) — Phát hiện Nốt phổi Tự động 3D (`SCPM-Net`) & Ghép nối 2 Giai đoạn (`Detector → CAAF-ResUNet`)
+
+> **Tài liệu gốc**: *SCPM-Net: An Anchor-Free 3D Lung Nodule Detection Network using Sphere Representation and Center Points Matching* (`docs/PDF/2104.05215v2.pdf`, Luo, Song, Wang et al., *Medical Image Analysis* 2022). Điểm mù kỹ thuật & quyết định thiết kế: `OPEN_ISSUES.md` Mục I5 (`Z1–Z12`).
+>
+> **Triết lý triển khai 4 bước (MLOps-first)**:
+> 1. **Phase 15 (`CP-15`)**: Tiền xử lý thể tích 3D sạch 0% rò rỉ + huấn luyện **mạng Baseline `SCPM-Net` (`v1.0.0`)** gọn nhẹ + xuất ONNX bundle chạy tốt trên CPU 4 luồng.
+> 2. **Phase 16 (`CP-16`)**: Tích hợp ngay Baseline `v1.0.0` vào `app/backend` và `app/frontend` (nút **"Quét gợi ý nốt (AI)"** 2 bước có bác sĩ duyệt → truyền tọa độ `(z, y, x)` sang `CAAF-ResUNet`).
+> 3. **Phase 17 (`CP-17`)**: Xây dựng **bộ đánh giá chuẩn hóa ghép nối 2 mô hình (`e2e_eval.py`)** chạy trực tiếp trên 2 ONNX bundle và chốt bảng số liệu mốc Baseline `v1.0.0` (đối chiếu với `click_eval.md` của Phase 11.5).
+> 4. **Phase 18 (`CP-18`)**: Cải tiến từng khối của `SCPM-Net` có kiểm soát (SE-3D + Coordinate Maps + Re-Focal + 2-level Head + $L_{SIoU++}$ + Aug 3D), chứng minh vượt Baseline bằng chính bộ thước đo Phase 17 và **thay nóng (`hot-swap`)** vào ứng dụng qua `registry_detect.yaml` mà không sửa code UI hay build lại Docker.
+>
+> **Ranh giới bất khả xâm phạm**: Tuyệt đối **không sửa** bất kỳ tệp nào thuộc code freeze `v3.3-phase8-freeze` (`src/models/`, `src/losses/`, `src/data/{ct_utils,preprocess_lidc,preprocess_luna16,pack_h5,dataset}.py`, `src/train.py`, `src/evaluate.py`, `src/metrics.py`, `configs/*.yaml` gốc) và không ghi đè bất kỳ kết quả nào của `CP-9`, `CP-10`, `CP-11`. Toàn bộ mã nghiên cứu mới đặt trong `src/detect/` và `configs/detect/`. Mọi thay đổi/bổ sung bắt buộc đi kèm kiểm thử tự động đầy đủ (Phụ lục C).
+
+### Phase 15 — Dữ liệu 3D & Mạng Baseline `SCPM-Net` (`v1.0.0`)
+
+#### 15.1 Tiền xử lý thể tích 3D, Hộp bao phổi & Chia tập 0% rò rỉ (`src/detect/coords_3d.py`, `src/detect/preprocess_3d.py`)
+
+- **Một nguồn sự thật cho hình học 3D (`src/detect/coords_3d.py` — thuần Python/NumPy/SimpleITK/SciPy, không import `torch`)**: dùng chung cho cả tiền xử lý huấn luyện và `app/backend/caafseg/detect.py` khi phục vụ (`Z8`):
+  1. Đọc CT và ép về hướng chuẩn **`LPS`** (direction đơn vị, trục mảng `(Z, Y, X)`, tọa độ thế giới giữ nguyên — gọi/tương thích 100% quy ước `caafseg.io`).
+  2. **Resample đẳng hướng `[P]`**: nội suy tuyến tính `SimpleITK.ResampleImageFilter` về spacing **`1.0 × 1.0 × 1.0 mm³`** (giữ nguyên `Origin` tại tâm voxel `[0, 0, 0]`, giá trị đệm ngoài biên `-1000 HU`).
+  3. **Hộp bao chữ nhật 3D hai lá phổi bảo toàn u sát màng phổi (`Z4`)**: tách vùng khí nội cơ thể (`-1000 < HU < -320`, loại thành phần khí nối thông biên ảnh, đóng hình thái học 3D) → lấy hộp bao `[z0:z1, y0:y1, x0:x1]` mở rộng lề an toàn **`margin_mm = 20.0`** mỗi phía (kẹp trong biên ảnh; fallback toàn khối kèm cờ `lung_crop_fallback` nếu thể tích khí < 0,3 lít). **Không xóa (zero-out) mô mềm bên trong hộp bao** để giữ nguyên 100% nốt dính thành ngực / trung thất.
+  4. **Cửa sổ HU vật lý & nén `uint8` (`Z3`) `[A]`**: áp `floor_hu(-1000)` và cửa sổ cố định **`[-1000, 400] HU` → `[0, 255]` (`uint8`)**, lưu tệp `<scan_id>.npz` nén gồm `vol_u8`, `orig_shape_zyx`, `orig_spacing_zyx`, `resampled_shape_zyx`, `crop_zyx` (`[z0, z1, y0, y1, x0, x1]`). Tổng dung lượng 888 scan LUNA16 + 66 scan NSCLC ≈ **6–9 GB**.
+  5. **Biến đổi tọa độ thuận/nghịch chính xác (`Z8`)**: hàm `world_to_crop1mm`, `orig_voxel_to_crop1mm`, `crop1mm_to_orig_voxel` và `grid_to_crop1mm` tính theo đúng tâm vật lý ITK; khứ hồi đạt sai số **`< 1e-5 mm`**.
+- **Chia tập & Nhãn (`data/splits/detect_luna16.json`, `targets.csv`, `ignored.csv` — `Z2`)**:
+  - Giữ nguyên **100% bệnh nhân `val` và `test`** từ `data/splits/luna16.json` (đã đóng băng ở Phase 5) để **0% bệnh nhân `val`/`test` của `CAAF-ResUNet` lọt vào tập `train` của Detector**. Các scan LUNA16 âm tính (không có nốt trong `annotations.csv`) được chia vào `train`/`val`/`test` theo `patient_id` (seed `42`) và khóa SHA-256 trong `manifest.json`.
+  - Nhãn dương (`targets.csv`): từ `LUNA16/annotations.csv` (1.186 nốt, bán kính $r^* = d_{\text{mm}} / 2$) và từ mặt nạ SEG thật của 66 BN `NSCLC-Radiogenomics` (chỉ có tập `test`, tâm 3D + bán kính cầu/đường kính 2D lớn nhất).
+  - Nhãn bỏ qua (`ignored.csv`): từ `LUNA16/annotations_excluded.csv` (không phạt FP, không thưởng TP — đúng giao thức LUNA16).
+- **4 kiểm tra bắt buộc sau `15.1` (ghi vào `preprocess_3d_summary.json` + vẽ QC ≥ 10 ca trong `reports/detect/qc/`)**:
+  1. Đủ `888/888` scan LUNA16 (`1.186/1.186` nốt dương) và `66/66` ca NSCLC; `0` lỗi đọc ảnh.
+  2. **100% nốt dương** (`1.186` LUNA16 + `66` NSCLC) nằm trọn trong hộp bao phổi với khoảng cách từ tâm nốt tới biên hộp bao `≥ r* + 8 mm` (`0` nốt bị cắt cụt bởi hộp bao).
+  3. Sai số khứ hồi tọa độ tâm `orig → crop_1mm → orig` `< 1e-5 mm`; vẽ chồng vòng tròn $(c^*, r^*)$ lên 3 mặt cắt trực giao (axial, coronal, sagittal) của ≥ 10 ca (gồm nốt 3 mm nhỏ nhất, u 29 mm lớn nhất, nốt sát màng phổi, ca nằm sấp Prone) khớp đúng tổn thương.
+  4. **0 trùng `patient_id` / `series_uid`** giữa `train` của `detect_luna16.json` với `val`/`test` của cả `luna16.json`, `lidc.json` và `nsclc_selected.csv`.
+
+#### 15.2 Kiến trúc `SCPM-Net` Cấu hình sâu từng khối (`src/detect/model.py`, `configs/detect/*.yaml`)
+
+Mọi thành phần kiến trúc đều điều khiển được qua file cấu hình YAML (`Z5`) mà không phải sửa code khi làm Ablation ở Phase 18:
+
+- **Đầu vào**: khối 3D `x` kích thước `[B, C_in, 96, 96, 96]` `float32` (`vol_u8 / 255.0 ∈ [0, 1]`), trong đó `C_in = 1` khi `coord_maps: false` (Baseline) hoặc `C_in = 4` khi `coord_maps: true` (ghép thêm 3 kênh tọa độ tương đối `(z_rel, y_rel, x_rel) ∈ [0, 1]` tính trong hệ quy chiếu hộp bao phổi `[P, Z5]`).
+- **Backbone Encoder 3D (4 tầng)**:
+  - Danh sách kênh `channels: [C1, C2, C3, C4]` (Baseline `scpm_baseline.yaml`: **`[16, 32, 64, 128]`**; bản đầy đủ Phase 18: **`[24, 48, 96, 192]`**).
+  - Mỗi tầng gồm 2 khối `ResBlock3D` (`Conv3d 3×3×3` + **`GroupNorm(8, C)`** + `SiLU/ReLU`, nhánh tắt `1×1×1` khi đổi số kênh); giảm mẫu giữa các tầng bằng `MaxPool3d(2)` → kích thước không gian `96³ → 48³ → 24³ → 12³` (tùy chọn tầng thứ 5 `6³` hoặc **Dilated Fusion Block** ba nhánh `dilation ∈ {1, 2, 3}` cộng gộp tại đáy encoder `[P]` khi `dilated_fusion: true`).
+  - Khi `coord_maps: true`, 3 kênh tọa độ được `AvgPool3d` xuống đúng kích thước từng tầng rồi ghép (`concat`) trước khối chú ý; khi `se_3d: true`, gắn khối **3D Squeeze-and-Excitation** (`reduction = 4`) ở cuối mỗi tầng `[P]`.
+- **Decoder 3D & Đầu dự đoán Anchor-Free (`stride = 4`, tùy chọn 2 mức `stride ∈ {4, 2}`)**:
+  - Khôi phục độ phân giải bằng `ConvTranspose3d(kernel=2, stride=2)` (hoặc `Upsample(trilinear) + Conv3d 3×3×3`) ghép skip-connection từ encoder → đặc trưng $F_4$ kích thước `[B, C3, 24, 24, 24]` (bước lưới $R = 4\text{ mm}$); khi `two_level_head: true` (`CPM-Net1 + CPM-Net2` `[P]`), giải mã thêm một bậc lên $F_2$ kích thước `[B, C2, 48, 48, 48]` ($R = 2\text{ mm}$).
+  - Tại mỗi mức đầu ra được bật, 3 nhánh đầu dự đoán độc lập (`Conv3d 3×3×3 → GroupNorm → SiLU → Conv3d 1×1×1`) sinh:
+    1. **`M_C`** (`[B, 1, D/R, H/R, W/R]`): xác suất điểm tâm sau `sigmoid` (khởi tạo bias lớp cuối `= -2.19` để xác suất ban đầu $\approx 0{,}1$, chống bùng nổ loss đầu epoch 1).
+    2. **`M_R`** (`[B, 1, D/R, H/R, W/R]`): bán kính hình cầu dự đoán (mm), ép dương chặt $r = \mathrm{softplus}(\hat{r}) + 1{,}0$ (`Z1`).
+    3. **`M_O`** (`[B, 3, D/R, H/R, W/R]`): vector độ lệch tâm $(\Delta z, \Delta y, \Delta x)$ tính theo đơn vị bước lưới $R$ (tâm dự đoán trong không gian crop `1 mm` là $((i_z + 0{,}5 + \Delta z)R,\ (i_y + 0{,}5 + \Delta y)R,\ (i_x + 0{,}5 + \Delta x)R)$).
+
+#### 15.3 Gán nhãn Động (*Top-$K$ Center-Points Matching*) & Bộ Hàm Mất mát (`src/detect/losses.py`)
+
+- **Lấy mẫu patch 3D khi huấn luyện (`src/detect/dataset_3d.py`)**: mỗi epoch duyệt mọi scan `train`, cắt patch `96×96×96`: với xác suất `pos_fraction = 0.7` cắt quanh một nốt dương ngẫu nhiên (dịch tâm ngẫu nhiên trong $\pm 28\text{ mm}$ sao cho nốt vẫn nằm trong patch), với `0.3` cắt ngẫu nhiên trong hộp bao phổi (tùy chọn lấy mẫu âm khó từ `candidates_V2.csv` ở Phase 18).
+- **Top-$K$ Center-Points Matching & OHEM (`Z6`) `[P, A]`**:
+  - Với mỗi nốt thật $(c^*, r^*)$ trong patch, chọn đúng **$K = 7$** điểm lưới gần $c^*$ nhất (trong phạm vi $\le \max(r^*, \sqrt{3}R)$) vào tập dương $\mathcal{P}$; các điểm $p \notin \mathcal{P}$ có $d(p, c^*) \le \max(r^*, 1{,}5 R)$ hoặc nằm trong vùng `ignored.csv` đưa vào tập bỏ qua $\mathcal{I}$; các điểm còn lại được OHEM sắp giảm theo loss phân loại để giữ đúng $N = \min(|\mathcal{N}_{\text{cand}}|, n \cdot \max(|\mathcal{P}|, 1))$ ($n = 100$) điểm âm khó nhất vào $\mathcal{N}'$.
+- **Tổng hợp hàm mất mát (Eq. 16–20 bài báo + hiệu chỉnh an toàn `Z1`)**:
+  $$\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{cls}} + \mathbb{I}[|\mathcal{P}| > 0] \cdot \left( \mathcal{L}_{\text{radius}} + \mathcal{L}_{\text{offset}} + \lambda_s \mathcal{L}_{SIoU++} \right)$$
+  - `cls_loss_mode ∈ {"focal", "refocal"}`: Baseline dùng `focal` chuẩn ($\alpha = 0{,}375, \gamma = 2$); bản nâng cấp dùng `refocal` (Eq. 16–17: nhân trọng số $w = 4$ cho điểm dương khó có $p_j < t = 0{,}9$).
+  - $\mathcal{L}_{\text{radius}}$: `SmoothL1Loss` ($\beta = 1/9$ trên bán kính chuẩn hóa hoặc $\beta = 1{,}0\text{ mm}$); $\mathcal{L}_{\text{offset}}$: chuẩn Euclid $L_2$ trung bình trên $\mathcal{P}$.
+  - $\mathcal{L}_{SIoU++}$ (`Z1` `[F]`): tính hoàn toàn ở `fp32`, tách đủ 3 miền (rời nhau / **lồng nhau** / cắt nhau) và `clamp` đối số `arccos` vào $[-1 + 10^{-5}, 1 - 10^{-5}]$. Baseline Phase 15 đặt $\lambda_s = 0{,}0$; Phase 18 bật $\lambda_s = 2{,}0$.
+
+#### 15.4 Huấn luyện Baseline, Đánh giá FROC/CPM & Xuất Detector Bundle ONNX `v1.0.0`
+
+- **Huấn luyện (`src/detect/train_det.py` + `notebooks/14_colab_train_detect.ipynb`)**: chạy trên **Colab GPU `L4` (Standard RAM)** với AMP, `batch_size = 4`, `grad_accum = 6` (`effective_bs = 24`), `150–170 epochs` (~5–7 giờ, ~10–14 Compute Units), lưu atomic `last.pt` và `best.pt` (theo `val_cpm`), hỗ trợ `--resume`, `--overfit-steps`, `--max-batches` và tự ngắt phiên `_AUTO_DISCONNECT`.
+- **Đánh giá FROC & CPM chuẩn LUNA16 (`src/detect/froc.py`, `src/detect/eval_det.py`)**:
+  - Suy luận toàn khối bằng cửa sổ trượt `96³` trên hộp bao phổi + lấy đỉnh cục bộ `MaxPool3d(3)` + **3D Sphere NMS** (`Z10`).
+  - Quy tắc khớp chuẩn LUNA16 `[P]`: một dự đoán $(\hat{c}, \hat{r}, s)$ trúng nốt thật $(c_{\text{gt}}, r_{\text{gt}})$ nếu $d(\hat{c}, c_{\text{gt}}) \le \max(r_{\text{gt}}, 3{,}0\text{ mm})$; nếu nhiều dự đoán trúng cùng 1 nốt thật thì chỉ ứng viên điểm cao nhất tính là `TP`, các ứng viên còn lại tính là `FP`; ứng viên rơi vào vùng `annotations_excluded.csv` bị bỏ qua (không tính `TP`, không tính `FP`).
+  - Tính đường cong **FROC** và chỉ số **CPM** = trung bình Sensitivity tại đúng 7 mốc `0.125, 0.25, 0.5, 1, 2, 4, 8 FP/scan`, kèm KTC 95% bootstrap theo bệnh nhân (`n_boot = 1000, seed = 2024`), **Recall@Top-K (`K = 1, 3, 5, 10`)** và **Center Error (mm)**.
+- **Xuất Detector Bundle ONNX (`src/detect/export_det_bundle.py`)**:
+  - Thư mục `models/caafdet-<train_ds>-<config>/<X.Y.Z>/` có cùng chuẩn toàn vẹn như §11.1 (`bundle.yaml` với `task: detect`, `interface_version: 1`, `preproc_version: 1`, `in_channels: 1 | 4`, `patch_size_3d: [96, 96, 96]`, `sw_stride_cpu`, `nms_siou_thresh`, `default_score_thresh`; `model.onnx` trục batch động; `weights.pt`; `config_resolved.yaml`; `eval/`; `SHA256SUMS`).
+  - **Cổng parity ONNX ↔ PyTorch**: trên 16 cửa sổ 3D thật (gồm cả cửa sổ có nốt và không nốt), `max |M_C_onnx − M_C_torch| ≤ 1e-3`, `max |M_R_onnx − M_R_torch| ≤ 5e-3` mm và **trùng 100% tập ứng viên Top-5** sau Sphere NMS (lệch tâm `< 0,1 mm`). Không đạt → hủy không ghi bundle.
+  - **Benchmark CPU 4 luồng (`15.4`, `Z7`)**: đo bảng đánh đổi FROC/CPM vs giây/ca và RAM đỉnh cho `sw_stride ∈ {32, 48, 64}` và `batch ∈ {1, 2}` trên máy tham chiếu 4 vCPU; chốt `sw_stride_cpu` (mặc định `64`) và `max_batch` (mặc định `1`) sao cho tổng RAM tiến trình khi nạp đồng thời cả `caafseg` + `caafdet` **≤ 2,2 GB (< 3 GB)**.
+
+---
+
+### Phase 16 — Tích hợp Baseline Detector vào Ứng dụng (`app/backend` + `app/frontend`)
+
+#### 16.1 Lõi suy luận Detector phía phục vụ (`app/backend/caafseg/detect.py` — không phụ thuộc `torch`)
+
+- Gọi lại trực tiếp `src.detect.coords_3d` (`Z8`) để tính hộp bao phổi (`margin = 20 mm`), resample `1 mm³`, chuẩn hóa cửa sổ `[-1000, 400] HU`, cắt lưới cửa sổ trượt `96³` theo `sw_stride_cpu` của bundle, chạy phiên `onnxruntime` CPU dùng lại giữa các request, trích đỉnh cục bộ từng cửa sổ + chạy **3D Sphere NMS** (`Z10`), rồi ánh xạ ngược chính xác từng ứng viên về tọa độ voxel nguyên `(z, y, x)` trên `caafseg.io.Volume` gốc kèm `diameter_mm = 2 * r_mm` và `score`.
+- Quản lý qua **`app/models/registry_detect.yaml`** (`DETECT_REGISTRY_PATH`, `Z9`): cùng quy tắc `SHA256SUMS` và tối đa một `stage: production`. Nếu `registry_detect.yaml` rỗng hoặc chưa có `production`, ứng dụng khởi động bình thường ở chế độ *chỉ phân đoạn thủ công/click* (*graceful degradation*).
+- **Golden test `16.1` (`app/backend/tests/test_golden_detect.py`)**: trên 5 ca LUNA16 (hướng đơn vị) và 5 ca NSCLC đọc từ DICOM/MHD gốc qua `caafseg.io`, danh sách ứng viên Top-5 của `caafseg.detect` khớp đầu ra PyTorch của cùng run (`|Δscore| ≤ 1e-3`, khoảng cách tâm 3D `≤ 0,5 mm`).
+
+#### 16.2 Mở rộng Hợp đồng REST API (`/api/v1`)
+
+| Phương thức | Đường dẫn | Chức năng & Hợp đồng |
+|---|---|---|
+| `GET` | `/api/v1/info` | Bổ sung 2 trường không phá tương thích ngược: `detector_available: bool`, `detector_model: str \| null` (`id@version` của bundle detector `production`). |
+| `GET` | `/api/v1/models` | Trả thêm danh sách `detectors` từ `registry_detect.yaml` (tách rõ với `bundles` phân đoạn). |
+| `POST` | `/api/v1/studies/{id}/detect` | Chạy phát hiện tự động trên ca đang mở; body tùy chọn `{model?, min_score?: 0.35, max_candidates?: 10}`; trả `{detector_model, elapsed_s, candidates: [{cid, zyx: [z, y, x], score, diameter_mm}], flags}` (cờ `lung_crop_fallback`, `out_of_domain:*`); trả `503 detector_unavailable` nếu chưa nạp detector. Gia hạn TTL phiên; log JSON không chứa PHI. |
+| `POST` | `/api/v1/studies/{id}/segmentations` | Mở rộng tương thích ngược: body nhận thêm trường tùy chọn `seed_source?: "manual_click" \| "auto_detect"` (mặc định `"manual_click"`) và `detector_model?: str \| null`; lưu vào bản ghi phân đoạn và `package.json` để truy vết nguồn gốc điểm khởi tạo (`Z11`). |
+| `POST` | `/api/v1/admin/reload-detect-registry` | *(Dùng ở Phase 18.3, cần `ADMIN_TOKEN`)* Kiểm SHA-256 + chạy thử 1 cửa sổ `96³` giả trước khi tráo phiên ONNX Detector; lỗi thì giữ nguyên bundle cũ. |
+
+*(Cập nhật `app/backend/openapi.json` và chạy `pnpm gen:api` để đồng bộ kiểu TypeScript 100%.)*
+
+#### 16.3 Giao diện Web 2 Bước có Bác sĩ Duyệt (`app/frontend`, `Z11`)
+
+- **Nguyên tắc thiết kế thị giác**: tuân thủ nghiêm ngặt hệ thống giao diện workstation nền tối tinh gọn đã chuẩn hóa ở Phase 12 — **không dùng icon nhiều màu sắc hay biểu tượng phức tạp**, chỉ dùng typography rõ ràng, số `tabular-nums`, badge trạng thái phẳng và vòng tròn đánh dấu nét đứt mảnh đơn sắc (`1.5px`) trên canvas.
+- **Luồng tương tác 2 bước**:
+  1. Ở cột phải (hoặc thanh công cụ AI), thêm khối **"Gợi ý nốt tự động (AI)"** gồm nút **`Quét gợi ý nốt`** (`data-testid="detect-run"`, tự disable kèm chú thích khi `detector_available === false`), nút **`Hủy`** khi đang quét (`AbortController`), và thanh lọc ngưỡng tin cậy `min_score` + nút ẩn/hiện vòng tròn gợi ý trên ảnh.
+  2. Khi có kết quả: hiển thị danh sách gọn các ứng viên (`data-testid="detect-item"`): thứ hạng `#1..#K`, lát `z`, đường kính ước lượng (`mm`) và độ tin cậy (`%`). **Chạy quét tự động tuyệt đối không sửa đổi hay làm `dirty` bất kỳ phân đoạn nào đang có**.
+  3. Bấm chọn một dòng gợi ý → trình xem tự nhảy tới lát `z` và tâm ứng viên được đánh dấu bằng vòng tròn nét đứt mảnh trên canvas; bấm nút **`Phân đoạn điểm này`** (`data-testid="detect-segment"`) → gọi `POST .../segmentations` tại `(z, y, x)` với `seed_source: "auto_detect"` và `detector_model` → tạo mặt nạ `CAAF-ResUNet` chuẩn để bác sĩ xem số đo hoặc chỉnh tay bằng Brush/Polygon như bình thường.
+  4. Luôn hiển thị dòng lưu ý cố định bên dưới danh sách gợi ý: *"Gợi ý tự động có thể bỏ sót nốt hoặc báo nhầm mạch máu — không thay thế việc duyệt toàn bộ các lát CT"* (đủ song ngữ `vi`/`en`).
+
+---
+
+### Phase 17 — Bộ Đánh giá Chuẩn hóa Ghép nối 2 Mô hình (`Detector → CAAF-ResUNet`)
+
+#### 17.1 Công cụ Đánh giá Đầu–Cuối (`app/backend/caafseg/eval/e2e_eval.py`)
+
+- Chạy hoàn toàn trong môi trường `app/backend` (**không cần `torch`**), nạp trực tiếp 1 bundle Detector (`caafdet`) và 1 bundle Segmentor (`caafseg`, mặc định `production v1.0.0`) để đo đúng hệ thống phục vụ thật trên tập `test` LUNA16 và **66 BN `NSCLC-Radiogenomics`** (đọc từ DICOM/MHD gốc).
+- **Chấm đồng thời 2 tầng chỉ số (`Z12`)**:
+  1. **Tầng 1 — Hiệu năng Detector độc lập**: đường cong FROC (Sensitivity tại 7 mốc `0.125..8 FP/scan`) và **CPM**, **Recall@Top-K (`K = 1, 3, 5, 10`)**, **Sai số định tâm 3D (`Center Error`, mm)** và sai số bán kính (mm) trên các nốt phát hiện trúng, thời gian `detect` trung bình & `p95` (giây/ca).
+  2. **Tầng 2 — Hiệu năng Ghép nối `Detector → CAAF-ResUNet`** theo 2 giao thức khóa cứng trước khi chạy (`Z12`):
+     - **`Auto Top-1`** *(tự động hoàn toàn)*: truyền ứng viên có `score` cao nhất của ca vào `caafseg.segment`.
+     - **`Assisted Top-K` (`K = 3` và `K = 5`)** *(mô phỏng bác sĩ chọn từ 3 hoặc 5 gợi ý đầu trên UI)*: nếu trong Top-$K$ có ít nhất 1 ứng viên rơi trúng khối u mục tiêu ($d(\hat{c}, c_{\text{gt}}) \le \max(r_{\text{gt}}, 3{,}0\text{ mm})$), truyền ứng viên trúng có `score` cao nhất vào `caafseg.segment`; nếu không có ứng viên nào trúng → ca đó ghi nhận **`Miss` (`Dice 3D = 0`)**.
+     - Với mỗi giao thức, báo cáo: **Tỷ lệ bỏ sót (`Miss rate`, %)**, **Dice 3D toàn tập** (66 BN, ca trượt = 0), **Dice 3D có điều kiện trên các ca trúng**, sai số thể tích & đường kính 2D, và tổng thời gian `detect + segment` (giây/ca), kèm KTC 95% bootstrap theo bệnh nhân (`n_boot = 10000, seed = 2024`).
+
+#### 17.2 Báo cáo Mốc chuẩn Baseline & Phân rã Nguồn Sai số (`reports/detect/e2e_baseline_v1.0.0.md`)
+
+- Đặt bảng ghép nối `e2e_baseline_v1.0.0.md` cạnh bảng `reports/external/click_eval.md` (`jitter = 0 px`: Dice 3D = `71,4%`, `failure = 0,0%`) trên cùng 66 BN NSCLC để **tách định lượng 3 thành phần**:
+  1. **Sụt giảm do bỏ sót của Detector**: chênh lệch giữa Dice 3D toàn tập và Dice 3D trên nhóm trúng (= ảnh hưởng của `Miss rate`).
+  2. **Sụt giảm do lệch tâm tự động**: chênh lệch giữa Dice 3D trên nhóm trúng của Detector và Dice 3D khi click tâm thật (`jitter = 0 px` của `11.5`, đối chiếu với `jitter = 3, 6 px`).
+  3. **Giới hạn nội tại của Segmentor**: phần chênh lệch từ `100%` xuống `71,4%` đã phân tích ở Phase 10–11.
+
+#### 17.3 Tiêu chí Thăng hạng Mô hình Detector Khai báo trước (`SPECS §17.3`)
+
+Một bundle Detector ứng viên mới chỉ được thăng hạng thay thế bundle Detector `production` hiện hành khi đạt đồng thời trên cùng bộ `e2e_eval.py`:
+1. **Trên tập `test` nội bộ LUNA16**: chỉ số **CPM** tăng, hoặc cận dưới KTC 95% bootstrap của hiệu `ΔCPM` (mới − cũ) `> −0,01` (không giảm quá 1 điểm %).
+2. **Trên 66 BN `NSCLC-Radiogenomics` ngoại viện**: `Recall@Top-5` không giảm, và cận dưới KTC 95% bootstrap theo bệnh nhân của hiệu **`ΔDice 3D` ghép nối (`Assisted Top-5`, mới − cũ) `> −1,0` điểm %** (khuyến nghị thăng hạng chính thức khi cải thiện dương có ý nghĩa hoặc giảm rõ tỷ lệ giả dương/độ trễ).
+3. **Vận hành & Toàn vẹn**: Parity ONNX đạt (§15.4); thời gian `detect` trên CPU 4 luồng và tổng RAM đỉnh (`caafseg + caafdet ≤ 2,2 GB`) vẫn nằm trong ngân sách vận hành (`Z7`); có model card và `SHA256SUMS` hợp lệ.
+
+---
+
+### Phase 18 — Cải tiến Mô hình Detector & Thay nóng vào Ứng dụng
+
+#### 18.1 Chuỗi Cải tiến theo Từng Khối (`Ablation` có kiểm soát trên Colab `L4`)
+
+Tất cả các lượt huấn luyện cải tiến đều dùng **cùng chia tập `detect_luna16.json`**, cùng seed `42`, và **chỉ dùng tập `val` LUNA16 để chọn checkpoint / siêu tham số** (`Z12`):
+- **`D0` (`scpm_baseline.yaml` — đã có từ Phase 15)**: `channels=[16,32,64,128]`, 1-level head (`24³`), `GroupNorm`, Top-$K=7$ + OHEM + Focal Loss, $\lambda_s = 0$.
+- **`D1` (`scpm_se_coord_refocal.yaml`)**: bật **`coord_maps: true` + `se_3d: true` + `dilated_fusion: true` + `Re-Focal Loss`** (tái lập đóng góp của Table 1 & Table 2 trong bài báo `SCPM-Net`).
+- **`D2` (`scpm_full_sioupp.yaml`)**: bật tiếp **`two_level_head: true` (`24³ + 48³`) + hàm mất mát hình cầu $\mathcal{L}_{SIoU++}$ ($\lambda_s = 2{,}0$, bản 3 miền an toàn `Z1`)** và nâng kênh `[24, 48, 96, 192]` (tái lập đầy đủ `SCPM-Net` của Table 3).
+- **`D3` (`scpm_full_aug3d_cos.yaml`)**: bổ sung **3D Augmentation bảo toàn hình cầu** (lật ngẫu nhiên 3 trục, xoay $90^\circ$ trong mặt phẳng axial, co giãn đẳng hướng `scale ∈ [0.85, 1.15]` có nhân đồng bộ bán kính $r^*$, dịch nhẹ độ sáng/nhiễu HU) + lịch **`CosineAnnealingLR`** (áp dụng bài học chống lệch miền NSCLC từ `imp-karimi-aug-cos` của Phase 8–10). *(Tùy chọn `D4`: gộp thêm các scan `train` của LIDC-IDRI nằm ngoài LUNA16 với kiểm tra 0% trùng `patient_id` `val`/`test` theo `Z2`.)*
+
+#### 18.2 Đối sánh Thống kê & Báo cáo Thăng hạng (`reports/detect/ablation_and_promotion.md`)
+
+- Chấm FROC/CPM trên `test` LUNA16 cho `D0..D3`; chọn ứng viên tốt nhất theo `val_cpm` (và đạt trần CPU `Z7`) để xuất bundle ONNX **`v2.0.0`**.
+- Chạy `caafseg.eval.e2e_eval` so ghép cặp trực tiếp **`v2.0.0` vs Baseline `v1.0.0`**: kiểm định Wilcoxon signed-rank ghép cặp theo bệnh nhân ($n = 66$) có hiệu chỉnh Holm cho `End-to-End Dice 3D` và `Center Error`, kèm bootstrap hiệu `ΔCPM`, xuất `app/models/promotions_detect/<id>/2.0.0/{promotion_report.md, promotion.json}`.
+
+#### 18.3 Thay nóng Mô hình vào Ứng dụng & Diễn tập Khôi phục (`Hot-Swap & Rollback`)
+
+- Cập nhật `app/models/registry_detect.yaml`: chuyển `v1.0.0` sang `stage: archived`, đặt `v2.0.0` làm `stage: production` duy nhất.
+- Gọi `POST /api/v1/admin/reload-detect-registry` (hoặc khởi động lại dịch vụ backend, **không sửa mã Frontend, không build lại Docker image**): xác nhận `/api/v1/info` và kết quả `/detect` báo đúng `detector_model = "<id>@2.0.0"`, sau đó diễn tập khôi phục về `v1.0.0` và quay lại `v2.0.0` sạch lỗi.
 
 ---
 
@@ -796,6 +950,11 @@ Trường `origin` của phân đoạn là **nguồn gốc mặt nạ**; tọa �
 | P11 | `src.export_bundle` | `--run-dir`, `--ckpt`, `--version`, `--bundle-id`, `--out-dir`, `--opset`, `--parity-data`, `--parity-n` | 8 |
 | P11 | `caafseg.eval.click_eval` | `--raw-dir`, `--selected`, `--model-store`, `--model`, `--jitter-px`, `--repeats`, `--seed`, `--n-boot`, `--out-dir` | 9 |
 | P14 | `caafseg.eval.evaluate_bundle` *(dự kiến, `app/backend`)* | `--candidate`, `--baseline`, `--model-store`, `--data-dir`, `--nsclc-raw-dir`, `--out-dir`, `--n-boot` | 7 |
+| P15 | `src.detect.preprocess_3d` *(dự kiến)* | `--dataset`, `--raw-dir`, `--out-dir`, `--splits`, `--config`, `--workers`, `--limit` | 7 |
+| P15 | `src.detect.train_det` *(dự kiến)* | `--config`, `--data-dir`, `--splits`, `--out-dir`, `--set`, `--resume`, `--run-name`, `--epochs`, `--batch-size`, `--grad-accum`, `--lr`, `--amp`/`--no-amp`, `--seed`, `--max-batches`, `--overfit-steps` | 15 |
+| P15 | `src.detect.eval_det` *(dự kiến)* | `--run-dir`, `--data-dir`, `--splits`, `--dataset`, `--ckpt`, `--stride`, `--score-thresh`, `--nms-siou`, `--n-boot`, `--seed`, `--out-dir` | 11 |
+| P15 | `src.detect.export_det_bundle` *(dự kiến)* | `--run-dir`, `--ckpt`, `--version`, `--bundle-id`, `--out-dir`, `--opset`, `--parity-data`, `--parity-n`, `--sw-stride-cpu` | 9 |
+| P17 | `caafseg.eval.e2e_eval` *(dự kiến, `app/backend`)* | `--luna16-dir`, `--nsclc-dir`, `--splits`, `--selected`, `--model-store`, `--detect-model`, `--seg-model`, `--top-k`, `--min-score`, `--n-boot`, `--seed`, `--out-dir` | 12 |
 
 ---
 
@@ -1024,6 +1183,9 @@ PATCH_IDS = {}                         # --patch-ids: {} = gợi ý C1–C5 riê
 GRADCAM_LAYERS = ["aaf1", "aaf2", "aaf3"] # --layer
 ```
 
+#### 6. `14_colab_train_detect.ipynb` *(dự kiến mở ở Phase 15.2 — Colab GPU `L4` Standard RAM; khi tạo tệp thật bắt buộc đăng ký vào `NOTEBOOKS`, `SCRIPTS`, `EXPOSURE` của `tests/test_notebooks_contract.py` và bỏ nhãn `*(dự kiến)*` ở Phụ lục A)*
+- Gọi `pytest` (`tests/test_detect_*.py`, gồm các bài test cần `torch`), `src.detect.train_det`, `src.detect.eval_det`, và `src.detect.export_det_bundle`; cell 1 lộ đủ 100% tham số CLI tương ứng của Phụ lục A; cell cuối có `_AUTO_DISCONNECT = False` (`flush_and_unmount` + `runtime.unassign`).
+
 ---
 
 ## Phụ lục C — Tổng hợp Kiểm thử Tự động (`tests/`) & Ma trận Truy vết
@@ -1047,4 +1209,10 @@ GRADCAM_LAYERS = ["aaf1", "aaf2", "aaf3"] # --layer
 | P12 | `app/backend/tests/test_package.py` | **Round-trip** export → import trên CT tổng hợp: mảng HU và mọi mặt nạ trùng từng bit, số đo / provenance / ghi chú giữ nguyên, không cờ `measurement_mismatch`; đọc lại bằng nibabel: affine CT = affine mặt nạ, `qform` ≈ `sform`, tọa độ thế giới của một voxel mốc khớp SimpleITK; không có chuỗi định danh nào trong header NIfTI và `package.json`. **Từ chối** (`422` / `400`): sai một byte so với `SHA256SUMS`, mặt nạ lệch `shape` / `spacing` / `origin` / `direction`, mặt nạ nhiều nhãn, `package_schema_version` lạ, mục ngoài danh sách, `../` / đường dẫn tuyệt đối / symlink (zip-slip), zip bomb và `.nii.gz` có header khai kích thước vượt giới hạn; `segmentations/import` cùng các kiểm tra hình học |
 | P12 | `app/frontend/tests/unit/` (vitest) | `screenToVoxel` đúng ở mọi mức zoom/pan và khi spacing `y` ≠ `x`; bán kính mm → elip voxel; tô đa giác theo tâm voxel; kẹp HU; Undo/Redo; chỉ gửi các lát đã đổi |
 | P13 / P14 | CI `ci.yml`, `release.yml`, `model-validate.yml` *(dự kiến)* | Build image, Trivy, SBOM, e2e trên compose; schema `registry.yaml`, SHA-256 bundle, đúng một `production`, có `promotion_report.md` đạt tiêu chí §14.2 |
+| P15 | `tests/test_detect_coords_preprocess.py` *(dự kiến — chạy Local không cần torch)* | Khứ hồi tọa độ 4 tầng `orig ↔ crop_1mm ↔ grid_offset` sai số `< 1e-5 mm` trên spacing không đẳng hướng `(2.5, 0.62, 0.62)` (`Z8`); hộp bao 2 lá phổi trên CT tổng hợp có nốt dính thành ngực (`HU = +40`) không cắt mất nốt và không zero-out mô mềm trong hộp (`Z4`); lượng tử hóa `uint8 [-1000, 400]` đúng thang (`Z3`); kiểm tra 0% rò rỉ `patient_id` giữa `detect_luna16.json` (`train`) với `val`/`test` của `luna16.json`, `lidc.json`, `nsclc_selected.csv` (`Z2`) |
+| P15 / P18 | `tests/test_detect_model_losses.py` *(dự kiến — numpy chạy Local; nhánh torch chạy Colab L4)* | Kiểm shape `(M_C, M_R, M_O)` cho mọi YAML trong `configs/detect/` (`1-level`/`2-level`, `coord_maps=false/true`, `se_3d=false/true`, `GroupNorm`); Top-$K=7$ Center-Points Matching + vùng `ignored` thích ứng theo $r^*$ + vùng `annotations_excluded` + OHEM chọn đúng $N$ điểm âm khó nhất (`Z6`); **`L_SIoU++` (`Z1`)**: đối chiếu giá trị giải tích & kiểm đạo hàm khác 0, **0 `NaN`/`Inf`** dưới cả `fp32` và `autocast(fp16)` trên đủ **5 ca biên hình học** (trùng tâm $d^{AB}=0$, cầu nhỏ lọt trọn trong cầu lớn $d^{AB} < \|r^a - r^b\|$, tiếp xúc trong, cắt nhau một phần, rời nhau $d^{AB} > r^a + r^b$); overfit 1 khối tổng hợp 2 quả cầu đạt lệch tâm `< 1,5 mm` |
+| P15 | `tests/test_detect_froc_export.py` *(dự kiến — Local + Colab)* | `compute_froc` trên dữ liệu tổng hợp biết đáp án: quy tắc trúng $d \le \max(r_{\text{gt}}, 3\text{ mm})$, nhiều dự đoán trùng 1 nốt thật chỉ tính 1 `TP` + còn lại là `FP`, dự đoán trúng `annotations_excluded` không tính `TP`/`FP`, nội suy đúng 7 mốc LUNA16 → `CPM`; `export_det_bundle` import lười `torch`, cổng parity ONNX ↔ PyTorch (`max\|ΔM_C\| ≤ 1e-3`, trùng 100% Top-5 sau Sphere NMS), `SHA256SUMS` hợp lệ; cập nhật `test_notebooks_contract.py` cho notebook 14 và xác nhận `git diff v3.3-phase8-freeze` trên các tệp đóng băng = 0 dòng |
+| P16 | `app/backend/tests/test_detect_runtime.py`, `test_golden_detect.py`, `test_api_detect.py` *(dự kiến — `app/backend`, 0 `torch`)* | `caafseg.detect`: 3D Sphere NMS (`Z10`), trượt cửa sổ tìm đúng tâm quả cầu tổng hợp ở cả hướng chuẩn LPS và ca Prone lật trục; `registry_detect.yaml` tách riêng không ảnh hưởng `registry.yaml`, *graceful degradation* khi thiếu detector bundle (`detector_available: false`, `/detect` trả `503`); golden test trên 5 ca LUNA16 + 5 ca NSCLC khớp PyTorch (`\|Δscore\| ≤ 1e-3`, lệch tâm `≤ 0,5 mm`); API `POST /studies/{id}/detect` + truy vết `seed_source="auto_detect"` và `detector_model` trong `POST .../segmentations` & `export-package` → `import-package` round-trip; log JSON không PHI; `openapi.json` khớp client TypeScript |
+| P16 | `app/frontend/tests/unit/detect.test.ts` (vitest), `app/frontend/tests/e2e/detect.spec.ts` (Playwright) *(dự kiến)* | Vitest: lọc ứng viên theo `min_score`, disable nút khi `detector_available === false`, đồng bộ i18n `vi`/`en`, chuyển tọa độ vòng tròn gợi ý qua `voxelCenterToScreen`, chạy quét không làm `dirty` phân đoạn đang sửa (`Z11`); Playwright kịch bản 3: tải CT mẫu → bấm **"Quét gợi ý nốt"** → nhận ứng viên trúng tâm `(20, 48, 48)` → chọn ứng viên (nhảy tới `z = 20`) → bấm **"Phân đoạn điểm này"** → sinh mặt nạ `CAAF-ResUNet` có `seed_source = "auto_detect"` → tải gói `.zip` → mở lại gói khớp 100% |
+| P17 / P18 | `app/backend/tests/test_e2e_eval.py` *(dự kiến — `app/backend`)* | Kiểm chứng logic chấm `Auto Top-1` và `Assisted Top-K` (`K = 3, 5`) trên các tình huống biên (Top-1 trượt nhưng Top-2 trúng → `Auto Top-1` tính `Miss`/`Dice=0`, `Assisted Top-3` tính trúng; cả $K$ trượt → `Miss`; bootstrap BN tất định theo `seed 2024`); kiểm tra cổng tiêu chí thăng hạng §17.3 và `reload-detect-registry` giữ bundle cũ khi bundle mới sai SHA-256 |
 | P6 / P9 | `test_report_stats.py`, `test_e2e_pipeline.py` | Kiểm thử tích hợp đầu-cuối từ `make_splits → pack_h5 → train (steplr/plateau) → resume → evaluate → stats_test → report → visualize` |

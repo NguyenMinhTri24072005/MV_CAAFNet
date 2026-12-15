@@ -8,7 +8,8 @@ MV_CAAFNet/
   │   │   ├── caafseg/
   │   │   │   ├── eval/
   │   │   │   │   ├── __init__.py
-  │   │   │   │   └── click_eval.py
+  │   │   │   │   ├── click_eval.py
+  │   │   │   │   └── demo_package.py
   │   │   │   ├── __init__.py
   │   │   │   ├── _ctutils.py
   │   │   │   ├── bundle.py
@@ -50,6 +51,7 @@ MV_CAAFNet/
   │   │   │   ├── test_api_security.py
   │   │   │   ├── test_bundle.py
   │   │   │   ├── test_click_eval.py
+  │   │   │   ├── test_demo_package.py
   │   │   │   ├── test_edit.py
   │   │   │   ├── test_export_preprocess.py
   │   │   │   ├── test_golden_inference.py
@@ -123,9 +125,10 @@ MV_CAAFNet/
   │   │   ├── next.config.ts
   │   │   ├── playwright.config.ts
   │   │   └── vitest.config.mts
-  │   └── models/
-  │       ├── MODEL_CARD_v1.0.0.md
-  │       └── registry.yaml
+  │   ├── models/
+  │   │   ├── MODEL_CARD_v1.0.0.md
+  │   │   └── registry.yaml
+  │   └── start.bat
   ├── configs/
   │   ├── base.yaml
   │   ├── baseline_resunetpp.yaml
@@ -19316,6 +19319,94 @@ else:
 
 
 --------------------------------------------------------------------------------
+FILE: app/start.bat
+--------------------------------------------------------------------------------
+
+@echo off
+chcp 65001 >nul
+setlocal EnableExtensions
+REM ============================================================================
+REM  Khởi động ứng dụng caafseg cục bộ (SPECS §12): backend FastAPI + frontend Next.js.
+REM  Chạy: bấm đúp start.bat, hoặc từ PowerShell:  .\app\start.bat
+REM  Mỗi tiến trình mở trong một cửa sổ riêng; đóng cửa sổ (hoặc Ctrl+C) để dừng.
+REM  Đổi cổng: set BACKEND_PORT=8001 / FRONTEND_PORT=3001 trước khi chạy.
+REM ============================================================================
+
+set "APP=%~dp0"
+if not defined BACKEND_PORT set "BACKEND_PORT=8000"
+if not defined FRONTEND_PORT set "FRONTEND_PORT=3000"
+REM frontend chuyển /api tới backend qua biến này (next.config.ts); cửa sổ con kế thừa
+set "BACKEND_URL=http://127.0.0.1:%BACKEND_PORT%"
+
+where uv >nul 2>&1 || (echo [LỖI] Không tìm thấy uv. Cài uv rồi chạy lại. & goto :fail)
+where pnpm >nul 2>&1 || (echo [LỖI] Không tìm thấy pnpm. Cài pnpm rồi chạy lại. & goto :fail)
+where curl >nul 2>&1 || (echo [LỖI] Không tìm thấy curl.exe ^(có sẵn từ Windows 10^). & goto :fail)
+
+REM ---------------------------------------------------------------- 1) Backend
+curl -s -f "%BACKEND_URL%/readyz" >nul 2>&1
+if not errorlevel 1 (
+    echo [backend] Đã chạy sẵn ở %BACKEND_URL% - dùng lại.
+    goto :frontend
+)
+echo [backend] Khởi động FastAPI ở %BACKEND_URL% ...
+start "caafseg backend :%BACKEND_PORT%" cmd /k "cd /d "%APP%backend" && uv run uvicorn --factory caafseg_api.main:create_app --host 127.0.0.1 --port %BACKEND_PORT% --workers 1"
+
+echo [backend] Đợi nạp mô hình (/readyz) ...
+set /a tries=0
+:wait_backend
+curl -s -f "%BACKEND_URL%/readyz" >nul 2>&1
+if not errorlevel 1 goto :backend_ready
+set /a tries+=1
+if %tries% geq 90 (
+    echo [LỖI] Backend chưa sẵn sàng sau 3 phút. Xem lỗi trong cửa sổ "caafseg backend".
+    echo       /readyz trả 503 thường do thiếu bundle trong thư mục models\ ở gốc repo.
+    goto :fail
+)
+timeout /t 2 /nobreak >nul
+goto :wait_backend
+:backend_ready
+echo [backend] Sẵn sàng.
+
+REM ---------------------------------------------------------------- 2) Frontend
+:frontend
+if not exist "%APP%frontend\node_modules" (
+    echo [frontend] Lần đầu: cài thư viện bằng pnpm install ...
+    pushd "%APP%frontend"
+    call pnpm install || (popd & echo [LỖI] pnpm install thất bại. & goto :fail)
+    popd
+)
+echo [frontend] Khởi động Next.js ở http://localhost:%FRONTEND_PORT% ...
+start "caafseg frontend :%FRONTEND_PORT%" cmd /k "cd /d "%APP%frontend" && pnpm dev -p %FRONTEND_PORT%"
+
+echo [frontend] Đợi biên dịch trang đầu tiên ...
+set /a tries=0
+:wait_frontend
+curl -s -o nul "http://127.0.0.1:%FRONTEND_PORT%/" >nul 2>&1
+if not errorlevel 1 goto :open
+set /a tries+=1
+if %tries% geq 90 (
+    echo [LỖI] Frontend chưa lên sau 3 phút. Xem lỗi trong cửa sổ "caafseg frontend".
+    goto :fail
+)
+timeout /t 2 /nobreak >nul
+goto :wait_frontend
+
+:open
+echo.
+echo  Ứng dụng đã chạy:  http://localhost:%FRONTEND_PORT%
+echo  Công cụ nghiên cứu, không dùng cho chẩn đoán.
+echo  Dừng: đóng 2 cửa sổ "caafseg backend" và "caafseg frontend".
+start "" "http://localhost:%FRONTEND_PORT%"
+endlocal
+exit /b 0
+
+:fail
+echo.
+pause
+endlocal
+exit /b 1
+
+--------------------------------------------------------------------------------
 FILE: app/backend/pyproject.toml
 --------------------------------------------------------------------------------
 
@@ -22013,6 +22104,163 @@ def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
     run_click_eval(a.raw_dir, a.selected, a.model_store, a.model, a.jitter_px, a.repeats, a.seed, a.n_boot, a.out_dir)
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+--------------------------------------------------------------------------------
+FILE: app/backend/caafseg/eval/demo_package.py
+--------------------------------------------------------------------------------
+
+"""Dựng gói kết quả demo (CT + ground truth + kết quả AI) từ các ca NSCLC-Radiogenomics (SPECS §11.3 `package`).
+
+    cd app/backend
+    uv run python -X utf8 -m caafseg.eval.demo_package --raw-dir "D:/.../DATASET/NSCLC-Radiogenomics" \
+        [--patients R01-108 R01-120 | --n 3] [--model-store ../../models] [--model id@version] [--no-ai] \
+        [--out-dir ../../data/demo_packages]
+
+Mỗi ca thành một tệp `demo_<patient_id>.zip` đúng định dạng gói v1 (`package.json` + `SHA256SUMS`), mở được bằng ô tải lên
+duy nhất của ứng dụng (backend tự nhận diện gói) hoặc `POST /api/v1/studies/import-package`. Trong gói:
+
+- `s001` — **ground truth**: mặt nạ SEG gốc của bộ dữ liệu (R01/Stanford, bán tự động, 1 người đọc), `origin = manual`,
+  `source = external_import`, số đo tính lại bằng `caafseg.measure`.
+- `s002` — **kết quả AI** (bỏ bằng `--no-ai`): mô hình (mặc định bundle production) chạy tại click = trọng tâm lát GT
+  lớn nhất (`click_eval.gt_click`, không nhiễu), `origin = ai`.
+
+Đọc CT + SEG bằng đúng đường của đánh giá 11.5 (`click_eval.load_case`: CT qua `caafseg.io`, SEG qua các hàm Phase 10 đã
+đóng băng, đối chiếu cùng lưới voxel). Mỗi gói được đọc lại bằng `read_package` (6 bước kiểm tra) trước khi báo xong.
+
+Gói chứa ảnh CT thật (dữ liệu công khai đã ẩn danh của TCIA; header đã bỏ khi ghi NIfTI) → mặc định ghi vào
+`data/demo_packages/` ở gốc repo (đã gitignore), KHÔNG commit. Ghi chú chỉ chứa mã ca công khai của bộ dữ liệu.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from caafseg import __version__
+from caafseg.edit import mask_to_slices, new_ai_record, new_manual_record
+from caafseg.eval.click_eval import compare_masks, gt_click, load_case
+from caafseg.io import Volume
+from caafseg.package import PackageSegment, read_package, write_package
+from caafseg.segment import SegmentError, SegmentOptions, domain_flags, segment
+
+GT_NOTE = ("Ground truth NSCLC-Radiogenomics, ca {pid}: mặt nạ SEG gốc của bộ dữ liệu (R01/Stanford, bán tự động, "
+           "1 người đọc). Dùng để so với kết quả AI; không phải chẩn đoán.")
+AI_NOTE = "Kết quả AI tại click = trọng tâm lát ground truth lớn nhất (z={z}, y={y}, x={x}), không nhiễu."
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Dựng gói demo CT + ground truth + AI từ NSCLC-Radiogenomics")
+    p.add_argument("--raw-dir", required=True, help="Thư mục NSCLC-Radiogenomics (có CT/, SEG/, nsclc_selected.csv)")
+    p.add_argument("--selected", default=None, help="Danh sách ca (mặc định <raw-dir>/nsclc_selected.csv)")
+    p.add_argument("--patients", nargs="+", default=None, help="Mã ca, ví dụ R01-108 R01-120")
+    p.add_argument("--n", type=int, default=3,
+                   help="Khi không có --patients: số ca trải đều theo đường kính 2D (nhỏ → lớn)")
+    p.add_argument("--model-store", default="../../models", help="MODEL_STORE chứa bundle (+ registry.yaml)")
+    p.add_argument("--model", default=None, help="id@version hoặc thư mục bundle (mặc định bundle production)")
+    p.add_argument("--no-ai", action="store_true", help="Chỉ đóng gói CT + ground truth, không chạy mô hình")
+    p.add_argument("--out-dir", default="../../data/demo_packages", help="Thư mục ghi gói .zip (ngoài git)")
+    return p
+
+
+def pick_cases(sel, patients: list[str] | None, n: int):
+    """`--patients` theo đúng thứ tự đã cho; nếu không, `n` ca trải đều theo `diameter_2d_mm` (nhỏ nhất → lớn nhất)."""
+    if patients:
+        missing = sorted(set(patients) - set(sel["patient_id"].astype(str)))
+        if missing:
+            raise SystemExit(f"không có trong danh sách ca: {', '.join(missing)}")
+        return sel.set_index(sel["patient_id"].astype(str)).loc[list(patients)].reset_index(drop=True)
+    s = sel.sort_values(["diameter_2d_mm", "patient_id"]).reset_index(drop=True)
+    n = max(1, min(int(n), len(s)))
+    idx = sorted({int(round(i)) for i in np.linspace(0, len(s) - 1, n)})
+    return s.iloc[idx].reset_index(drop=True)
+
+
+@dataclass
+class DemoResult:
+    path: Path
+    n_slices_ct: int
+    gt_volume_mm3: float
+    ai_volume_mm3: float | None
+    dice_3d: float | None
+    ai_error: str | None
+    warnings: list[str]
+
+
+def build_demo_package(volume: Volume, gt: np.ndarray, out_zip: str | Path, case_id: str, bundle: Any = None,
+                       options: SegmentOptions | None = None) -> DemoResult:
+    """Ghi gói `out_zip` (GT `s001` + AI `s002` nếu có `bundle`) rồi đọc lại bằng `read_package` để tự kiểm."""
+    gt = (np.asarray(gt) > 0).astype(np.uint8)
+    if gt.shape != volume.shape:
+        raise ValueError(f"mặt nạ GT {gt.shape} khác lưới CT {volume.shape}")
+    gt_rec, gt_mask = new_manual_record("s001", mask_to_slices(gt), volume.shape, volume.hu, volume.spacing_zyx,
+                                        note=GT_NOTE.format(pid=case_id), source="external_import")
+    segs = [PackageSegment(gt_rec, gt_mask)]
+    ai_vol = dice = ai_err = None
+    domain: list[str] = []
+    if bundle is not None:
+        click = gt_click(gt)
+        try:
+            res = segment(volume, click, bundle, options or SegmentOptions())
+            ai_rec = new_ai_record("s002", res)
+            ai_rec.note = AI_NOTE.format(z=click[0], y=click[1], x=click[2])
+            segs.append(PackageSegment(ai_rec, res.mask))
+            ai_vol = float(res.measurements.get("volume_mm3") or 0.0)
+            dice = float(compare_masks(res.mask, gt, volume.spacing_zyx)["dice_3d"])
+        except SegmentError as exc:                 # không thấy nốt → gói chỉ có GT, vẫn dùng được để demo
+            ai_err = str(exc)
+        dom = getattr(bundle, "domain", None) or {}
+        domain = domain_flags(volume, {}, {k: v for k, v in dom.items() if k != "diameter_mm"})
+    out_zip = Path(out_zip)
+    with tempfile.TemporaryDirectory(prefix="demo_", dir=out_zip.parent if out_zip.parent.exists() else None) as tmp:
+        write_package(out_zip, volume.hu, volume.spacing_zyx, volume.origin_xyz, volume.direction, segs,
+                      app_version=__version__, source_format=volume.meta.get("source_format"),
+                      domain_warnings=domain, workdir=tmp)
+        back = read_package(out_zip, tmp)           # tự kiểm: 6 bước của import-package
+    if back.warnings:
+        raise RuntimeError(f"gói {out_zip.name} đọc lại có cảnh báo: {back.warnings}")
+    return DemoResult(out_zip, int(volume.shape[0]), float(gt_rec.measurements.get("volume_mm3") or 0.0), ai_vol, dice,
+                      ai_err, list(back.warnings))
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = build_parser().parse_args(argv)
+    from caafseg.bundle import load_model
+    from src.data.preprocess_nsclc import load_selected       # gốc repo đã vào sys.path qua caafseg._ctutils
+
+    raw = Path(a.raw_dir)
+    sel = pick_cases(load_selected(a.selected or raw / "nsclc_selected.csv"), a.patients, a.n)
+    bundle = None if a.no_ai else load_model(a.model_store, a.model)
+    if bundle is not None:
+        print(f"Mô hình: {bundle.label}")
+    out = Path(a.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    rows, failed = [], 0
+    for i, row in enumerate(sel.to_dict("records"), 1):
+        pid = str(row["patient_id"])
+        try:
+            vol, gt = load_case(raw, row)
+            r = build_demo_package(vol, gt, out / f"demo_{pid}.zip", pid, bundle)
+        except Exception as exc:  # noqa: BLE001 — báo rồi sang ca khác
+            failed += 1
+            print(f"[{i}/{len(sel)}] {pid}: LỖI {type(exc).__name__}: {exc}", flush=True)
+            continue
+        ai = ("không chạy" if bundle is None else f"lỗi AI: {r.ai_error}" if r.ai_error
+              else f"AI {r.ai_volume_mm3:.0f} mm³, Dice 3D {r.dice_3d * 100:.1f}%")
+        mb = r.path.stat().st_size / 2**20
+        print(f"[{i}/{len(sel)}] {pid}: {r.path.name} ({mb:.1f} MB, {r.n_slices_ct} lát) — GT {r.gt_volume_mm3:.0f} mm³, "
+              f"{ai}", flush=True)
+        rows.append(r)
+    print(f"Xong: {len(rows)} gói trong {out.resolve()}" + (f", {failed} ca lỗi" if failed else ""))
+    return 0 if rows and not failed else 1
 
 
 if __name__ == "__main__":
@@ -25119,6 +25367,68 @@ def test_load_case_real_nsclc_matches_h5_mask():
     assert ce.gt_click(gt)[0] in c["zs"]
 
 --------------------------------------------------------------------------------
+FILE: app/backend/tests/test_demo_package.py
+--------------------------------------------------------------------------------
+
+"""Gói demo CT + ground truth + AI (`caafseg.eval.demo_package`) trên khối cầu tổng hợp + bundle ONNX thử."""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from caafseg.eval.demo_package import build_demo_package, build_parser, pick_cases
+from caafseg.package import read_package
+from conftest import make_volume, sphere_volume
+
+
+def test_demo_package_gt_and_ai_roundtrip(tmp_path, bundle):
+    hu, gt = sphere_volume()
+    vol = make_volume(hu)
+    r = build_demo_package(vol, gt, tmp_path / "demo_X.zip", "R01-999", bundle)
+    assert r.path.is_file() and r.warnings == [] and r.ai_error is None
+    assert r.dice_3d is not None and r.dice_3d > 0.8            # bundle ngưỡng HU tìm lại đúng khối cầu
+    pkg = read_package(r.path, tmp_path)
+    assert pkg.warnings == []
+    assert np.array_equal(pkg.volume.hu, hu)
+    gt_seg, ai_seg = pkg.segments
+    assert (gt_seg.record.sid, gt_seg.record.origin, gt_seg.record.source) == ("s001", "manual", "external_import")
+    assert gt_seg.record.model is None and "R01-999" in gt_seg.record.note
+    assert np.array_equal(gt_seg.mask, gt)                       # GT giữ nguyên từng voxel
+    assert (ai_seg.record.sid, ai_seg.record.origin) == ("s002", "ai")
+    assert ai_seg.record.model == bundle.label and ai_seg.record.click_zyx == [20, 48, 48]
+    assert ai_seg.mask.any()
+    assert gt_seg.record.measurements["volume_mm3"] == pytest.approx(r.gt_volume_mm3)
+
+
+def test_demo_package_without_ai(tmp_path):
+    hu, gt = sphere_volume()
+    r = build_demo_package(make_volume(hu), gt, tmp_path / "demo_gt.zip", "R01-999", bundle=None)
+    pkg = read_package(r.path, tmp_path)
+    assert [s.record.sid for s in pkg.segments] == ["s001"] and r.dice_3d is None
+    assert np.array_equal(pkg.segments[0].mask, gt)
+
+
+def test_demo_package_rejects_mismatched_gt(tmp_path):
+    hu, gt = sphere_volume()
+    with pytest.raises(ValueError, match="khác lưới"):
+        build_demo_package(make_volume(hu), gt[:-1], tmp_path / "x.zip", "R01-999")
+
+
+def test_pick_cases():
+    sel = pd.DataFrame({"patient_id": ["A", "B", "C", "D", "E"], "diameter_2d_mm": [30.0, 10.0, 20.0, 5.0, 25.0]})
+    assert list(pick_cases(sel, None, 3)["patient_id"]) == ["D", "C", "A"]      # nhỏ nhất, giữa, lớn nhất
+    assert list(pick_cases(sel, None, 99)["patient_id"]) == ["D", "B", "C", "E", "A"]
+    assert list(pick_cases(sel, ["E", "B"], 3)["patient_id"]) == ["E", "B"]       # giữ thứ tự người dùng
+    with pytest.raises(SystemExit, match="Z"):
+        pick_cases(sel, ["Z"], 3)
+
+
+def test_parser_defaults_outside_git():
+    a = build_parser().parse_args(["--raw-dir", "x"])
+    assert a.out_dir.replace("\\", "/").endswith("data/demo_packages") and a.n == 3 and not a.no_ai
+
+--------------------------------------------------------------------------------
 FILE: app/backend/tests/test_edit.py
 --------------------------------------------------------------------------------
 
@@ -26552,10 +26862,11 @@ const KNOWN_FLAGS = new Set([
 export function FlagList({ flags, measurements }: { flags: string[]; measurements: Measurements }) {
   const { t } = useI18n();
   const items = [...flags];
+  const hasAny = items.length > 0 || measurements.touches_image_border;
   return (
-    <div className="flags" data-testid="flag-list">
+    <div className={`flags${hasAny ? " has-flags" : ""}`} data-testid="flag-list">
       <h4>{t("flag.heading")}</h4>
-      {items.length === 0 && !measurements.touches_image_border ? (
+      {!hasAny ? (
         <p className="muted">{t("flag.none")}</p>
       ) : (
         <ul>
@@ -26613,7 +26924,7 @@ export function AiVsEdited({ seg }: { seg: SegmentationSummary }) {
   const a = seg.ai_vs_edited;
   if (!a) return null;
   return (
-    <p className="muted" data-testid="ai-vs-edited">
+    <p className="ai-vs-edited-box" data-testid="ai-vs-edited">
       {t("origin.aiVsEdited", { dice: fmt(a.dice_3d, 3), vol: a.volume_change_pct === null || a.volume_change_pct === undefined ? "—" : `${a.volume_change_pct > 0 ? "+" : ""}${a.volume_change_pct.toFixed(1)}%` })}
     </p>
   );
@@ -26736,12 +27047,12 @@ export function PackageDownload({ className }: { className?: string }) {
             </p>
           )}
           {progress && (
-            <div aria-live="polite">
+            <div className="upload-progress-box" aria-live="polite">
               <progress value={progress.loaded} max={progress.total ?? undefined} data-testid="package-progress" />
               <p>{t("export.downloading", { loaded: fmtBytes(progress.loaded), total: progress.total ? fmtBytes(progress.total) : "?" })}</p>
             </div>
           )}
-          <div className="row">
+          <div className="modal-actions">
             {anyDirty && (
               <button type="button" className="btn btn-primary" disabled={busy} data-testid="package-save-download" onClick={() => download(true)}>
                 {t("export.saveThenDownload")}
@@ -26750,7 +27061,7 @@ export function PackageDownload({ className }: { className?: string }) {
             <button type="button" className={anyDirty ? "btn" : "btn btn-primary"} disabled={busy} data-testid="package-confirm" onClick={() => download(false)}>
               {anyDirty ? t("export.downloadAnyway") : t("dialog.confirm")}
             </button>
-            <button type="button" className="btn" onClick={close}>
+            <button type="button" className="btn btn-ghost" onClick={close}>
               {t("export.cancel")}
             </button>
           </div>
@@ -26826,12 +27137,14 @@ export function ResearchBanner() {
       </div>
       <div className="topbar-row">
         <Link href="/" className="brand">
+          <span className="brand-mark" aria-hidden="true" />
           caafseg
         </Link>
+        <span className="topbar-sep" aria-hidden="true" />
         <div className="topbar-model">
           {info?.model ? (
             <>
-              {t("banner.model", { model: "" })}
+              <span>{t("banner.model", { model: "" })}</span>
               <ModelRef model={info.model} />
             </>
           ) : info ? (
@@ -26865,34 +27178,36 @@ export function ResultsView() {
   const saved = segs.filter((s) => s.key !== DRAFT_KEY && s.summary);
   return (
     <div className="results" data-testid="results">
-      <div className="row">
+      <div className="results-header">
         <h1>{t("study.results")}</h1>
-        <Link className="btn btn-sm" href={`/studies/${studyId}`}>{t("study.viewer")}</Link>
-        <PackageDownload />
+        <div className="row">
+          <Link className="btn btn-sm" href={`/studies/${studyId}`}>{t("study.viewer")}</Link>
+          <PackageDownload className="btn-sm" />
+        </div>
       </div>
-      {segs.some(isDirty) && <p className="warn-text">{t("edit.unsavedMeasures")}</p>}
+      {segs.some(isDirty) && <p className="warn-banner">{t("edit.unsavedMeasures")}</p>}
       {saved.length === 0 && <p className="muted">{t("seg.none")}</p>}
       <div className="results-grid">
         {saved.map((s) => {
           const sum = s.summary!;
           return (
-            <article key={s.key} className="card" data-testid="result-card" data-sid={sum.sid}>
+            <article key={s.key} className="card result-card" data-testid="result-card" data-sid={sum.sid}>
               <header className="seg-detail-head">
                 <h2>{sum.sid}</h2>
                 <OriginBadge seg={sum} />
               </header>
               <AiVsEdited seg={sum} />
-              <p className="muted small">{t("seg.revision", { rev: sum.revision })} · {fmtTime(sum.edited_at ?? sum.created_at, locale)}</p>
+              <p className="muted small mono">{t("seg.revision", { rev: sum.revision })} · {fmtTime(sum.edited_at ?? sum.created_at, locale)}</p>
               <MeasureTable seg={sum} />
               <FlagList flags={sum.flags} measurements={sum.measurements} />
               {sum.note && (
-                <p data-testid="result-note"><strong>{t("seg.note")}:</strong> {sum.note}</p>
+                <p className="result-note-box" data-testid="result-note"><strong>{t("seg.note")}:</strong> {sum.note}</p>
               )}
-              <div className="row small">
+              <div className="export-links small">
                 <span className="muted">{t("export.heading")}:</span>
-                <a href={api.exportUrl(studyId, sum.sid, "nifti")} download>{t("export.nifti")}</a>
-                <a href={api.exportUrl(studyId, sum.sid, "json")} download>{t("export.json")}</a>
-                <a href={api.exportUrl(studyId, sum.sid, "png")} download>{t("export.png")}</a>
+                <a className="export-pill" href={api.exportUrl(studyId, sum.sid, "nifti")} download>{t("export.nifti")}</a>
+                <a className="export-pill" href={api.exportUrl(studyId, sum.sid, "json")} download>{t("export.json")}</a>
+                <a className="export-pill" href={api.exportUrl(studyId, sum.sid, "png")} download>{t("export.png")}</a>
               </div>
               <p className="muted small">{t("measure.disclaimer")}</p>
             </article>
@@ -26937,27 +27252,30 @@ function SegDetail({ seg, onJump }: { seg: SegState; onJump: (z: number) => void
       {sum ? (
         <>
           <OriginBadge seg={sum} />
-          {sum.origin === "ai_edited" && <p className="muted">{t("origin.note")}</p>}
+          {sum.origin === "ai_edited" && <p className="muted small">{t("origin.note")}</p>}
           <AiVsEdited seg={sum} />
-          <p className="muted">
-            {t("seg.model")}: <ModelRef model={sum.model} /> · {t("seg.revision", { rev: sum.revision })}
+          <p className="seg-meta-line">
+            <span>{t("seg.model")}:</span> <ModelRef model={sum.model} /> <span>·</span> <span className="mono">{t("seg.revision", { rev: sum.revision })}</span>
           </p>
-          {dirty && <p className="warn-text" data-testid="unsaved-measures">{t("edit.unsavedMeasures")}</p>}
+          {dirty && <p className="warn-banner" data-testid="unsaved-measures">{t("edit.unsavedMeasures")}</p>}
           <MeasureTable seg={sum} />
           <p className="muted small">{t("measure.disclaimer")}</p>
           <FlagList flags={sum.flags} measurements={sum.measurements} />
           {sum.measurements.max_area_z !== null && sum.measurements.max_area_z !== undefined && (
-            <button type="button" className="btn btn-sm" onClick={() => onJump(sum.measurements.max_area_z as number)}>
+            <button type="button" className="btn btn-sm btn-block" onClick={() => onJump(sum.measurements.max_area_z as number)}>
               {t("seg.jump")}
             </button>
           )}
         </>
       ) : (
-        <p className="muted">{t("origin.manual")}</p>
+        <p className="muted small">{t("origin.manual")}</p>
       )}
 
       <div className="field">
-        <label htmlFor="seg-note">{t("seg.note")}</label>
+        <div className="note-meta">
+          <label htmlFor="seg-note">{t("seg.note")}</label>
+          <span className="muted small mono">{t("seg.noteCount", { n: seg.note.length, max: NOTE_MAX })}</span>
+        </div>
         <p className="muted small" id="note-reminder" data-testid="note-reminder">{t("seg.noteReminder")}</p>
         <textarea
           id="seg-note"
@@ -26968,21 +27286,22 @@ function SegDetail({ seg, onJump }: { seg: SegState; onJump: (z: number) => void
           value={seg.note}
           onChange={(e) => setNote(seg.key, e.target.value)}
         />
-        <span className="muted small">{t("seg.noteCount", { n: seg.note.length, max: NOTE_MAX })}</span>
       </div>
 
       {sum?.has_ai_raw && (
-        <div className="field" data-testid="ai-raw-controls">
-          <label className="check">
-            <input type="checkbox" data-testid="ai-raw-toggle" checked={seg.aiRaw.show} onChange={(e) => void toggleAiRaw(seg.key, e.target.checked)} />
-            {t("seg.aiRaw")}
-          </label>
+        <div className="field ai-raw-box" data-testid="ai-raw-controls">
+          <div className="ai-raw-row">
+            <label className="check">
+              <input type="checkbox" data-testid="ai-raw-toggle" checked={seg.aiRaw.show} onChange={(e) => void toggleAiRaw(seg.key, e.target.checked)} />
+              {t("seg.aiRaw")}
+            </label>
+            <input type="color" aria-label={t("seg.aiRawColor")} value={seg.aiRaw.color} onChange={(e) => setAiRawColor(seg.key, e.target.value)} />
+          </div>
           <span className="muted small">{t("seg.aiRawHint")}</span>
-          <input type="color" aria-label={t("seg.aiRawColor")} value={seg.aiRaw.color} onChange={(e) => setAiRawColor(seg.key, e.target.value)} />
         </div>
       )}
 
-      <div className="row">
+      <div className="save-row">
         <button type="button" className="btn btn-primary" data-testid="save-seg" disabled={!dirty || seg.saving} onClick={() => void saveSeg(seg.key)}>
           {seg.saving ? t("edit.saving") : t("edit.save")}
         </button>
@@ -27000,11 +27319,11 @@ function SegDetail({ seg, onJump }: { seg: SegState; onJump: (z: number) => void
       </div>
 
       {!draft && (
-        <div className="row small">
+        <div className="export-links small">
           <span className="muted">{t("export.heading")}:</span>
-          <a href={api.exportUrl(studyId, seg.key, "nifti")} download data-testid="export-nifti">{t("export.nifti")}</a>
-          <a href={api.exportUrl(studyId, seg.key, "json")} download data-testid="export-json">{t("export.json")}</a>
-          <a href={api.exportUrl(studyId, seg.key, "png")} download data-testid="export-png">{t("export.png")}</a>
+          <a className="export-pill" href={api.exportUrl(studyId, seg.key, "nifti")} download data-testid="export-nifti">{t("export.nifti")}</a>
+          <a className="export-pill" href={api.exportUrl(studyId, seg.key, "json")} download data-testid="export-json">{t("export.json")}</a>
+          <a className="export-pill" href={api.exportUrl(studyId, seg.key, "png")} download data-testid="export-png">{t("export.png")}</a>
         </div>
       )}
     </div>
@@ -27017,9 +27336,12 @@ export function SegPanel({ onJump }: { onJump: (z: number) => void }) {
   const maskInput = useRef<HTMLInputElement>(null);
   return (
     <aside className="panel" aria-label={t("seg.heading")}>
-      <h2>{t("seg.heading")}</h2>
+      <div className="panel-head">
+        <h2>{t("seg.heading")}</h2>
+        {segs.length > 0 && <span className="badge mono">{segs.length}</span>}
+      </div>
       {segs.length === 0 ? (
-        <p className="muted" data-testid="seg-empty">{t("seg.none")}</p>
+        <p className="muted small" data-testid="seg-empty">{t("seg.none")}</p>
       ) : (
         <ul className="seg-list" data-testid="seg-list">
           {segs.map((s) => (
@@ -27032,21 +27354,23 @@ export function SegPanel({ onJump }: { onJump: (z: number) => void }) {
               />
               <input type="color" aria-label={t("seg.color")} value={s.color} onChange={(e) => setColor(s.key, e.target.value)} />
               <button type="button" className="seg-select" aria-pressed={s.key === selectedKey} onClick={() => select(s.key)}>
-                <strong>{s.key === DRAFT_KEY ? t("seg.draft") : s.key}</strong>{" "}
-                {s.summary && <span className="muted">{t(`origin.${s.summary.origin}`)}</span>}
+                <strong>{s.key === DRAFT_KEY ? t("seg.draft") : s.key}</strong>
+                {s.summary && <span className="muted small">{t(`origin.${s.summary.origin}`)}</span>}
                 {isDirty(s) && <span className="dot-unsaved" title={t("edit.unsaved")} aria-label={t("edit.unsaved")} />}
               </button>
             </li>
           ))}
         </ul>
       )}
-      <button type="button" className="btn" data-testid="new-manual" onClick={newDraft}>
-        {t("seg.newManual")}
-      </button>
-      {/* nạp mặt nạ NIfTI rời (SPECS §12.2 `segmentations/import`, `12.6`): phải cùng hình học với CT đang mở */}
-      <button type="button" className="btn" data-testid="import-mask" onClick={() => maskInput.current?.click()}>
-        {t("seg.importMask")}
-      </button>
+      <div className="seg-actions-stack">
+        <button type="button" className="btn btn-sm btn-block" data-testid="new-manual" onClick={newDraft}>
+          {t("seg.newManual")}
+        </button>
+        {/* nạp mặt nạ NIfTI rời (SPECS §12.2 `segmentations/import`, `12.6`): phải cùng hình học với CT đang mở */}
+        <button type="button" className="btn btn-sm btn-block" data-testid="import-mask" onClick={() => maskInput.current?.click()}>
+          {t("seg.importMask")}
+        </button>
+      </div>
       <input
         ref={maskInput}
         type="file"
@@ -27062,7 +27386,7 @@ export function SegPanel({ onJump }: { onJump: (z: number) => void }) {
       <p className="muted small">{t("seg.importHint")}</p>
       {selected && <SegDetail seg={selected} onJump={onJump} />}
       <hr />
-      <PackageDownload />
+      <PackageDownload className="btn-block" />
     </aside>
   );
 }
@@ -27725,20 +28049,22 @@ function ShellInner({ children }: { children: ReactNode }) {
   return (
     <main className="page page-study">
       <div className="study-bar">
-        <div>
-          <span className="badge" data-testid="study-kind" data-kind={info.kind}>{info.kind === "package" ? t("study.kindPackage") : t("study.kindCt")}</span>{" "}
-          <span className="muted small" data-testid="study-shape">
+        <div className="study-bar-meta">
+          <span className="badge" data-testid="study-kind" data-kind={info.kind}>{info.kind === "package" ? t("study.kindPackage") : t("study.kindCt")}</span>
+          <span className="muted small mono" data-testid="study-shape">
             {t("study.shape", { nz: nz ?? 0, ny: ny ?? 0, nx: nx ?? 0, sz: fmt(sz, 2), sy: fmt(sy, 2), sx: fmt(sx, 2) })}
           </span>
         </div>
-        <nav className="row" aria-label={t("study.results")}>
-          <Link className="btn btn-sm" aria-current={!onResults ? "page" : undefined} href={base}>
-            {t("study.viewer")}
-          </Link>
-          <Link className="btn btn-sm" aria-current={onResults ? "page" : undefined} href={`${base}/results`} data-testid="nav-results">
-            {t("study.results")}
-          </Link>
-          <Link className="btn btn-sm" href="/">
+        <nav className="study-nav" aria-label={t("study.results")}>
+          <div className="seg-tabs">
+            <Link className="btn btn-sm" aria-current={!onResults ? "page" : undefined} href={base}>
+              {t("study.viewer")}
+            </Link>
+            <Link className="btn btn-sm" aria-current={onResults ? "page" : undefined} href={`${base}/results`} data-testid="nav-results">
+              {t("study.results")}
+            </Link>
+          </div>
+          <Link className="btn btn-sm btn-ghost" href="/">
             {t("study.newUpload")}
           </Link>
           <button
@@ -27756,10 +28082,10 @@ function ShellInner({ children }: { children: ReactNode }) {
         </nav>
       </div>
       {info.domain_warnings && info.domain_warnings.length > 0 && (
-        <p className="warn-text" data-testid="domain-warnings">{t("study.domainWarnings", { list: info.domain_warnings.join(", ") })}</p>
+        <p className="warn-banner" data-testid="domain-warnings">{t("study.domainWarnings", { list: info.domain_warnings.join(", ") })}</p>
       )}
       {warnings.length > 0 && (
-        <p className="warn-text" role="status" data-testid="package-warnings">{t("study.warnings", { list: warnings.join(", ") })}</p>
+        <p className="warn-banner" role="status" data-testid="package-warnings">{t("study.warnings", { list: warnings.join(", ") })}</p>
       )}
       <SessionWarning />
       <NoticeBar />
@@ -27972,6 +28298,7 @@ export function StudyViewer() {
   return (
     <div className="workspace">
       <aside className="toolbar" aria-label={t("tool.group")}>
+        <div className="section-label">{t("tool.group")}</div>
         <div role="toolbar" aria-label={t("tool.group")} className="tool-buttons">
           {TOOLS.map((x) => (
             <button
@@ -27983,11 +28310,12 @@ export function StudyViewer() {
               title={`${t(x.key)} (${x.hot})`}
               onClick={() => setTool(x.id)}
             >
-              {t(x.key)} <kbd>{x.hot}</kbd>
+              <span>{t(x.key)}</span>
+              <kbd>{x.hot}</kbd>
             </button>
           ))}
         </div>
-        <p className="muted small" data-testid="tool-hint">{hint}</p>
+        <p className="tool-hint-box" data-testid="tool-hint">{hint}</p>
 
         {tool === "click" && (
           <fieldset className="opts">
@@ -28000,10 +28328,16 @@ export function StudyViewer() {
                 </option>
               ))}
             </select>
-            <div className="row small">
-              <span>{t("seg.zRange")}:</span>
-              <input type="number" aria-label={t("seg.zFrom")} placeholder={t("seg.zFrom")} min={0} max={total - 1} value={zFrom} onChange={(e) => setZFrom(e.target.value)} className="num" />
-              <input type="number" aria-label={t("seg.zTo")} placeholder={t("seg.zTo")} min={0} max={total - 1} value={zTo} onChange={(e) => setZTo(e.target.value)} className="num" />
+            <span className="muted small">{t("seg.zRange")}</span>
+            <div className="num-pair">
+              <label>
+                {t("seg.zFrom")}
+                <input type="number" aria-label={t("seg.zFrom")} placeholder={t("seg.zFrom")} min={0} max={total - 1} value={zFrom} onChange={(e) => setZFrom(e.target.value)} className="num" />
+              </label>
+              <label>
+                {t("seg.zTo")}
+                <input type="number" aria-label={t("seg.zTo")} placeholder={t("seg.zTo")} min={0} max={total - 1} value={zTo} onChange={(e) => setZTo(e.target.value)} className="num" />
+              </label>
             </div>
           </fieldset>
         )}
@@ -28011,7 +28345,7 @@ export function StudyViewer() {
         {brushTool && (
           <fieldset className="opts" data-testid="brush-options">
             <legend>{t("brush.radius")}</legend>
-            <div className="row">
+            <div className="num-pair">
               <input
                 type="number"
                 aria-label={t("brush.radius")}
@@ -28032,13 +28366,13 @@ export function StudyViewer() {
               {t("brush.clamp")}
             </label>
             {clamp.enabled && (
-              <div className="row small">
+              <div className="num-pair">
                 <label>
-                  {t("brush.lo")}{" "}
+                  {t("brush.lo")}
                   <input type="number" data-testid="clamp-lo" className="num" value={clamp.lo ?? ""} onChange={(e) => setClamp((c) => ({ ...c, lo: e.target.value === "" ? null : Number(e.target.value) }))} />
                 </label>
                 <label>
-                  {t("brush.hi")}{" "}
+                  {t("brush.hi")}
                   <input type="number" data-testid="clamp-hi" className="num" value={clamp.hi ?? ""} onChange={(e) => setClamp((c) => ({ ...c, hi: e.target.value === "" ? null : Number(e.target.value) }))} />
                 </label>
               </div>
@@ -28063,17 +28397,18 @@ export function StudyViewer() {
           </fieldset>
         )}
 
-        <div className="row">
-          <button type="button" className="btn" data-testid="undo" disabled={!editor?.canUndo} onClick={undo} title="Ctrl+Z">
+        <hr />
+        <div className="history-row">
+          <button type="button" className="btn btn-sm" data-testid="undo" disabled={!editor?.canUndo} onClick={undo} title="Ctrl+Z">
             {t("edit.undo")}
           </button>
-          <button type="button" className="btn" data-testid="redo" disabled={!editor?.canRedo} onClick={redo} title="Ctrl+Y">
+          <button type="button" className="btn btn-sm" data-testid="redo" disabled={!editor?.canRedo} onClick={redo} title="Ctrl+Y">
             {t("edit.redo")}
           </button>
         </div>
         <button
           type="button"
-          className="btn"
+          className="btn btn-sm btn-block"
           data-testid="clear-slice"
           disabled={!editor || editor.count(z) === 0}
           onClick={() => {
@@ -28083,44 +28418,46 @@ export function StudyViewer() {
           {t("edit.clearSlice")}
         </button>
         <p className="muted small">{t("edit.historyHint", { n: 100 })}</p>
-        {selected && changed > 0 && <p className="muted small" data-testid="changed-slices">{t("edit.changedSlices", { n: changed })}</p>}
+        {selected && changed > 0 && <p className="muted small mono" data-testid="changed-slices">{t("edit.changedSlices", { n: changed })}</p>}
         <span className="visually-hidden" aria-live="polite">{touchedSlices}</span>
       </aside>
 
       <section className="stage" aria-label={t("study.viewer")}>
         <div className="stage-bar">
-          <div className="row" role="group" aria-label={t("viewer.window")}>
-            {(["lung", "mediastinum", "custom"] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                className="btn btn-sm"
-                aria-pressed={win.preset === p}
-                data-testid={`window-${p}`}
-                onClick={() => setWin(p === "custom" ? { preset: "custom", wl: win.wl, ww: win.ww } : presetWindow(p))}
-              >
-                {t(`viewer.${p}`)}
-              </button>
-            ))}
+          <div className="control-group">
+            <div className="seg-group" role="group" aria-label={t("viewer.window")}>
+              {(["lung", "mediastinum", "custom"] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  className="btn btn-sm"
+                  aria-pressed={win.preset === p}
+                  data-testid={`window-${p}`}
+                  onClick={() => setWin(p === "custom" ? { preset: "custom", wl: win.wl, ww: win.ww } : presetWindow(p))}
+                >
+                  {t(`viewer.${p}`)}
+                </button>
+              ))}
+            </div>
             {win.preset === "custom" && (
               <>
-                <label className="small">
+                <label className="small muted">
                   {t("viewer.wl")} <input type="number" className="num" value={win.wl} onChange={(e) => setWin({ ...win, wl: Number(e.target.value) })} />
                 </label>
-                <label className="small">
+                <label className="small muted">
                   {t("viewer.ww")} <input type="number" className="num" min={1} value={win.ww} onChange={(e) => setWin({ ...win, ww: Number(e.target.value) })} />
                 </label>
               </>
             )}
           </div>
-          <div className="row">
-            <button type="button" className="btn btn-sm" onClick={() => canvasHandle.current?.zoomBy(1.25)} aria-label={t("viewer.zoomIn")}>+</button>
+          <div className="seg-group">
             <button type="button" className="btn btn-sm" onClick={() => canvasHandle.current?.zoomBy(0.8)} aria-label={t("viewer.zoomOut")}>−</button>
             <button type="button" className="btn btn-sm" onClick={() => canvasHandle.current?.fit()}>{t("viewer.fit")}</button>
+            <button type="button" className="btn btn-sm" onClick={() => canvasHandle.current?.zoomBy(1.25)} aria-label={t("viewer.zoomIn")}>+</button>
           </div>
-          <div className="row small">
-            <label>
-              {t("viewer.opacity")}{" "}
+          <div className="control-group small">
+            <label className="opacity-control">
+              <span>{t("viewer.opacity")}</span>
               <input type="range" min={0.1} max={1} step={0.05} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} />
             </label>
             <label className="check"><input type="checkbox" checked={showFill} onChange={(e) => setShowFill(e.target.checked)} />{t("viewer.showFill")}</label>
@@ -28254,18 +28591,22 @@ export function UploadPanel() {
   const done = progress && progress.total !== null && progress.loaded >= progress.total;
   return (
     <section className="card upload-card" aria-labelledby="upload-h">
-      <h1 id="upload-h">{t("upload.heading")}</h1>
-      <p>{t("upload.intro")}</p>
+      <div className="upload-header">
+        <h1 id="upload-h">{t("upload.heading")}</h1>
+        <p>{t("upload.intro")}</p>
+      </div>
       <div role="radiogroup" aria-label={t("upload.heading")} className="radio-cards">
         {(["ct", "package"] as Mode[]).map((m) => (
           <label key={m} className={`radio-card${mode === m ? " is-on" : ""}`}>
-            <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} disabled={busy} />
-            <span className="radio-title">{t(m === "ct" ? "upload.modeCt" : "upload.modePackage")}</span>
-            <span className="muted">{t(m === "ct" ? "upload.hintCt" : "upload.hintPackage")}</span>
+            <span className="radio-card-head">
+              <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} disabled={busy} />
+              <span className="radio-title">{t(m === "ct" ? "upload.modeCt" : "upload.modePackage")}</span>
+            </span>
+            <span className="muted small">{t(m === "ct" ? "upload.hintCt" : "upload.hintPackage")}</span>
           </label>
         ))}
       </div>
-      <p className="muted">{t("upload.autoDetect")}</p>
+      <p className="muted small">{t("upload.autoDetect")}</p>
 
       <div
         className={`dropzone${drag ? " is-drag" : ""}`}
@@ -28280,7 +28621,7 @@ export function UploadPanel() {
           if (!busy) pick(e.dataTransfer.files);
         }}
       >
-        <p>{t("upload.drop")}</p>
+        <p className="dropzone-title">{t("upload.drop")}</p>
         <input
           ref={inputRef}
           data-testid="upload-input"
@@ -28291,18 +28632,15 @@ export function UploadPanel() {
           aria-label={t("upload.choose")}
           onChange={(e) => pick(e.target.files)}
         />
-        {files.length > 0 && <p data-testid="upload-selected">{t("upload.selected", { names: files.map((f) => `${f.name} (${fmtBytes(f.size)})`).join(", ") })}</p>}
+        {files.length > 0 && (
+          <p className="upload-selected" data-testid="upload-selected">
+            {t("upload.selected", { names: files.map((f) => `${f.name} (${fmtBytes(f.size)})`).join(", ") })}
+          </p>
+        )}
       </div>
 
-      {server && (
-        <p className="muted">
-          {t("upload.limit", { mb: server.limits.max_upload_mb, slices: server.limits.max_slices, ttl: server.limits.session_ttl_min })}
-        </p>
-      )}
-      <p className="muted">{t("upload.privacy")}</p>
-
       {progress && (
-        <div aria-live="polite">
+        <div className="upload-progress-box" aria-live="polite">
           <progress value={progress.loaded} max={progress.total ?? undefined} data-testid="upload-progress" />
           <p>
             {done
@@ -28312,11 +28650,11 @@ export function UploadPanel() {
         </div>
       )}
       {error && (
-        <p role="alert" className="error-text" data-testid="upload-error">
+        <p role="alert" className="notice notice-error" data-testid="upload-error">
           {error}
         </p>
       )}
-      <div className="row">
+      <div className="upload-actions">
         <button type="button" className="btn btn-primary" data-testid="upload-start" disabled={busy || files.length === 0} onClick={start}>
           {t("upload.start")}
         </button>
@@ -28325,6 +28663,15 @@ export function UploadPanel() {
             {t("upload.cancel")}
           </button>
         )}
+      </div>
+
+      <div className="upload-meta">
+        {server && (
+          <p className="muted small">
+            {t("upload.limit", { mb: server.limits.max_upload_mb, slices: server.limits.max_slices, ttl: server.limits.session_ttl_min })}
+          </p>
+        )}
+        <p className="muted small">{t("upload.privacy")}</p>
       </div>
     </section>
   );

@@ -34,10 +34,11 @@ const KNOWN_FLAGS = new Set([
 export function FlagList({ flags, measurements }: { flags: string[]; measurements: Measurements }) {
   const { t } = useI18n();
   const items = [...flags];
+  const hasAny = items.length > 0 || measurements.touches_image_border;
   return (
-    <div className="flags" data-testid="flag-list">
+    <div className={`flags${hasAny ? " has-flags" : ""}`} data-testid="flag-list">
       <h4>{t("flag.heading")}</h4>
-      {items.length === 0 && !measurements.touches_image_border ? (
+      {!hasAny ? (
         <p className="muted">{t("flag.none")}</p>
       ) : (
         <ul>
@@ -95,7 +96,7 @@ export function AiVsEdited({ seg }: { seg: SegmentationSummary }) {
   const a = seg.ai_vs_edited;
   if (!a) return null;
   return (
-    <p className="muted" data-testid="ai-vs-edited">
+    <p className="ai-vs-edited-box" data-testid="ai-vs-edited">
       {t("origin.aiVsEdited", { dice: fmt(a.dice_3d, 3), vol: a.volume_change_pct === null || a.volume_change_pct === undefined ? "—" : `${a.volume_change_pct > 0 ? "+" : ""}${a.volume_change_pct.toFixed(1)}%` })}
     </p>
   );

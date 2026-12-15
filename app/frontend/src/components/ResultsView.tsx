@@ -15,34 +15,36 @@ export function ResultsView() {
   const saved = segs.filter((s) => s.key !== DRAFT_KEY && s.summary);
   return (
     <div className="results" data-testid="results">
-      <div className="row">
+      <div className="results-header">
         <h1>{t("study.results")}</h1>
-        <Link className="btn btn-sm" href={`/studies/${studyId}`}>{t("study.viewer")}</Link>
-        <PackageDownload />
+        <div className="row">
+          <Link className="btn btn-sm" href={`/studies/${studyId}`}>{t("study.viewer")}</Link>
+          <PackageDownload className="btn-sm" />
+        </div>
       </div>
-      {segs.some(isDirty) && <p className="warn-text">{t("edit.unsavedMeasures")}</p>}
+      {segs.some(isDirty) && <p className="warn-banner">{t("edit.unsavedMeasures")}</p>}
       {saved.length === 0 && <p className="muted">{t("seg.none")}</p>}
       <div className="results-grid">
         {saved.map((s) => {
           const sum = s.summary!;
           return (
-            <article key={s.key} className="card" data-testid="result-card" data-sid={sum.sid}>
+            <article key={s.key} className="card result-card" data-testid="result-card" data-sid={sum.sid}>
               <header className="seg-detail-head">
                 <h2>{sum.sid}</h2>
                 <OriginBadge seg={sum} />
               </header>
               <AiVsEdited seg={sum} />
-              <p className="muted small">{t("seg.revision", { rev: sum.revision })} · {fmtTime(sum.edited_at ?? sum.created_at, locale)}</p>
+              <p className="muted small mono">{t("seg.revision", { rev: sum.revision })} · {fmtTime(sum.edited_at ?? sum.created_at, locale)}</p>
               <MeasureTable seg={sum} />
               <FlagList flags={sum.flags} measurements={sum.measurements} />
               {sum.note && (
-                <p data-testid="result-note"><strong>{t("seg.note")}:</strong> {sum.note}</p>
+                <p className="result-note-box" data-testid="result-note"><strong>{t("seg.note")}:</strong> {sum.note}</p>
               )}
-              <div className="row small">
+              <div className="export-links small">
                 <span className="muted">{t("export.heading")}:</span>
-                <a href={api.exportUrl(studyId, sum.sid, "nifti")} download>{t("export.nifti")}</a>
-                <a href={api.exportUrl(studyId, sum.sid, "json")} download>{t("export.json")}</a>
-                <a href={api.exportUrl(studyId, sum.sid, "png")} download>{t("export.png")}</a>
+                <a className="export-pill" href={api.exportUrl(studyId, sum.sid, "nifti")} download>{t("export.nifti")}</a>
+                <a className="export-pill" href={api.exportUrl(studyId, sum.sid, "json")} download>{t("export.json")}</a>
+                <a className="export-pill" href={api.exportUrl(studyId, sum.sid, "png")} download>{t("export.png")}</a>
               </div>
               <p className="muted small">{t("measure.disclaimer")}</p>
             </article>
