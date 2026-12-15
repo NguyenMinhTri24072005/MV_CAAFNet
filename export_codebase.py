@@ -1,16 +1,20 @@
 # -*- coding: utf-8 -*-
 """
 export_codebase.py - Xuất cấu trúc thư mục và mã nguồn của dự án MV_CAAFNet
-(tái hiện CAAF-ResUNet, phân đoạn nốt phổi trên LIDC-IDRI / LUNA16) ra một file văn bản.
+(tái hiện CAAF-ResUNet, phân đoạn nốt phổi trên LIDC-IDRI / LUNA16, và ứng dụng caafseg Phase 11-12) ra một file văn bản.
 
 Nội dung xuất (mặc định):
-  - File gốc : CLAUDE.md, README.md, requirements-*.txt, .gitignore, .python-version
+  - File gốc : CLAUDE.md, README.md, requirements-*.txt, .gitignore, .python-version, conftest.py
   - Mã nguồn : src/ (kể cả src/data/), configs/, tests/, tools/, notebooks/ (chỉ cell code/markdown)
+  - Ứng dụng : app/backend (caafseg, caafseg_api, tests, pyproject.toml), app/frontend (Next.js: .ts/.tsx/.mjs/.mts,
+               tests vitest + Playwright), app/models (registry.yaml, model card)
   - Tài liệu : docs/ (PLANNING, ISSUES, SPEC_REVIEW, MARKDOWN) - tắt bằng --no-docs
   - Tùy chọn : reports/*.md - bật bằng --with-reports
 
-Không xuất: data/, experiments/ (ở GỐC repo, đã gitignore), .venv, .git, .claude, checkpoint
-(*.pt/*.h5/*.npz), ảnh, PDF, LaTeX (docs/PDF) và bản dịch paper.
+Không xuất: data/, experiments/, models/ (ở GỐC repo, đã gitignore), .venv, .git, .claude, .next, node_modules,
+checkpoint (*.pt/*.h5/*.npz/*.onnx), ảnh, PDF, LaTeX (docs/PDF), bản dịch paper; tệp sinh tự động / tạm của app
+(lockfile, schema.d.ts sinh từ openapi.json, openapi.json, next-env.d.ts, AGENTS.md của Next.js, model card chép sang
+public/, báo cáo Playwright).
 
 Lưu ý: so khớp thư mục loại trừ theo ĐƯỜNG DẪN TƯƠNG ĐỐI từ gốc repo, KHÔNG theo tên. Nếu loại theo
 tên "data" thì sẽ làm mất cả src/data/ (pipeline dữ liệu) - cùng lý do .gitignore dùng "/data/".
@@ -33,7 +37,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 ROOT_DIR = Path(__file__).resolve().parent
 DEFAULT_OUTPUT = ROOT_DIR / "codebase_summary.txt"
-PROJECT_TITLE = "MV_CAAFNet - CAAF-ResUNet reproduction, LIDC-IDRI / LUNA16, 64x64 CT patches"
+PROJECT_TITLE = "MV_CAAFNet - CAAF-ResUNet reproduction, LIDC-IDRI / LUNA16, 64x64 CT patches + caafseg app"
 
 # File ở gốc repo được xuất nội dung (theo thứ tự).
 ROOT_FILES = [
@@ -43,10 +47,11 @@ ROOT_FILES = [
     "requirements-colab.txt",
     ".gitignore",
     ".python-version",
+    "conftest.py",
 ]
 
 # Thư mục mã nguồn (tương đối từ gốc repo) được quét, theo thứ tự xuất.
-CODE_DIRS = ["src", "configs", "tests", "tools", "notebooks"]
+CODE_DIRS = ["src", "configs", "tests", "tools", "notebooks", "app"]
 DOC_DIRS = ["docs"]  # bỏ qua khi dùng --no-docs
 REPORT_DIRS = ["reports"]  # chỉ quét khi dùng --with-reports
 
@@ -58,6 +63,8 @@ EXCLUDE_DIR_NAMES = {
     "node_modules",
     "wandb",
     "tb_logs",
+    "playwright-report",  # báo cáo tạm của Playwright (có .md nên lọt bộ lọc đuôi)
+    "test-results",
 }
 
 # Loại trừ theo ĐƯỜNG DẪN tương đối từ gốc repo (posix). Thư mục: loại cả cây con.
@@ -66,6 +73,12 @@ EXCLUDE_REL_PATHS = {
     "experiments",
     "docs/PDF",  # PDF paper + LaTeX luận văn (WIP của người dùng)
     "docs/MARKDOWN/caaf_resunet_markdown/paper.md",  # bản dịch paper (~94 KB), không phải code
+    # app/frontend: tệp sinh tự động hoặc bản sao
+    "app/frontend/public/model-cards",  # `predev` chép từ app/models (trùng)
+    "app/frontend/next-env.d.ts",  # Next.js tự sinh, đã gitignore
+    "app/frontend/AGENTS.md",  # Next.js tự sinh
+    "app/frontend/pnpm-lock.yaml",  # lockfile (~160 KB)
+    "app/frontend/src/lib/api/schema.d.ts",  # sinh từ app/backend/openapi.json (`pnpm gen:api`)
 }
 
 EXCLUDE_FILES = {
@@ -74,7 +87,8 @@ EXCLUDE_FILES = {
     ".DS_Store",
 }
 
-ALLOWED_EXTENSIONS = {".py", ".yaml", ".yml", ".sh", ".bat", ".md"}
+# .json / .lock không có trong danh sách: openapi.json (sinh từ code), uv.lock, package.json, tsconfig.json bị bỏ qua.
+ALLOWED_EXTENSIONS = {".py", ".yaml", ".yml", ".sh", ".bat", ".md", ".toml", ".ts", ".tsx", ".mjs", ".mts"}
 NOTEBOOK_EXTENSIONS = {".ipynb"}
 
 
@@ -168,6 +182,8 @@ def artifacts_summary(with_reports: bool) -> str:
         lines.append(f"  ├── experiments/ ({sum(per_ds.values())} run: {detail}; chứa last.pt/best.pt/preds.npz - bỏ qua)")
     if (ROOT_DIR / "reports").is_dir() and not with_reports:
         lines.append("  ├── reports/ (bảng/hình kết quả - dùng --with-reports để xuất các file .md)")
+    if (ROOT_DIR / "models").is_dir():
+        lines.append("  ├── models/ (model bundle ONNX - bỏ qua; danh mục ở app/models/registry.yaml)")
     if (ROOT_DIR / "docs" / "PDF").is_dir():
         lines.append("  └── docs/PDF/ (paper PDF + LaTeX luận văn - bỏ qua)")
     return "\n".join(lines) + "\n" if lines else ""

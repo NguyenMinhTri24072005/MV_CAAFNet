@@ -11,7 +11,8 @@ const config: NextConfig = {
   // e2e / dev mở bằng 127.0.0.1 (Next 16 chặn tài nguyên dev từ origin lạ)
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   // segment AI có thể mất tới ~15 s, tải/xuất gói lớn lâu hơn (SPECS §13.1: timeout ≥ 120 s / 300 s)
-  experimental: { proxyTimeout: 300_000 },
+  // mặc định Next 16 cắt body proxy ở 10 MB → nâng lên 1 GB khớp MAX_UPLOAD_MB=1024 của backend
+  experimental: { proxyTimeout: 300_000, proxyClientMaxBodySize: "1gb" },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${BACKEND_URL}/api/:path*` },
