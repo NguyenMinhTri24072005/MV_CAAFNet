@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { en } from "@/lib/i18n/en";
 import { vi } from "@/lib/i18n/vi";
-import { interpolate, translate } from "@/lib/i18n";
+import { describeError, interpolate, translate } from "@/lib/i18n";
+import { ApiError } from "@/lib/api/client";
 import { LruCache } from "@/lib/viewer/lru";
 import { formatCountdown, parseExpires, remainingMs, sessionClock, shouldWarn, WARN_BEFORE_MS } from "@/lib/session";
 import { presetWindow, windowQuery } from "@/lib/viewer/window";
@@ -26,6 +27,18 @@ describe("i18n vi / en", () => {
     expect(vi["seg.noteReminder"]).toContain("Không nhập");
     expect(en["seg.noteReminder"].toLowerCase()).toContain("do not enter");
     expect(vi["export.packageNotice"]).toContain("chịu trách nhiệm lưu trữ");
+    // Y16: cụm "bảo toàn hình học", không ngụ ý đã kiểm định lâm sàng
+    expect(vi["measure.disclaimer"]).toBe("Số đo bảo toàn hình học tái lập được từ mặt nạ, không phải phép đo đã kiểm định lâm sàng.");
+    expect(en["measure.disclaimer"]).toBe("Reproducible geometry-preserving measurements from the mask, not clinically validated measurements.");
+  });
+
+  it("describeError: ưu tiên thông điệp theo mã lỗi máy chủ, nếu không theo mã trạng thái", () => {
+    const sha = new ApiError(422, "checksum_mismatch", "sai SHA-256: package.json", "abc123");
+    expect(describeError("vi", sha)).toBe(`${vi["error.code.checksum_mismatch"]} (Mã yêu cầu: abc123)`);
+    expect(describeError("en", sha)).toContain("SHA-256");
+    expect(describeError("vi", new ApiError(422, "no_nodule", "x"))).toBe(vi["error.unprocessable"]);
+    expect(describeError("vi", new ApiError(422, "constructor", "x"))).toBe(vi["error.unprocessable"]);
+    expect(describeError("vi", new ApiError(418, "teapot", "x"))).toBe("Lỗi không xác định (418).");
   });
 
   it("interpolate thay tham số và giữ nguyên tham số thiếu", () => {
@@ -93,7 +106,8 @@ describe("cửa sổ HU & LRU", () => {
 });
 
 describe("client OpenAPI", () => {
-  it("schema.d.ts không lệch app/backend/openapi.json", () => {
+  // chạy openapi-typescript trong tiến trình con: có thể > 5 s mặc định khi CPU bận
+  it("schema.d.ts không lệch app/backend/openapi.json", { timeout: 15000 }, () => {
     const script = fileURLToPath(new URL("../../scripts/gen-api.mjs", import.meta.url));
     expect(() => execFileSync(process.execPath, [script, "--check"], { stdio: "pipe" })).not.toThrow();
   });

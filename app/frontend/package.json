@@ -15,6 +15,7 @@
     "e2e": "playwright test",
     "gen:api": "node scripts/gen-api.mjs",
     "check:api": "node scripts/gen-api.mjs --check",
+    "capture:cp12": "node scripts/capture_cp12_screenshots.mjs",
     "predev": "node scripts/sync-model-cards.mjs",
     "prebuild": "node scripts/sync-model-cards.mjs"
   },

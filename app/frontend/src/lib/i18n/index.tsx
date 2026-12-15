@@ -31,10 +31,25 @@ const STATUS_KEY: Record<number, MessageKey> = {
   503: "error.unavailable",
 };
 
-/** Thông điệp lỗi hiển thị cho người dùng: theo mã trạng thái (i18n), kèm mã yêu cầu để báo lỗi. Không lặp lại dữ liệu đã gửi. */
+/** Mã lỗi máy chủ (`error.code`) có thông điệp riêng dễ hiểu hơn thông điệp theo mã trạng thái (`12.4`). */
+const CODE_KEY: Record<string, MessageKey> = {
+  checksum_mismatch: "error.code.checksum_mismatch",
+  geometry_mismatch: "error.code.geometry_mismatch",
+  invalid_manifest: "error.code.invalid_manifest",
+  missing_entry: "error.code.missing_entry",
+  unexpected_entry: "error.code.unexpected_entry",
+  invalid_zip: "error.code.invalid_zip",
+  zip_bomb: "error.code.zip_bomb",
+  unsupported_format: "error.code.unsupported_format",
+};
+
+/**
+ * Thông điệp lỗi hiển thị cho người dùng: theo mã lỗi máy chủ nếu có thông điệp riêng, nếu không theo mã trạng thái
+ * (i18n), kèm mã yêu cầu để báo lỗi. Không lặp lại dữ liệu đã gửi.
+ */
 export function describeError(lang: Lang, e: unknown): string {
   if (e instanceof ApiError) {
-    const key = STATUS_KEY[e.status];
+    const key = (Object.hasOwn(CODE_KEY, e.code) ? CODE_KEY[e.code] : undefined) ?? STATUS_KEY[e.status];
     const base = key ? translate(lang, key) : translate(lang, "error.generic", { status: e.status });
     return e.requestId ? `${base} (${translate(lang, "error.requestId", { id: e.requestId })})` : base;
   }
