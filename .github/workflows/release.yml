@@ -79,11 +79,11 @@ jobs:
       IMAGE: ghcr.io/${{ needs.meta.outputs.owner }}/mv-caafnet-${{ matrix.component }}
       VERSION: ${{ needs.meta.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
 
       - name: Build image (nạp cục bộ để quét trước khi đẩy)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: app/deploy/Dockerfile.${{ matrix.component }}
@@ -105,7 +105,7 @@ jobs:
       - name: Trivy (chặn HIGH/CRITICAL chưa có ngoại lệ) + SBOM CycloneDX — trước khi đẩy
         run: bash app/deploy/trivy_scan.sh "$IMAGE:$VERSION" scan
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -113,7 +113,7 @@ jobs:
 
       - name: Push GHCR (provenance + SBOM của BuildKit)
         id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: app/deploy/Dockerfile.${{ matrix.component }}
@@ -135,7 +135,7 @@ jobs:
           cache-from: type=gha,scope=release-${{ matrix.component }}
 
       - name: Attestation provenance (Sigstore, đẩy kèm lên GHCR)
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@v4
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.push.outputs.digest }}
@@ -154,7 +154,7 @@ jobs:
             echo "Kiểm attestation: \`gh attestation verify oci://$IMAGE:$VERSION --repo $GITHUB_REPOSITORY\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.component }}
           path: |
@@ -170,8 +170,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-*
           path: dist
