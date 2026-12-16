@@ -918,6 +918,9 @@ def main(argv: list[str] | None = None) -> int:
         jobs = jobs[: int(args.limit)]
     print(f"[preprocess_3d] {args.dataset}: {len(jobs)} scan → {out_dir} | split {split_path} "
           f"({', '.join(f'{k}={len(split_payload[k])}' for k in SPLITS)})", flush=True)
+    n_done = sum(1 for j in jobs if Path(j["done_marker"]).exists())
+    print(f"[preprocess_3d] resume: đã xong {n_done}/{len(jobs)}, còn lại {len(jobs) - n_done} scan "
+          f"(workers={int(args.workers)})", flush=True)
     fn = {"luna16": process_luna16_scan, "lidc": process_lidc_scan, "nsclc": process_nsclc_case}[args.dataset]
     run = run_parallel(fn, jobs, int(args.workers), out_dir / "errors.csv", desc=f"preprocess_3d {args.dataset}")
     split_of = {sid: k for k in SPLITS for sid in split_payload[k]}     # scan_id → split
