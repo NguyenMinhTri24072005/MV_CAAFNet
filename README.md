@@ -431,6 +431,13 @@ Số liệu dưới đây lấy từ `results.json` (`summary`) trong `experimen
 | LIDC-IDRI | `caaf_dice_s42` | 76,43 | 78,10 | 79,20 | 0,8250 | 13,45 | 36,47 | 4 |
 | LIDC-IDRI | `caaf_hausdorff_s42` (`λ=1`) | 75,49 | 78,25 | 78,50 | **0,7747** | **10,28** | **39,90** | 11 |
 
+Đầy đủ các chỉ số chi tiết của 2 run **đối chứng chia theo lát `S1`** (LUNA16, checkpoint `last`, `n = 1.200` patch thuộc `461` bệnh nhân; **có rò rỉ lát cắt cùng nốt/bệnh nhân**, tách riêng khỏi bảng chính 0 % rò rỉ; nguồn: `experiments/luna16/*__s1-slice/eval_test_last/results.json`):
+
+| Run (`s1-slice`, LUNA16, `last`) | Dice patch (%) | IoU patch (%) | Sensitivity (%) | Miss rate (%) | Specificity (%) | Dice BN (`n=461`) | Dice gộp (%) | `Pred/GT` | FP / FN (px/patch) | Rỗng (`/1200`) | `w1 / w2` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `baseline_resunetpp_s42__s1-slice` | **86,10 ± 12,56** | **77,33 ± 16,01** | **87,43 ± 13,96** | **12,57 ± 13,96** | 99,67 ± 0,56 | **86,00** | **90,07** | 0,9798 | 12,80 / 15,73 | **1** | — |
+| `caaf_hausdorff_s42__s1-slice` | 84,11 ± 14,98 | 74,83 ± 17,82 | 82,56 ± 17,35 | 17,44 ± 17,35 | **99,76 ± 0,46** | 84,03 | **88,26** | 0,9045 | **9,30** / 23,16 | 7 | 0,181 / 0,819 |
+
 Diễn giải:
 
 1. **Co mặt nạ (*under-segmentation*) của `bidir_soft` ở `λ = 1`.** `caaf_hausdorff` cho `Pred/GT = 0,8749` (LUNA16) và `0,7747` (LIDC-IDRI), FP/patch thấp nhất nhưng FN/patch cao nhất — khớp với cơ chế giải tích ở `N2`/Mục 3: lực đẩy xuống pixel ngoài biên GT vẫn tồn tại khi xác suất vượt ngưỡng `0,5`, còn lực kéo FN tắt ngay khi `D_P` triệt tiêu. Điều này giải thích Miss rate cao và Specificity cao ở Table 5.
@@ -443,7 +450,7 @@ Diễn giải:
 | `baseline_resunetpp_s42` | `Δ=+2,46`; `t=+7,62`; `p=5,31e-14`; Wilcoxon `p=1,21e-18` | `+2,27`; `t=+4,18`; `p=4,69e-05` | `+2,69`; `t=+3,13`; `p=0,00235` |
 
    Lưu ý: đây là **cấu hình hậu nghiệm** (đề xuất sau khi quan sát kết quả trên tập test của chính giao thức); chưa có tập kiểm chứng ngoài, và không dùng cho bảng chính.
-4. **Vai trò của giao thức dữ liệu (`S1`).** Với chia **theo lát** (có rò rỉ bệnh nhân), `baseline_resunetpp` nhảy từ `81,34` lên `86,10 ± 12,56` (`+4,76`), `caaf_hausdorff` từ `80,99` lên `84,11 ± 14,98` (`+3,11`) và `std` giữa patch co từ `18,86` xuống `12,56` (baseline); Dice gộp toàn cục của baseline đạt `90,07 %` (`results.json`; tập test S1 gồm 461 bệnh nhân vì chia theo lát). Điều này **phù hợp** với giả thuyết rằng một phần đáng kể của khoảng chênh với bài báo đến từ khác biệt giao thức (bài báo không nói chia theo bệnh nhân), nhưng **không chứng minh** bài báo đã rò rỉ dữ liệu — vì bài báo còn khác về số mẫu (`N1`) và các chi tiết huấn luyện.
+4. **Vai trò của giao thức dữ liệu (`S1`).** Với chia **theo lát** (có rò rỉ bệnh nhân, tập test gồm `461` bệnh nhân), `baseline_resunetpp` nhảy từ `81,34` lên `86,10 ± 12,56 %` (`+4,76`; IoU `77,33 %`, Sens `87,43 %`, Dice BN `86,00 %`, **Dice gộp toàn cục `90,07 %`**, dự đoán rỗng chỉ `1/1200`), `caaf_hausdorff` từ `80,99` lên `84,11 ± 14,98 %` (`+3,11`; IoU `74,83 %`, Sens `82,56 %`, Dice BN `84,03 %`, **Dice gộp toàn cục `88,26 %`**, `Pred/GT = 0,9045` vẫn thấp hơn baseline do cơ chế co mặt nạ của `bidir_soft` ở `λ = 1`), và `std` giữa patch co mạnh từ `18,86` xuống `12,56` (baseline). Điều này **phù hợp** với giả thuyết rằng một phần đáng kể của khoảng chênh với bài báo đến từ khác biệt giao thức (bài báo không nói chia theo bệnh nhân), nhưng **không chứng minh** bài báo đã rò rỉ dữ liệu — vì bài báo còn khác về số mẫu (`N1`) và các chi tiết huấn luyện.
 
 ### 4.8. Số tham số & tài nguyên
 
