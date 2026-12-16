@@ -5,7 +5,9 @@
 #   4. compose-e2e — build 2 image (KHÔNG push), dựng docker compose với bundle thử, kiểm vận hành (healthcheck,
 #      1 tiến trình backend, không root, phiên trên đĩa, /metrics không qua proxy) rồi Playwright e2e 2 kịch bản
 #      qua proxy: (1) DICOM zip / NIfTI / MHD → click → mặt nạ → xuất NIfTI; (2) vòng đời chỉnh sửa → gói →
-#      xóa phiên → mở lại gói, khớp 100%. Cuối cùng soát log không chứa ghi chú / tên tệp gốc.
+#      xóa phiên → mở lại gói, khớp 100%. Sau đó app/deploy/check_security_compose.py (PLAN 13.3): 5 ca độc hại
+#      bị từ chối, gói hợp lệ ~100 MB tải lên / tải về qua proxy, RAM đỉnh backend ≤ 3 GB, log không chứa tên tệp
+#      nhạy cảm / ghi chú → playwright-report/security_13_3.json. Cuối cùng soát log không chứa ghi chú / tên tệp gốc.
 # Chặng B (release.yml → GHCR, Trivy, SBOM) KHÔNG nằm ở đây. Workflow không dùng bí mật nào; token chỉ đọc.
 
 name: ci
@@ -224,6 +226,15 @@ jobs:
           E2E_CT_DICOM_ZIP: ${{ github.workspace }}/app/deploy/.e2e/ct_sample_dicom.zip
           E2E_CT_MHD: ${{ github.workspace }}/app/deploy/.e2e/ct_sample.mhd
         run: pnpm exec playwright test
+
+      - name: Bảo mật tối thiểu & gói ~100 MB qua proxy (PLAN 13.3)
+        run: |
+          uv run --project app/backend python app/deploy/check_security_compose.py \
+            --base-url "$BASE_URL" \
+            --ct-fixture app/deploy/.e2e/ct_sample.nii.gz \
+            --compose-file app/deploy/compose.yaml \
+            --package-mb 100 --max-ram-gb 3 \
+            --report app/frontend/playwright-report/security_13_3.json
 
       - name: Log không chứa ghi chú / tên tệp gốc (SPECS §13.5)
         run: |
