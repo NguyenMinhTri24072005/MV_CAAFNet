@@ -134,6 +134,58 @@ def test_lung_box_fallback_without_air():
     assert box.fallback and box.crop_zyx == (0, 40, 0, 50, 0, 60)
 
 
+def _chest_1mm(shape_zyx=(80, 200, 200)):
+    """Khối `1 mm` (z, y, x) LPS: thân mô mềm 0 HU trong không khí, 2 lá phổi -850 HU (y nhỏ = phía trước)."""
+    nz, ny, nx = shape_zyx
+    z, y, x = np.meshgrid(np.arange(nz), np.arange(ny), np.arange(nx), indexing="ij")
+    hu = np.full(shape_zyx, -1000.0, np.float32)
+    cy, cx = ny / 2, nx / 2
+    hu[((x - cx) / (0.45 * nx)) ** 2 + ((y - cy) / (0.40 * ny)) ** 2 <= 1.0] = 0.0
+    lungs = []
+    for lx in (cx - 0.2 * nx, cx + 0.2 * nx):
+        lung = ((z - nz / 2) / (0.4 * nz)) ** 2 + ((y - cy) / (0.28 * ny)) ** 2 + ((x - lx) / (0.13 * nx)) ** 2 <= 1.0
+        hu[lung] = -850.0
+        lungs.append(lung)
+    return hu, (z, y, x), lungs
+
+
+def test_lung_box_2d_border_clearing_keeps_lung_leaking_on_few_slices():
+    """Lá phổi phải rò ra biên trước (y = 0) qua một rãnh khí ở 4 lát: xóa khí chạm biên theo TỪNG LÁT chỉ bỏ phần lá
+    phổi trên 4 lát đó, không xóa cả lá phổi 3D (lỗi cũ: lá phổi phải biến mất, hộp chỉ còn lá trái → cắt mất nốt)."""
+    r = 5.0
+    hu, (z, y, x), (_, right) = _chest_1mm()
+    nz, ny, nx = hu.shape
+    lx = nx / 2 + 0.2 * nx
+    leak = (z >= 38) & (z <= 41) & (np.abs(x - lx) <= 3) & (y <= ny / 2)
+    hu[leak] = -900.0                                            # rãnh khí nối lá phổi phải với khí ngoài cơ thể
+    assert (hu[38:42, 0, :] < -320).any()                         # khí chạm biên y = 0 ở các lát rò
+    # nốt ở phần trước của lá phổi phải, cách xa các lát rò
+    ctr = np.array([20.0, ny / 2 - 0.2 * ny, lx])
+    hu[(z - ctr[0]) ** 2 + (y - ctr[1]) ** 2 + (x - ctr[2]) ** 2 <= r ** 2] = 40.0
+    box = c3.lung_bounding_box(hu)
+    assert not box.fallback and box.air_liters > 0.3
+    # hộp khí phủ cả 2 lá phổi theo trục x (lá phải còn nguyên ở các lát không rò)
+    right_x = np.flatnonzero(right.any(axis=(0, 1)))
+    assert box.air_bbox_zyx[5] >= right_x[-1] - 2
+    faces = c3.image_edge_faces(box.crop_zyx, hu.shape)
+    dist = c3.distance_to_box_faces(ctr - box.start_zyx, r, box.shape_zyx, open_faces=faces)[0]
+    assert dist >= r + 8.0, f"nốt sát mặt hộp: còn {dist:.1f} mm"
+
+
+def test_lung_box_ct_table_guard_falls_back_on_narrow_box():
+    """Khối kích thước thật (260 × 260 mm) mất phổi, chỉ còn khoang khí kín của bàn chụp ở đáy (phía sau): hộp khí
+    hẹp (crop_h < 150 mm) dù khí > 0,3 L → lưới an toàn bật fallback, giữ toàn khối (ca FOV hẹp …147663)."""
+    shape = (60, 260, 260)
+    hu = np.full(shape, -1000.0, np.float32)
+    hu[:, 30:200, 30:230] = 0.0                                  # thân mô mềm, không còn khí phổi
+    hu[:, 205:251, 30:231] = 100.0                               # vỏ bàn chụp
+    hu[:, 210:246, 40:221] = -950.0                              # khoang khí kín bên trong bàn (không chạm biên)
+    box = c3.lung_bounding_box(hu)
+    assert box.air_liters > 0.3
+    assert box.fallback
+    assert box.crop_zyx == (0, 60, 0, 260, 0, 260)
+
+
 # ---------------------------------------------------------------------------
 # Z3 (2026-12-16) — lưu int16 HU nguyên bản, chuẩn hóa ở dataset / suy luận bằng normalize_volume
 # ---------------------------------------------------------------------------

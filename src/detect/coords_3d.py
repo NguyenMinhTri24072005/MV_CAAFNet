@@ -50,6 +50,15 @@ MIN_AIR_LITERS = 0.3              # [A] Z4: khí < 0,3 L → fallback toàn kh�
 LUNG_DOWNSAMPLE = 2               # tách khí trên lưới thưa 2 mm cho nhanh (hộp vẫn tính ở lưới 1 mm)
 LUNG_KEEP_FRAC = 0.1              # giữ mọi thành phần khí nội cơ thể có thể tích ≥ 10% thành phần lớn nhất
 LUNG_CLOSING_ITERS = 2
+# [A] Lưới an toàn ca FOV hẹp (2026-12-16, ca LUNA16 …147663): khối gốc đủ lớn mà hộp cắt quá hẹp → gần như chắc chắn
+# đã mất phổi và bắt nhầm khoang khí bàn chụp. Dải hộp bình thường trên 953 ca NSCLC + LUNA16 thật luôn ≥ 194 × 246 mm
+# (cao × rộng), nên ngưỡng 150 / 180 mm còn biên rộng; phantom nhỏ (< 220 mm) không bị ảnh hưởng.
+LUNG_GUARD_MIN_EXTENT_MM = 220.0
+LUNG_GUARD_MIN_CROP_H_MM = 150.0
+LUNG_GUARD_MIN_CROP_W_MM = 180.0
+_AXIAL_4CONN = np.array([[[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+                         [[0, 1, 0], [1, 1, 1], [0, 1, 0]],
+                         [[0, 0, 0], [0, 0, 0], [0, 0, 0]]], bool)   # liên thông 2D trong từng lát z, không nối giữa lát
 PAD_HU_I16 = -1000                # đệm ngoài biên cửa sổ trượt (int16, = không khí)
 NORM_MODES = ("zscore", "window")  # data.norm_mode: "zscore" [P] SCPM-Net §3.5 | "window" [A] [-1000, 400] → [0, 1]
 HU_STD_MIN = 1e-6
@@ -127,9 +136,15 @@ def lung_bounding_box(hu_1mm: np.ndarray, spacing_mm: float = TARGET_SPACING_MM,
                       closing_iters: int = LUNG_CLOSING_ITERS) -> LungBox:
     """Hộp bao 3D của khí nội cơ thể (hai lá phổi + khí quản) + lề an toàn — `Z4`.
 
-    Thành phần khí 6-liên thông chạm mặt biên Y hoặc X (khí ngoài cơ thể, bàn chụp) bị loại; khí chạm mặt Z được giữ
-    (phổi thường bị cắt ngang ở lát đầu/cuối). Giữ mọi thành phần có thể tích ≥ `keep_frac` × thành phần lớn nhất rồi
-    đóng hình thái học 3D. Không đụng tới giá trị HU (chỉ trả tọa độ hộp).
+    1. Xóa khí chạm biên **theo từng lát axial** `z`: gán nhãn liên thông 2D (4-liên thông) trên `air[z]` và chỉ loại
+       thành phần chạm `y = 0 / −1` hoặc `x = 0 / −1` **trên chính lát đó** (khí ngoài cơ thể, bàn chụp hở). Phổi /
+       khí quản chạm biên ở vài lát (FOV hẹp) chỉ mất phần ở các lát đó, không mất cả lá phổi 3D như cách xóa theo
+       thành phần 3D trước đây (14 ca LUNA16 rơi vào fallback, `air_liters < 0,22 L`).
+    2. Gán nhãn 3D phần khí còn lại, giữ mọi thành phần có thể tích ≥ `keep_frac` × thành phần lớn nhất, đóng hình thái
+       học 3D; khí chạm mặt Z được giữ (phổi thường bị cắt ngang ở lát đầu/cuối).
+    3. Lưới an toàn: khối gốc cao ≥ 220 mm mà hộp cắt cao < 150 mm, hoặc rộng ≥ 220 mm mà hộp rộng < 180 mm → coi là
+       bắt nhầm khoang khí bàn chụp → fallback toàn khối.
+    Chỉ dùng đặc trưng ảnh (không nhìn nhãn); không đụng tới giá trị HU (chỉ trả tọa độ hộp).
     """
     vol = np.asarray(hu_1mm)
     if vol.ndim != 3:
@@ -138,18 +153,23 @@ def lung_bounding_box(hu_1mm: np.ndarray, spacing_mm: float = TARGET_SPACING_MM,
     ds = max(1, int(downsample))
     small = vol[::ds, ::ds, ::ds]
     air = (small > air_hu[0]) & (small < air_hu[1])
-    lab, n = ndimage.label(air)
     full = (0, shape[0], 0, shape[1], 0, shape[2])
     voxel_l = (ds * float(spacing_mm)) ** 3 / 1e6
+    # (1) xóa khí chạm biên Y/X theo từng lát: một lần label với cấu trúc chỉ nối trong mặt phẳng axial
+    lab2d, n2d = ndimage.label(air, structure=_AXIAL_4CONN)
+    if n2d:
+        border = np.unique(np.concatenate([lab2d[:, 0, :].ravel(), lab2d[:, -1, :].ravel(),
+                                           lab2d[:, :, 0].ravel(), lab2d[:, :, -1].ravel()]))
+        drop = np.zeros(n2d + 1, bool)
+        drop[border] = True
+        drop[0] = False
+        air &= ~drop[lab2d]
+    # (2) thành phần 3D của phần khí nội cơ thể còn lại
+    lab, n = ndimage.label(air)
     if n == 0:
         return LungBox(full, True, 0.0, None, 0)
-    border = np.unique(np.concatenate([lab[:, 0, :].ravel(), lab[:, -1, :].ravel(),
-                                       lab[:, :, 0].ravel(), lab[:, :, -1].ravel()]))
     counts = np.bincount(lab.ravel(), minlength=n + 1)
     counts[0] = 0
-    counts[border] = 0
-    if counts.max() == 0:
-        return LungBox(full, True, 0.0, None, 0)
     keep = np.flatnonzero(counts >= keep_frac * counts.max())
     mask = np.isin(lab, keep)
     if closing_iters > 0:
@@ -167,6 +187,13 @@ def lung_bounding_box(hu_1mm: np.ndarray, spacing_mm: float = TARGET_SPACING_MM,
     crop = []
     for ax in range(3):
         crop += [max(0, air_box[2 * ax] - m), min(shape[ax], air_box[2 * ax + 1] + m)]
+    # (3) lưới an toàn chống cắt nhầm vào khoang khí bàn chụp trên ca FOV hẹp
+    sp = float(spacing_mm)
+    h_mm, w_mm = shape[1] * sp, shape[2] * sp
+    crop_h_mm, crop_w_mm = (crop[3] - crop[2]) * sp, (crop[5] - crop[4]) * sp
+    if (h_mm >= LUNG_GUARD_MIN_EXTENT_MM and crop_h_mm < LUNG_GUARD_MIN_CROP_H_MM) or \
+            (w_mm >= LUNG_GUARD_MIN_EXTENT_MM and crop_w_mm < LUNG_GUARD_MIN_CROP_W_MM):
+        return LungBox(full, True, air_l, None, int(len(keep)))
     return LungBox(tuple(crop), False, air_l, tuple(air_box), int(len(keep)))  # type: ignore[arg-type]
 
 
