@@ -1,6 +1,6 @@
 """Hợp đồng Notebook ↔ CLI ↔ SPECS Phụ lục A/B (không cần torch).
 
-- 7 notebook là JSON / nbformat hợp lệ, cell đầu tiên là code cell tham số, không còn chuỗi cũ.
+- 8 notebook là JSON / nbformat hợp lệ, cell đầu tiên là code cell tham số, không còn chuỗi cũ.
 - Mọi cờ `--...` notebook lắp vào lệnh `python -m src.<script>` đều có thật trong `build_parser()`.
 - Mỗi script ở Phụ lục A có đúng số lượng & tên tham số; 100% tham số được lộ ra ở cell 1 và truyền vào lệnh.
 - Không có token / secret hardcode trong notebook hay mã nguồn.
@@ -30,7 +30,7 @@ BACKEND_FILES = [p for p in [*BACKEND.glob("caafseg/**/*.py"), *BACKEND.glob("ca
                              *(ROOT / "app" / "models").glob("**/*.yaml")] if p.is_file()]
 NOTEBOOKS = ["00_colab_data_survey.ipynb", "01_colab_preprocess.ipynb", "10_colab_train.ipynb",
              "11_colab_evaluate.ipynb", "12_colab_stats_figures.ipynb", "13_colab_export_bundle.ipynb",
-             "20_user_inference.ipynb"]
+             "14_colab_train_detect.ipynb", "20_user_inference.ipynb"]
 SCRIPTS = {
     "src.data.build_index": "src/data/build_index.py",
     "src.data.preprocess_lidc": "src/data/preprocess_lidc.py",
@@ -49,6 +49,11 @@ SCRIPTS = {
     # Phase 11 — model bundle (cần torch) & đánh giá click (thư viện caafseg ở app/backend, không torch)
     "src.export_bundle": "src/export_bundle.py",
     "caafseg.eval.click_eval": "app/backend/caafseg/eval/click_eval.py",
+    # Phase 15 — Detector 3D (preprocess_3d chạy Local; train/eval/export ở notebook 14)
+    "src.detect.preprocess_3d": "src/detect/preprocess_3d.py",
+    "src.detect.train_det": "src/detect/train_det.py",
+    "src.detect.eval_det": "src/detect/eval_det.py",
+    "src.detect.export_det_bundle": "src/detect/export_det_bundle.py",
 }
 # Tham số CLI → biến ở cell 1 của notebook tương ứng (hợp đồng Phụ lục B)
 EXPOSURE = {
@@ -88,6 +93,21 @@ EXPOSURE = {
     "13_colab_export_bundle.ipynb": {"src.export_bundle": {
         "--run-dir": "RUN_DIR", "--ckpt": "CKPT", "--version": "VERSION", "--bundle-id": "BUNDLE_ID",
         "--out-dir": "OUT_DIR", "--opset": "OPSET", "--parity-data": "PARITY_DATA", "--parity-n": "PARITY_N"}},
+    "14_colab_train_detect.ipynb": {
+        "src.detect.train_det": {
+            "--config": "CONFIG", "--data-dir": "DATA_DIR", "--splits": "SPLITS", "--out-dir": "OUT_DIR",
+            "--set": "EXTRA_SET", "--resume": "RESUME", "--run-name": "RUN_NAME", "--epochs": "EPOCHS",
+            "--batch-size": "BATCH_SIZE", "--grad-accum": "GRAD_ACCUM", "--lr": "LR", "--amp": "AMP", "--seed": "SEED",
+            "--max-batches": "MAX_BATCHES", "--overfit-steps": "OVERFIT_STEPS"},
+        "src.detect.eval_det": {
+            "--run-dir": "EVAL_RUN_DIR", "--data-dir": "EVAL_DATA_DIR", "--splits": "EVAL_SPLITS",
+            "--dataset": "EVAL_DATASETS", "--ckpt": "EVAL_CKPT", "--stride": "EVAL_STRIDE",
+            "--score-thresh": "SCORE_THRESH", "--nms-siou": "NMS_SIOU", "--n-boot": "N_BOOT", "--seed": "BOOT_SEED",
+            "--out-dir": "EVAL_OUT_DIR"},
+        "src.detect.export_det_bundle": {
+            "--run-dir": "EXPORT_RUN_DIR", "--ckpt": "EXPORT_CKPT", "--version": "VERSION", "--bundle-id": "BUNDLE_ID",
+            "--out-dir": "MODEL_OUT_DIR", "--opset": "OPSET", "--parity-data": "PARITY_DATA", "--parity-n": "PARITY_N",
+            "--sw-stride-cpu": "SW_STRIDE_CPU"}},
     "20_user_inference.ipynb": {"caafseg.eval.click_eval": {
         "--raw-dir": "RAW_DIR", "--selected": "SELECTED", "--model-store": "MODEL_STORE", "--model": "MODEL",
         "--jitter-px": "JITTER_PX", "--repeats": "REPEATS", "--seed": "SEED", "--n-boot": "N_BOOT", "--out-dir": "OUT_DIR"}},
@@ -277,6 +297,16 @@ def test_export_bundle_torch_is_lazy():
     top = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
     names = {a.name for n in top for a in n.names} | {n.module for n in top if isinstance(n, ast.ImportFrom)}
     assert not any(str(x).startswith(("torch", "onnx", "src.models")) for x in names)
+
+
+@pytest.mark.parametrize("module", ["src.detect.export_det_bundle", "src.detect.eval_det", "src.detect.train_det",
+                                    "src.detect.preprocess_3d"])
+def test_detect_scripts_torch_is_lazy(module):
+    """Script Phase 15 không import torch / onnx ở cấp module (contract test & phần NumPy chạy được không cần torch)."""
+    tree = ast.parse((ROOT / SCRIPTS[module]).read_text(encoding="utf-8"))
+    top = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
+    names = {a.name for n in top for a in n.names} | {n.module for n in top if isinstance(n, ast.ImportFrom)}
+    assert not any(str(x).startswith(("torch", "onnx", "src.models", "src.detect.model")) for x in names)
 
 
 def test_backend_has_no_torch_imports():

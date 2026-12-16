@@ -950,15 +950,15 @@ Tất cả các lượt huấn luyện cải tiến đều dùng **cùng chia t�
 | P11 | `src.export_bundle` | `--run-dir`, `--ckpt`, `--version`, `--bundle-id`, `--out-dir`, `--opset`, `--parity-data`, `--parity-n` | 8 |
 | P11 | `caafseg.eval.click_eval` | `--raw-dir`, `--selected`, `--model-store`, `--model`, `--jitter-px`, `--repeats`, `--seed`, `--n-boot`, `--out-dir` | 9 |
 | P14 | `caafseg.eval.evaluate_bundle` *(dự kiến, `app/backend`)* | `--candidate`, `--baseline`, `--model-store`, `--data-dir`, `--nsclc-raw-dir`, `--out-dir`, `--n-boot` | 7 |
-| P15 | `src.detect.preprocess_3d` *(dự kiến)* | `--dataset`, `--raw-dir`, `--out-dir`, `--splits`, `--config`, `--workers`, `--limit` | 7 |
-| P15 | `src.detect.train_det` *(dự kiến)* | `--config`, `--data-dir`, `--splits`, `--out-dir`, `--set`, `--resume`, `--run-name`, `--epochs`, `--batch-size`, `--grad-accum`, `--lr`, `--amp`/`--no-amp`, `--seed`, `--max-batches`, `--overfit-steps` | 15 |
-| P15 | `src.detect.eval_det` *(dự kiến)* | `--run-dir`, `--data-dir`, `--splits`, `--dataset`, `--ckpt`, `--stride`, `--score-thresh`, `--nms-siou`, `--n-boot`, `--seed`, `--out-dir` | 11 |
-| P15 | `src.detect.export_det_bundle` *(dự kiến)* | `--run-dir`, `--ckpt`, `--version`, `--bundle-id`, `--out-dir`, `--opset`, `--parity-data`, `--parity-n`, `--sw-stride-cpu` | 9 |
+| P15 | `src.detect.preprocess_3d` | `--dataset`, `--raw-dir`, `--out-dir`, `--splits`, `--config`, `--workers`, `--limit` | 7 |
+| P15 | `src.detect.train_det` | `--config`, `--data-dir`, `--splits`, `--out-dir`, `--set`, `--resume`, `--run-name`, `--epochs`, `--batch-size`, `--grad-accum`, `--lr`, `--amp`/`--no-amp`, `--seed`, `--max-batches`, `--overfit-steps` | 15 |
+| P15 | `src.detect.eval_det` | `--run-dir`, `--data-dir`, `--splits`, `--dataset`, `--ckpt`, `--stride`, `--score-thresh`, `--nms-siou`, `--n-boot`, `--seed`, `--out-dir` | 11 |
+| P15 | `src.detect.export_det_bundle` | `--run-dir`, `--ckpt`, `--version`, `--bundle-id`, `--out-dir`, `--opset`, `--parity-data`, `--parity-n`, `--sw-stride-cpu` | 9 |
 | P17 | `caafseg.eval.e2e_eval` *(dự kiến, `app/backend`)* | `--luna16-dir`, `--nsclc-dir`, `--splits`, `--selected`, `--model-store`, `--detect-model`, `--seg-model`, `--top-k`, `--min-score`, `--n-boot`, `--seed`, `--out-dir` | 12 |
 
 ---
 
-## Phụ lục B — Đặc tả 7 Notebook (`notebooks/`, đủ 100% tham số CLI)
+## Phụ lục B — Đặc tả 8 Notebook (`notebooks/`, đủ 100% tham số CLI)
 
 Mọi notebook đều tự đủ; **cell đầu tiên luôn là cell tham số** chứa 100% tham số CLI của Phụ lục A. Khuyến nghị chọn Runtime: **`L4 GPU` (Standard RAM)** hoặc **`T4 GPU` (Standard RAM, bật `AMP = True`)** cho các notebook `10, 11, 12` để tối ưu ngân sách 160 Compute Units.
 
@@ -970,6 +970,7 @@ Mọi notebook đều tự đủ; **cell đầu tiên luôn là cell tham số**
 | `11_colab_evaluate.ipynb` | **Colab GPU `T4` / `L4`** (Standard RAM) | `src.evaluate`, `src.evaluate_external` | Đánh giá 1, nhiều run hoặc `"ALL"`, lặp qua `CKPTS` (`["last", "best"]`); Phase 10: `RUN_EXTERNAL = True` suy luận 16 run chính (hoặc `"MAIN16+EXTRA"`) trên `nsclc/test.h5` → `eval_ext-nsclc_<ckpt>/` |
 | `12_colab_stats_figures.ipynb` | **Colab GPU `T4` / `L4`** (Standard RAM) | `src.report`, `src.stats_test`, `src.visualize` | Sinh bảng Markdown (kể cả `sensitivity.md`), kiểm định t-test + Wilcoxon (chặn cặp khác tập dữ liệu / khác tập test S1), lọc ứng viên C1–C5 **riêng từng nhóm** `luna16` / `lidc` / `luna16_s1` (176 `patch_id` trùng tên giữa test LUNA16 và LIDC), vẽ `dotplot`, `diffmap`, `gradcam`, `weights` theo nhóm với đúng `.h5` (`processed` hoặc `processed_s1_slice`) và Figure 2 gộp LUNA16 + LIDC bằng **một** lệnh `--kind loss` (`VIZ_LOSS_RUN_DIRS`) — một lần *Run all* |
 | `13_colab_export_bundle.ipynb` | Colab **CPU** (GPU không bắt buộc) | `pytest`, `src.export_bundle` | Phase 11: xuất model bundle ONNX (`model.onnx`, `weights.pt`, `bundle.yaml`, `eval/`, `SHA256SUMS`) cho một run hoặc danh sách rút gọn sau `CP-10`, cổng parity ONNX ↔ PyTorch trên `nsclc/test.h5`, in dòng `registry.yaml` (`stage: candidate`) |
+| `14_colab_train_detect.ipynb` | **Colab GPU `L4`** (Standard RAM) | `pytest`, `src.detect.train_det`, `src.detect.eval_det`, `src.detect.export_det_bundle` | Phase 15: chép `data/detect_3d/{luna16,nsclc}` (kiểm SHA-256), `pytest tests/test_detect_*.py` (kể cả bài cần torch), `MODE` = `smoke` / `overfit` / `train` / `eval_only`, chấm FROC/CPM (`luna16` val + test, `nsclc` test), xuất bundle `caafdet-*` qua cổng parity ONNX ↔ PyTorch, cell cuối `_AUTO_DISCONNECT` |
 | `20_user_inference.ipynb` | Local (môi trường `app/backend`) *hoặc* Colab CPU, không torch | `caafseg` (thư viện) / REST API, `caafseg.eval.click_eval` | Phase 11: dùng mô hình như người dùng (đọc CT, click, mặt nạ 3D, số đo, cờ, xuất NIfTI/JSON/PNG) và đánh giá click hàng loạt trên 66 BN NSCLC |
 
 ### Cell tham số đầy đủ (ánh xạ 1-1 tới Phụ lục A)
@@ -1183,8 +1184,58 @@ PATCH_IDS = {}                         # --patch-ids: {} = gợi ý C1–C5 riê
 GRADCAM_LAYERS = ["aaf1", "aaf2", "aaf3"] # --layer
 ```
 
-#### 6. `14_colab_train_detect.ipynb` *(dự kiến mở ở Phase 15.2 — Colab GPU `L4` Standard RAM; khi tạo tệp thật bắt buộc đăng ký vào `NOTEBOOKS`, `SCRIPTS`, `EXPOSURE` của `tests/test_notebooks_contract.py` và bỏ nhãn `*(dự kiến)*` ở Phụ lục A)*
-- Gọi `pytest` (`tests/test_detect_*.py`, gồm các bài test cần `torch`), `src.detect.train_det`, `src.detect.eval_det`, và `src.detect.export_det_bundle`; cell 1 lộ đủ 100% tham số CLI tương ứng của Phụ lục A; cell cuối có `_AUTO_DISCONNECT = False` (`flush_and_unmount` + `runtime.unassign`).
+#### 6. `14_colab_train_detect.ipynb` *(Phase 15 — Colab GPU `L4` Standard RAM; đủ 100% 15 CLI arg của `src.detect.train_det`, 11 của `src.detect.eval_det`, 9 của `src.detect.export_det_bundle`)*
+```python
+REPO_URL = "https://github.com/NguyenMinhTri24072005/MV_CAAFNet.git"
+BRANCH = "main"
+DRIVE_ROOT = "/content/drive/MyDrive/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/MV_CAAFNet"
+DRIVE_DATA_SUBDIR = "data/detect_3d"    # .npz 3D + targets.csv + ignored.csv + manifest.json (preprocess_3d ở Local)
+LOCAL_DATA_ROOT = "/content/detect_3d"  # chép về đĩa máy ảo (đọc .npz nhanh hơn Drive FUSE)
+VERIFY_SHA256 = True
+RUN_TESTS = True                        # pytest tests/test_detect_*.py (kể cả bài cần torch) trước khi train
+MODE = "train"                          # "smoke" | "overfit" | "train" | "eval_only"
+
+CONFIG = "configs/detect/scpm_baseline.yaml"             # --config
+DATA_DIR = f"{LOCAL_DATA_ROOT}/luna16"                   # --data-dir
+SPLITS = f"{DRIVE_ROOT}/data/splits/detect_luna16.json"  # --splits
+OUT_DIR = f"{DRIVE_ROOT}/experiments/detect"             # --out-dir
+EXTRA_SET = []                          # --set (list "khóa=giá_trị")
+RESUME = False                          # --resume
+RUN_NAME = None                         # --run-name (None = tên tất định)
+EPOCHS = None                           # --epochs (None = theo config; MODE="smoke" mặc định 2)
+BATCH_SIZE = None                       # --batch-size
+GRAD_ACCUM = None                       # --grad-accum
+LR = None                               # --lr
+AMP = None                              # --amp / --no-amp (None = theo config)
+SEED = None                             # --seed
+MAX_BATCHES = None                      # --max-batches (MODE="smoke" mặc định 2)
+OVERFIT_STEPS = None                    # --overfit-steps (MODE="overfit" mặc định 300)
+
+EVAL_RUN_DIR = None                     # --run-dir của eval_det (None = run vừa train; tương đối theo OUT_DIR được)
+EVAL_DATA_DIR = None                    # --data-dir (None = LOCAL_DATA_ROOT/<dataset>)
+EVAL_SPLITS = None                      # --splits (None = DRIVE_ROOT/data/splits/detect_<dataset>.json)
+EVAL_DATASETS = ["luna16", "nsclc"]     # --dataset (luna16: val + test; nsclc: test ngoại viện)
+EVAL_CKPT = "best"                      # --ckpt
+EVAL_STRIDE = None                      # --stride (None = eval.sw_stride của config)
+SCORE_THRESH = None                     # --score-thresh
+NMS_SIOU = None                         # --nms-siou
+N_BOOT = 1000                           # --n-boot
+BOOT_SEED = 2024                        # --seed của eval_det
+EVAL_OUT_DIR = None                     # --out-dir (None = thư mục run)
+
+EXPORT = True                           # xuất Detector bundle ONNX sau khi đánh giá
+EXPORT_RUN_DIR = None                   # --run-dir của export_det_bundle (None = như EVAL_RUN_DIR)
+EXPORT_CKPT = "best"                    # --ckpt
+VERSION = "1.0.0"                       # --version
+BUNDLE_ID = None                        # --bundle-id (None = caafdet-<dataset>-<config_stem>)
+MODEL_OUT_DIR = f"{DRIVE_ROOT}/models"  # --out-dir
+OPSET = 17                              # --opset
+PARITY_DATA = None                      # --parity-data (None = DATA_DIR)
+PARITY_N = 16                           # --parity-n
+SW_STRIDE_CPU = 64                      # --sw-stride-cpu
+```
+
+- Gọi `pytest` (`tests/test_detect_*.py`, gồm các bài test cần `torch`), `src.detect.train_det`, `src.detect.eval_det`, và `src.detect.export_det_bundle`; cell 1 lộ đủ 100% tham số CLI tương ứng của Phụ lục A; cell cuối có `_AUTO_DISCONNECT = False` (`flush_and_unmount` + `runtime.unassign`). `src.detect.preprocess_3d` chạy ở Local (đọc CT thô ở `D:\`) nên không có trong notebook; dữ liệu `data/detect_3d/<ds>` + `data/splits/detect_<ds>.json` được tải lên Drive trước. Đăng ký trong `NOTEBOOKS`, `SCRIPTS`, `EXPOSURE` của `tests/test_notebooks_contract.py`.
 
 ---
 
@@ -1193,7 +1244,7 @@ GRADCAM_LAYERS = ["aaf1", "aaf2", "aaf3"] # --layer
 | Giai đoạn | Tệp kiểm thử | Nội dung kiểm chứng bắt buộc |
 |---|---|---|
 | P2 / P0B | `test_config.py` | Merge `base` + config con; `--set` đúng kiểu; khóa lạ $\to$ `KeyError`; `make_run_name` tất định; kiểm tra `format_eta` & `progress_iter` |
-| P0B / P6 / P11 | `test_notebooks_contract.py` | Hợp đồng 3 chiều AST `build_parser()` ↔ Cell 1 của 7 Notebooks ↔ `SPECS.md` Phụ lục A & B (gồm `src.export_bundle` và `caafseg.eval.click_eval` ở `app/backend`); chống lộ secret / `pylidc` (quét cả `app/backend`); `src.export_bundle` không import torch ở mức module; `app/backend` không import torch / `src.models`, `pyproject.toml` + `uv.lock` không kéo torch |
+| P0B / P6 / P11 | `test_notebooks_contract.py` | Hợp đồng 3 chiều AST `build_parser()` ↔ Cell 1 của 8 Notebooks ↔ `SPECS.md` Phụ lục A & B (gồm `src.export_bundle` và `caafseg.eval.click_eval` ở `app/backend`); chống lộ secret / `pylidc` (quét cả `app/backend`); `src.export_bundle` không import torch ở mức module; `app/backend` không import torch / `src.models`, `pyproject.toml` + `uv.lock` không kéo torch |
 | P3 / P0B | `test_shapes.py` | Đủ **11 config** (gồm `caaf_dice.yaml`), `shortcut_kernel ∈ {1, 3}`, `att_sigmoid ∈ {False, True}`, shape mọi tầng §3.6 |
 | P3 | `test_aac.py`, `test_aaf_modes.py` | `w.shape == (B, 2)`, `sum == 1`, tách biệt tham số giữa `se / pa / ca / static / adaptive` |
 | P3 / P4 | `test_grad_flow.py` | Gradient khác 0 cho mọi loss, đạo hàm chiều FN âm chặt của `bidir_soft` (**`N2`**), kiểm tra không bão hòa `CAM` ở `64×64` (`C14`) |
@@ -1209,9 +1260,9 @@ GRADCAM_LAYERS = ["aaf1", "aaf2", "aaf3"] # --layer
 | P12 | `app/backend/tests/test_package.py` | **Round-trip** export → import trên CT tổng hợp: mảng HU và mọi mặt nạ trùng từng bit, số đo / provenance / ghi chú giữ nguyên, không cờ `measurement_mismatch`; đọc lại bằng nibabel: affine CT = affine mặt nạ, `qform` ≈ `sform`, tọa độ thế giới của một voxel mốc khớp SimpleITK; không có chuỗi định danh nào trong header NIfTI và `package.json`. **Từ chối** (`422` / `400`): sai một byte so với `SHA256SUMS`, mặt nạ lệch `shape` / `spacing` / `origin` / `direction`, mặt nạ nhiều nhãn, `package_schema_version` lạ, mục ngoài danh sách, `../` / đường dẫn tuyệt đối / symlink (zip-slip), zip bomb và `.nii.gz` có header khai kích thước vượt giới hạn; `segmentations/import` cùng các kiểm tra hình học |
 | P12 | `app/frontend/tests/unit/` (vitest) | `screenToVoxel` đúng ở mọi mức zoom/pan và khi spacing `y` ≠ `x`; bán kính mm → elip voxel; tô đa giác theo tâm voxel; kẹp HU; Undo/Redo; chỉ gửi các lát đã đổi |
 | P13 / P14 | CI `ci.yml`, `release.yml`, `model-validate.yml` *(dự kiến)* | Build image, Trivy, SBOM, e2e trên compose; schema `registry.yaml`, SHA-256 bundle, đúng một `production`, có `promotion_report.md` đạt tiêu chí §14.2 |
-| P15 | `tests/test_detect_coords_preprocess.py` *(dự kiến — chạy Local không cần torch)* | Khứ hồi tọa độ 4 tầng `orig ↔ crop_1mm ↔ grid_offset` sai số `< 1e-5 mm` trên spacing không đẳng hướng `(2.5, 0.62, 0.62)` (`Z8`); hộp bao 2 lá phổi trên CT tổng hợp có nốt dính thành ngực (`HU = +40`) không cắt mất nốt và không zero-out mô mềm trong hộp (`Z4`); lượng tử hóa `uint8 [-1000, 400]` đúng thang (`Z3`); kiểm tra 0% rò rỉ `patient_id` giữa `detect_luna16.json` (`train`) với `val`/`test` của `luna16.json`, `lidc.json`, `nsclc_selected.csv` (`Z2`) |
-| P15 / P18 | `tests/test_detect_model_losses.py` *(dự kiến — numpy chạy Local; nhánh torch chạy Colab L4)* | Kiểm shape `(M_C, M_R, M_O)` cho mọi YAML trong `configs/detect/` (`1-level`/`2-level`, `coord_maps=false/true`, `se_3d=false/true`, `GroupNorm`); Top-$K=7$ Center-Points Matching + vùng `ignored` thích ứng theo $r^*$ + vùng `annotations_excluded` + OHEM chọn đúng $N$ điểm âm khó nhất (`Z6`); **`L_SIoU++` (`Z1`)**: đối chiếu giá trị giải tích & kiểm đạo hàm khác 0, **0 `NaN`/`Inf`** dưới cả `fp32` và `autocast(fp16)` trên đủ **5 ca biên hình học** (trùng tâm $d^{AB}=0$, cầu nhỏ lọt trọn trong cầu lớn $d^{AB} < \|r^a - r^b\|$, tiếp xúc trong, cắt nhau một phần, rời nhau $d^{AB} > r^a + r^b$); overfit 1 khối tổng hợp 2 quả cầu đạt lệch tâm `< 1,5 mm` |
-| P15 | `tests/test_detect_froc_export.py` *(dự kiến — Local + Colab)* | `compute_froc` trên dữ liệu tổng hợp biết đáp án: quy tắc trúng $d \le \max(r_{\text{gt}}, 3\text{ mm})$, nhiều dự đoán trùng 1 nốt thật chỉ tính 1 `TP` + còn lại là `FP`, dự đoán trúng `annotations_excluded` không tính `TP`/`FP`, nội suy đúng 7 mốc LUNA16 → `CPM`; `export_det_bundle` import lười `torch`, cổng parity ONNX ↔ PyTorch (`max\|ΔM_C\| ≤ 1e-3`, trùng 100% Top-5 sau Sphere NMS), `SHA256SUMS` hợp lệ; cập nhật `test_notebooks_contract.py` cho notebook 14 và xác nhận `git diff v3.3-phase8-freeze` trên các tệp đóng băng = 0 dòng |
+| P15 | `tests/test_detect_coords_preprocess.py` *(chạy Local không cần torch)* | Khứ hồi tọa độ 4 tầng `orig ↔ crop_1mm ↔ grid_offset` sai số `< 1e-5 mm` trên spacing không đẳng hướng `(2.5, 0.62, 0.62)` (`Z8`); hộp bao 2 lá phổi trên CT tổng hợp có nốt dính thành ngực (`HU = +40`) không cắt mất nốt và không zero-out mô mềm trong hộp (`Z4`); lượng tử hóa `uint8 [-1000, 400]` đúng thang (`Z3`); kiểm tra 0% rò rỉ `patient_id` giữa `detect_luna16.json` (`train`) với `val`/`test` của `luna16.json`, `lidc.json`, `nsclc_selected.csv` (`Z2`) |
+| P15 / P18 | `tests/test_detect_model_losses.py` *(numpy chạy Local; nhánh torch chạy Colab L4)* | Kiểm shape `(M_C, M_R, M_O)` cho mọi YAML trong `configs/detect/` (`1-level`/`2-level`, `coord_maps=false/true`, `se_3d=false/true`, `GroupNorm`); Top-$K=7$ Center-Points Matching + vùng `ignored` thích ứng theo $r^*$ + vùng `annotations_excluded` + OHEM chọn đúng $N$ điểm âm khó nhất (`Z6`); **`L_SIoU++` (`Z1`)**: đối chiếu giá trị giải tích & kiểm đạo hàm khác 0, **0 `NaN`/`Inf`** dưới cả `fp32` và `autocast(fp16)` trên đủ **5 ca biên hình học** (trùng tâm $d^{AB}=0$, cầu nhỏ lọt trọn trong cầu lớn $d^{AB} < \|r^a - r^b\|$, tiếp xúc trong, cắt nhau một phần, rời nhau $d^{AB} > r^a + r^b$); overfit 1 khối tổng hợp 2 quả cầu đạt lệch tâm `< 1,5 mm` |
+| P15 | `tests/test_detect_froc_export.py` *(Local + Colab)* | `compute_froc` trên dữ liệu tổng hợp biết đáp án: quy tắc trúng $d \le \max(r_{\text{gt}}, 3\text{ mm})$, nhiều dự đoán trùng 1 nốt thật chỉ tính 1 `TP` + còn lại là `FP`, dự đoán trúng `annotations_excluded` không tính `TP`/`FP`, nội suy đúng 7 mốc LUNA16 → `CPM`; `export_det_bundle` import lười `torch`, cổng parity ONNX ↔ PyTorch (`max\|ΔM_C\| ≤ 1e-3`, trùng 100% Top-5 sau Sphere NMS), `SHA256SUMS` hợp lệ; cập nhật `test_notebooks_contract.py` cho notebook 14 và xác nhận `git diff v3.3-phase8-freeze` trên các tệp đóng băng = 0 dòng |
 | P16 | `app/backend/tests/test_detect_runtime.py`, `test_golden_detect.py`, `test_api_detect.py` *(dự kiến — `app/backend`, 0 `torch`)* | `caafseg.detect`: 3D Sphere NMS (`Z10`), trượt cửa sổ tìm đúng tâm quả cầu tổng hợp ở cả hướng chuẩn LPS và ca Prone lật trục; `registry_detect.yaml` tách riêng không ảnh hưởng `registry.yaml`, *graceful degradation* khi thiếu detector bundle (`detector_available: false`, `/detect` trả `503`); golden test trên 5 ca LUNA16 + 5 ca NSCLC khớp PyTorch (`\|Δscore\| ≤ 1e-3`, lệch tâm `≤ 0,5 mm`); API `POST /studies/{id}/detect` + truy vết `seed_source="auto_detect"` và `detector_model` trong `POST .../segmentations` & `export-package` → `import-package` round-trip; log JSON không PHI; `openapi.json` khớp client TypeScript |
 | P16 | `app/frontend/tests/unit/detect.test.ts` (vitest), `app/frontend/tests/e2e/detect.spec.ts` (Playwright) *(dự kiến)* | Vitest: lọc ứng viên theo `min_score`, disable nút khi `detector_available === false`, đồng bộ i18n `vi`/`en`, chuyển tọa độ vòng tròn gợi ý qua `voxelCenterToScreen`, chạy quét không làm `dirty` phân đoạn đang sửa (`Z11`); Playwright kịch bản 3: tải CT mẫu → bấm **"Quét gợi ý nốt"** → nhận ứng viên trúng tâm `(20, 48, 48)` → chọn ứng viên (nhảy tới `z = 20`) → bấm **"Phân đoạn điểm này"** → sinh mặt nạ `CAAF-ResUNet` có `seed_source = "auto_detect"` → tải gói `.zip` → mở lại gói khớp 100% |
 | P17 / P18 | `app/backend/tests/test_e2e_eval.py` *(dự kiến — `app/backend`)* | Kiểm chứng logic chấm `Auto Top-1` và `Assisted Top-K` (`K = 3, 5`) trên các tình huống biên (Top-1 trượt nhưng Top-2 trúng → `Auto Top-1` tính `Miss`/`Dice=0`, `Assisted Top-3` tính trúng; cả $K$ trượt → `Miss`; bootstrap BN tất định theo `seed 2024`); kiểm tra cổng tiêu chí thăng hạng §17.3 và `reload-detect-registry` giữ bundle cũ khi bundle mới sai SHA-256 |

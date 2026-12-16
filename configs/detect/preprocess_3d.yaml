@@ -1,0 +1,33 @@
+# Tiền xử lý thể tích 3D cho Detector SCPM-Net — SPECS §15.1, OPEN_ISSUES Z2, Z3, Z4, Z8
+# Đọc bởi `src.detect.preprocess_3d` (KHÔNG phải config huấn luyện). Đường dẫn tương đối tính theo thư mục repo,
+# riêng các khóa `*_csv` của luna16/nsclc tính theo `--raw-dir`.
+# Nhãn: [P] theo bài báo SCPM-Net / giao thức LUNA16, [A] giả định của nhóm, [F] sửa lỗi bài báo.
+geometry:
+  spacing_mm: 1.0                 # [P] resample đẳng hướng 1×1×1 mm³ (SCPM-Net §3.5)
+  hu_floor: -1000                 # [A] floor_hu, đồng bộ configs/data.yaml common.hu_floor
+  hu_window: [-1000, 400]         # [A] Z3: cửa sổ vật lý cố định → uint8 [0, 255] (đồng bộ common.hu_window)
+  pad_value_hu: -1000             # [A] giá trị đệm ngoài biên khi resample
+  margin_mm: 20.0                 # [A] Z4: lề an toàn mỗi phía của hộp bao 2 lá phổi
+  air_hu: [-1000, -320]           # [A] Z4: khí nội cơ thể (-1000 < HU < -320)
+  min_air_liters: 0.3             # [A] Z4: khí < 0,3 L → fallback toàn khối + cờ lung_crop_fallback
+checks:
+  min_box_margin_mm: 8.0          # [A] kiểm tra 2: khoảng cách tâm nốt → mặt hộp bao do cắt ≥ r* + 8 mm
+  roundtrip_tol_mm: 1.0e-5        # [A] kiểm tra 3: khứ hồi orig → crop_1mm → orig < 1e-5 mm (Z8)
+luna16:
+  index_csv: data/index/luna16_scans.csv            # Phase 1: series_uid, mhd_rel_path, patient_id (888 scan)
+  annotations_csv: annotations.csv                  # [P] 1.186 nốt dương (theo --raw-dir)
+  excluded_csv: evaluationScript/annotations/annotations_excluded.csv   # [P] vùng ignored (Z2)
+  excluded_default_diameter_mm: 10.0                # [P] noduleCADEvaluationLUNA16.py: diameter < 0 → 10 mm
+  expected_scans: 888
+  expected_nodules: 1186
+nsclc:
+  selected_csv: nsclc_selected.csv                  # 66 ca đã niêm phong (SPECS §10.1, theo --raw-dir)
+  expected_cases: 66
+splits:
+  seed: 42                                          # [A] Z2: chia phần BN còn lại (scan âm tính) theo patient_id
+  luna16_json: data/splits/luna16.json              # Phase 5 (đóng băng): khóa 100% BN val/test
+  lidc_json: data/splits/lidc.json                  # chặn BN val/test của CAAF-ResUNet LIDC khỏi train Detector
+  nsclc_selected: data/NSCLC-Radiogenomics/nsclc_selected.csv   # kiểm tra 4 (độc lập ngoại viện)
+qc:
+  dir: reports/detect/qc                            # ảnh QC 3 mặt cắt trực giao (≥ 10 ca)
+  n_cases: 12

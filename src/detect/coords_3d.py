@@ -1,0 +1,411 @@
+"""Một nguồn sự thật cho hình học 3D của Detector (SPECS §15.1, OPEN_ISSUES `Z3`, `Z4`, `Z8`).
+
+Thuần Python/NumPy/SimpleITK/SciPy — **không import `torch`**: dùng chung cho tiền xử lý huấn luyện
+(`src.detect.preprocess_3d`) và cho lõi phục vụ `app/backend/caafseg/detect.py` (Phase 16).
+
+Chuỗi xử lý một CT (`preprocess_sitk_image`):
+1. Ép hướng chuẩn **`LPS`** (`SimpleITK.DICOMOrient`, chỉ hoán vị / lật trục: tọa độ thế giới của mọi voxel giữ nguyên —
+   cùng quy ước `caafseg.io.canonicalize`); trục mảng NumPy là `(Z, Y, X)`.
+2. `floor_hu(-1000)` rồi resample đẳng hướng **`1 × 1 × 1 mm³`** `[P]` bằng `ResampleImageFilter` nội suy tuyến tính,
+   giữ nguyên `Origin` (tâm voxel `[0, 0, 0]`) và `Direction`, giá trị đệm ngoài biên `-1000 HU`; kích thước mới
+   `floor((n − 1)·s / 1 mm) + 1` mỗi trục nên mọi voxel mới nằm trong phạm vi ảnh gốc.
+3. **Hộp bao 3D hai lá phổi (`Z4`)**: khí nội cơ thể `-1000 < HU < -320`, bỏ thành phần khí chạm mặt biên Y/X của ảnh
+   (khí ngoài cơ thể, bàn chụp), đóng hình thái học 3D, lấy hộp bao + lề **`margin_mm = 20`** mỗi phía (kẹp trong ảnh);
+   khí < `0,3 L` → lấy toàn khối và bật cờ `lung_crop_fallback`. **Không zero-out** mô mềm trong hộp.
+4. Cửa sổ vật lý **`[-1000, 400] HU → uint8 [0, 255]`** (`Z3`, bước lượng tử 1400/255 ≈ 5,49 HU).
+
+Bốn hệ tọa độ và phép biến đổi chính xác (`Z8`) — mọi chỉ số là chỉ số **liên tục theo tâm voxel ITK** (voxel `i` có tâm
+tại `i`), thứ tự `(z, y, x)`:
+- `world` — tọa độ thế giới LPS (mm), thứ tự `(x, y, z)` như `annotations.csv` / SimpleITK.
+- `orig` — chỉ số voxel của khối gốc **đã ép LPS** (= `caafseg.io.Volume.hu`).
+- `crop_1mm` — chỉ số voxel của khối `1 mm` đã cắt hộp phổi (= mm tính từ tâm voxel đầu của hộp, spacing 1 mm):
+  `p_phys = O + D·(idx_orig ⊙ s_orig) = O + D·((idx_crop + crop_start) ⊙ s_1mm)` ⇒
+  `idx_crop = idx_orig ⊙ s_orig / s_1mm − crop_start` (D và O triệt tiêu: sai số chỉ còn làm tròn dấu phẩy động).
+- `grid` — ô lưới `i` (bước `R` mm) của bản đồ đầu ra trên cửa sổ bắt đầu tại `window_start` (trong `crop_1mm`):
+  `c = window_start + (i + 0.5 + Δ)·R` (SPECS §15.2 `M_O`); ngược lại `i = floor((c − ws)/R)`, `Δ = (c − ws)/R − i − 0.5`.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+import SimpleITK as sitk
+from scipy import ndimage
+
+PREPROC_VERSION = 1
+CANONICAL_ORIENTATION = "LPS"     # trục mảng X→L, Y→P, Z→S (direction đơn vị) — như caafseg.io
+TARGET_SPACING_MM = 1.0           # [P] resample đẳng hướng 1×1×1 mm³
+HU_FLOOR = -1000.0                # [A] floor_hu (đồng bộ configs/data.yaml common.hu_floor)
+HU_WINDOW = (-1000.0, 400.0)      # [A] Z3: cửa sổ vật lý cố định (đồng bộ common.hu_window)
+PAD_HU = -1000.0                  # [A] giá trị đệm ngoài biên khi resample
+AIR_HU = (-1000.0, -320.0)        # [A] Z4: khí nội cơ thể (mở hai đầu)
+MARGIN_MM = 20.0                  # [A] Z4: lề an toàn mỗi phía của hộp bao phổi
+MIN_AIR_LITERS = 0.3              # [A] Z4: khí < 0,3 L → fallback toàn khối + cờ lung_crop_fallback
+LUNG_DOWNSAMPLE = 2               # tách khí trên lưới thưa 2 mm cho nhanh (hộp vẫn tính ở lưới 1 mm)
+LUNG_KEEP_FRAC = 0.1              # giữ mọi thành phần khí nội cơ thể có thể tích ≥ 10% thành phần lớn nhất
+LUNG_CLOSING_ITERS = 2
+NPZ_KEYS = ("vol_u8", "orig_shape_zyx", "orig_spacing_zyx", "resampled_shape_zyx", "crop_zyx",
+            "origin_xyz", "direction", "spacing_1mm")
+
+
+# ---------------------------------------------------------------------------
+# Hướng trục & resample
+# ---------------------------------------------------------------------------
+def orientation_code(img: sitk.Image) -> str:
+    return sitk.DICOMOrientImageFilter.GetOrientationFromDirectionCosines(tuple(float(v) for v in img.GetDirection()))
+
+
+def canonicalize_lps(img: sitk.Image) -> tuple[sitk.Image, str]:
+    """Hoán vị / lật trục về `LPS` (tọa độ thế giới không đổi); trả `(ảnh, mã hướng gốc)` — như `caafseg.io`."""
+    if img.GetDimension() != 3:
+        raise ValueError(f"cần ảnh 3D, nhận {img.GetDimension()}D")
+    code = orientation_code(img)
+    out = img if code == CANONICAL_ORIENTATION else sitk.DICOMOrient(img, CANONICAL_ORIENTATION)
+    return out, code
+
+
+def floor_hu_image(img: sitk.Image, floor: float = HU_FLOOR) -> sitk.Image:
+    """`max(HU, floor)` giữ nguyên kiểu điểm ảnh (vùng ngoài khung quét `-3024/-2048` → `-1000`)."""
+    return sitk.Maximum(img, float(floor)) if img.GetPixelID() in (sitk.sitkFloat32, sitk.sitkFloat64) \
+        else sitk.Clamp(img, img.GetPixelID(), int(floor), 32767)
+
+
+def isotropic_size(size_xyz, spacing_xyz, target: float = TARGET_SPACING_MM) -> tuple[int, int, int]:
+    """Số voxel mỗi trục sau resample: `floor((n − 1)·s / t) + 1` (voxel cuối không vượt tâm voxel cuối của ảnh gốc)."""
+    return tuple(int(math.floor((int(n) - 1) * float(s) / float(target) + 1e-6)) + 1
+                 for n, s in zip(size_xyz, spacing_xyz))  # type: ignore[return-value]
+
+
+def resample_isotropic(img: sitk.Image, spacing_mm: float = TARGET_SPACING_MM, pad_value: float = PAD_HU,
+                       interpolator: int = sitk.sitkLinear) -> sitk.Image:
+    """Resample về spacing đẳng hướng, giữ `Origin` + `Direction` (tâm voxel `[0,0,0]` trùng nhau), ra `float32`."""
+    f = sitk.ResampleImageFilter()
+    f.SetOutputSpacing((float(spacing_mm),) * 3)
+    f.SetSize([int(v) for v in isotropic_size(img.GetSize(), img.GetSpacing(), spacing_mm)])
+    f.SetOutputOrigin(img.GetOrigin())
+    f.SetOutputDirection(img.GetDirection())
+    f.SetTransform(sitk.Transform())
+    f.SetDefaultPixelValue(float(pad_value))
+    f.SetInterpolator(interpolator)
+    f.SetOutputPixelType(sitk.sitkFloat32 if interpolator != sitk.sitkNearestNeighbor else img.GetPixelID())
+    return f.Execute(img)
+
+
+# ---------------------------------------------------------------------------
+# Hộp bao phổi (Z4) & cửa sổ HU (Z3)
+# ---------------------------------------------------------------------------
+@dataclass
+class LungBox:
+    crop_zyx: tuple[int, int, int, int, int, int]   # [z0, z1, y0, y1, x0, x1) trên lưới 1 mm (z1, y1, x1 loại trừ)
+    fallback: bool                                  # True = không tách được khí phổi hợp lệ → lấy toàn khối
+    air_liters: float
+    air_bbox_zyx: tuple[int, ...] | None             # hộp bao khí trước khi cộng lề (None nếu fallback)
+    n_components: int
+
+    @property
+    def start_zyx(self) -> np.ndarray:
+        return np.array(self.crop_zyx[0::2], dtype=np.int64)
+
+    @property
+    def shape_zyx(self) -> tuple[int, int, int]:
+        z0, z1, y0, y1, x0, x1 = self.crop_zyx
+        return (z1 - z0, y1 - y0, x1 - x0)
+
+
+def lung_bounding_box(hu_1mm: np.ndarray, spacing_mm: float = TARGET_SPACING_MM, margin_mm: float = MARGIN_MM,
+                      air_hu: tuple[float, float] = AIR_HU, min_air_liters: float = MIN_AIR_LITERS,
+                      downsample: int = LUNG_DOWNSAMPLE, keep_frac: float = LUNG_KEEP_FRAC,
+                      closing_iters: int = LUNG_CLOSING_ITERS) -> LungBox:
+    """Hộp bao 3D của khí nội cơ thể (hai lá phổi + khí quản) + lề an toàn — `Z4`.
+
+    Thành phần khí 6-liên thông chạm mặt biên Y hoặc X (khí ngoài cơ thể, bàn chụp) bị loại; khí chạm mặt Z được giữ
+    (phổi thường bị cắt ngang ở lát đầu/cuối). Giữ mọi thành phần có thể tích ≥ `keep_frac` × thành phần lớn nhất rồi
+    đóng hình thái học 3D. Không đụng tới giá trị HU (chỉ trả tọa độ hộp).
+    """
+    vol = np.asarray(hu_1mm)
+    if vol.ndim != 3:
+        raise ValueError(f"cần khối 3D, nhận shape {vol.shape}")
+    shape = vol.shape
+    ds = max(1, int(downsample))
+    small = vol[::ds, ::ds, ::ds]
+    air = (small > air_hu[0]) & (small < air_hu[1])
+    lab, n = ndimage.label(air)
+    full = (0, shape[0], 0, shape[1], 0, shape[2])
+    voxel_l = (ds * float(spacing_mm)) ** 3 / 1e6
+    if n == 0:
+        return LungBox(full, True, 0.0, None, 0)
+    border = np.unique(np.concatenate([lab[:, 0, :].ravel(), lab[:, -1, :].ravel(),
+                                       lab[:, :, 0].ravel(), lab[:, :, -1].ravel()]))
+    counts = np.bincount(lab.ravel(), minlength=n + 1)
+    counts[0] = 0
+    counts[border] = 0
+    if counts.max() == 0:
+        return LungBox(full, True, 0.0, None, 0)
+    keep = np.flatnonzero(counts >= keep_frac * counts.max())
+    mask = np.isin(lab, keep)
+    if closing_iters > 0:
+        mask = ndimage.binary_closing(mask, structure=np.ones((3, 3, 3), bool), iterations=int(closing_iters))
+    air_l = float(mask.sum()) * voxel_l
+    if air_l < float(min_air_liters):
+        return LungBox(full, True, air_l, None, int(len(keep)))
+    idx = [np.flatnonzero(mask.any(axis=tuple(a for a in range(3) if a != ax))) for ax in range(3)]
+    air_box = []
+    for ax, ii in enumerate(idx):
+        lo = int(ii[0]) * ds
+        hi = min(shape[ax], int(ii[-1]) * ds + ds)       # loại trừ; ô thưa cuối phủ tới ds voxel
+        air_box += [lo, hi]
+    m = int(math.ceil(float(margin_mm) / float(spacing_mm)))
+    crop = []
+    for ax in range(3):
+        crop += [max(0, air_box[2 * ax] - m), min(shape[ax], air_box[2 * ax + 1] + m)]
+    return LungBox(tuple(crop), False, air_l, tuple(air_box), int(len(keep)))  # type: ignore[arg-type]
+
+
+def window_to_uint8(hu: np.ndarray, window: tuple[float, float] = HU_WINDOW) -> np.ndarray:
+    """`[lo, hi] HU → [0, 255]` làm tròn gần nhất (`Z3`); ngoài cửa sổ bị kẹp."""
+    lo, hi = float(window[0]), float(window[1])
+    if not hi > lo:
+        raise ValueError(f"cửa sổ HU không hợp lệ: {window}")
+    x = (np.clip(np.asarray(hu, dtype=np.float32), lo, hi) - lo) * (255.0 / (hi - lo))
+    return np.rint(x).astype(np.uint8)
+
+
+def uint8_to_hu(u8: np.ndarray, window: tuple[float, float] = HU_WINDOW) -> np.ndarray:
+    lo, hi = float(window[0]), float(window[1])
+    return np.asarray(u8, dtype=np.float32) * ((hi - lo) / 255.0) + lo
+
+
+def uint8_to_unit(u8: np.ndarray) -> np.ndarray:
+    """Đầu vào mạng: `vol_u8 / 255.0 ∈ [0, 1]` (`float32`) — SPECS §15.2."""
+    return np.asarray(u8, dtype=np.float32) / 255.0
+
+
+# ---------------------------------------------------------------------------
+# Hình học & biến đổi tọa độ 4 tầng (Z8)
+# ---------------------------------------------------------------------------
+def _as_pts(p) -> np.ndarray:
+    a = np.asarray(p, dtype=np.float64)
+    if a.shape[-1] != 3:
+        raise ValueError(f"tọa độ phải có 3 thành phần ở trục cuối, nhận shape {a.shape}")
+    return a
+
+
+def orig_voxel_to_crop1mm(zyx, orig_spacing_zyx, crop_start_zyx, spacing_1mm: float = TARGET_SPACING_MM) -> np.ndarray:
+    """Chỉ số voxel khối gốc (đã LPS) → chỉ số `crop_1mm`: `idx ⊙ s_orig / s_1mm − crop_start`."""
+    return (_as_pts(zyx) * np.asarray(orig_spacing_zyx, np.float64) / float(spacing_1mm)
+            - np.asarray(crop_start_zyx, np.float64))
+
+
+def crop1mm_to_orig_voxel(zyx, orig_spacing_zyx, crop_start_zyx, spacing_1mm: float = TARGET_SPACING_MM) -> np.ndarray:
+    """Nghịch đảo của `orig_voxel_to_crop1mm`."""
+    return ((_as_pts(zyx) + np.asarray(crop_start_zyx, np.float64)) * float(spacing_1mm)
+            / np.asarray(orig_spacing_zyx, np.float64))
+
+
+def world_to_crop1mm(xyz, origin_xyz, direction, crop_start_zyx, spacing_1mm: float = TARGET_SPACING_MM) -> np.ndarray:
+    """Tọa độ thế giới LPS `(x, y, z)` mm → chỉ số `crop_1mm (z, y, x)` (đúng `TransformPhysicalPointToContinuousIndex`)."""
+    d = np.asarray(direction, np.float64).reshape(3, 3)
+    rel = _as_pts(xyz) - np.asarray(origin_xyz, np.float64)
+    idx_xyz = np.linalg.solve(d, rel.reshape(-1, 3).T).T.reshape(rel.shape) / float(spacing_1mm)
+    return idx_xyz[..., ::-1] - np.asarray(crop_start_zyx, np.float64)
+
+
+def crop1mm_to_world(zyx, origin_xyz, direction, crop_start_zyx, spacing_1mm: float = TARGET_SPACING_MM) -> np.ndarray:
+    """Nghịch đảo của `world_to_crop1mm` (đúng `TransformContinuousIndexToPhysicalPoint`)."""
+    d = np.asarray(direction, np.float64).reshape(3, 3)
+    idx_xyz = (_as_pts(zyx) + np.asarray(crop_start_zyx, np.float64))[..., ::-1] * float(spacing_1mm)
+    return (d @ idx_xyz.reshape(-1, 3).T).T.reshape(idx_xyz.shape) + np.asarray(origin_xyz, np.float64)
+
+
+def grid_to_crop1mm(grid_idx_zyx, offset_zyx, stride: float, window_start_zyx=(0, 0, 0)) -> np.ndarray:
+    """Ô lưới `i` + độ lệch `Δ` (đơn vị bước lưới `R`) → tâm `crop_1mm`: `ws + (i + 0.5 + Δ)·R`."""
+    return (np.asarray(window_start_zyx, np.float64)
+            + (np.asarray(grid_idx_zyx, np.float64) + 0.5 + _as_pts(offset_zyx)) * float(stride))
+
+
+def crop1mm_to_grid(zyx, stride: float, window_start_zyx=(0, 0, 0)) -> tuple[np.ndarray, np.ndarray]:
+    """Nghịch đảo của `grid_to_crop1mm`: trả `(ô lưới nguyên, độ lệch Δ ∈ [-0.5, 0.5))`."""
+    u = (_as_pts(zyx) - np.asarray(window_start_zyx, np.float64)) / float(stride)
+    idx = np.floor(u)
+    return idx.astype(np.int64), u - idx - 0.5
+
+
+def grid_centers(grid_shape_zyx, stride: float) -> np.ndarray:
+    """Tọa độ (mm, trong cửa sổ) của tâm mọi ô lưới: mảng `(Gz, Gy, Gx, 3)` = `(i + 0.5)·R`."""
+    axes = [(np.arange(int(g), dtype=np.float64) + 0.5) * float(stride) for g in grid_shape_zyx]
+    return np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1)
+
+
+def window_starts(length: int, patch: int = 96, stride: int = 64) -> list[int]:
+    """Vị trí bắt đầu các cửa sổ trượt phủ kín `[0, length)`; cửa sổ cuối áp sát biên (hoặc `[0]` nếu khối nhỏ hơn patch)."""
+    length, patch, stride = int(length), int(patch), int(stride)
+    if stride <= 0 or patch <= 0:
+        raise ValueError("patch và stride phải > 0")
+    if length <= patch:
+        return [0]
+    starts = list(range(0, length - patch + 1, stride))
+    if starts[-1] != length - patch:
+        starts.append(length - patch)
+    return starts
+
+
+def sliding_window_grid(shape_zyx, patch: int = 96, stride: int = 64) -> list[tuple[int, int, int]]:
+    zs, ys, xs = (window_starts(n, patch, stride) for n in shape_zyx)
+    return [(z, y, x) for z in zs for y in ys for x in xs]
+
+
+def extract_window(vol: np.ndarray, start_zyx, patch: int = 96, pad_value: int = 0) -> np.ndarray:
+    """Cắt cửa sổ `patch³` bắt đầu tại `start_zyx` (có thể âm / vượt biên) — phần ngoài khối đệm `pad_value`
+    (`uint8 0` = `-1000 HU`)."""
+    out = np.full((patch,) * 3, pad_value, dtype=vol.dtype)
+    src, dst = [], []
+    for s, n in zip((int(v) for v in start_zyx), vol.shape):
+        lo, hi = max(0, s), min(n, s + patch)
+        if hi <= lo:
+            return out
+        src.append(slice(lo, hi))
+        dst.append(slice(lo - s, hi - s))
+    out[tuple(dst)] = vol[tuple(src)]
+    return out
+
+
+def coord_maps(start_zyx, crop_shape_zyx, patch: int = 96) -> np.ndarray:
+    """3 kênh tọa độ tương đối `(z_rel, y_rel, x_rel) ∈ [0, 1]` theo hệ hộp bao phổi (`coord_maps: true`, `Z5`)."""
+    chans = []
+    for ax, (s, n) in enumerate(zip(start_zyx, crop_shape_zyx)):
+        v = np.clip((np.arange(patch, dtype=np.float32) + float(s)) / max(float(n) - 1.0, 1.0), 0.0, 1.0)
+        shape = [1, 1, 1]
+        shape[ax] = patch
+        chans.append(np.broadcast_to(v.reshape(shape), (patch,) * 3))
+    return np.stack(chans).astype(np.float32)
+
+
+@dataclass
+class Geometry3D:
+    """Hình học đủ để đi khứ hồi `world ↔ orig ↔ crop_1mm` (lưu cùng `vol_u8` trong `<scan_id>.npz`)."""
+
+    orig_shape_zyx: tuple[int, int, int]
+    orig_spacing_zyx: tuple[float, float, float]
+    origin_xyz: tuple[float, float, float]
+    direction: tuple[float, ...]
+    resampled_shape_zyx: tuple[int, int, int]
+    crop_zyx: tuple[int, int, int, int, int, int]
+    spacing_1mm: float = TARGET_SPACING_MM
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def crop_start_zyx(self) -> np.ndarray:
+        return np.array(self.crop_zyx[0::2], dtype=np.float64)
+
+    @property
+    def crop_shape_zyx(self) -> tuple[int, int, int]:
+        z0, z1, y0, y1, x0, x1 = self.crop_zyx
+        return (z1 - z0, y1 - y0, x1 - x0)
+
+    def orig_to_crop(self, zyx) -> np.ndarray:
+        return orig_voxel_to_crop1mm(zyx, self.orig_spacing_zyx, self.crop_start_zyx, self.spacing_1mm)
+
+    def crop_to_orig(self, zyx) -> np.ndarray:
+        return crop1mm_to_orig_voxel(zyx, self.orig_spacing_zyx, self.crop_start_zyx, self.spacing_1mm)
+
+    def world_to_crop(self, xyz) -> np.ndarray:
+        return world_to_crop1mm(xyz, self.origin_xyz, self.direction, self.crop_start_zyx, self.spacing_1mm)
+
+    def crop_to_world(self, zyx) -> np.ndarray:
+        return crop1mm_to_world(zyx, self.origin_xyz, self.direction, self.crop_start_zyx, self.spacing_1mm)
+
+    def crop_to_orig_int(self, zyx) -> np.ndarray:
+        """Chỉ số voxel nguyên `(z, y, x)` gần nhất trên khối gốc (kẹp trong ảnh) — tọa độ gửi sang `CAAF-ResUNet`."""
+        idx = np.rint(self.crop_to_orig(zyx)).astype(np.int64)
+        return np.clip(idx, 0, np.asarray(self.orig_shape_zyx) - 1)
+
+    def to_npz_fields(self) -> dict[str, np.ndarray]:
+        return {
+            "orig_shape_zyx": np.asarray(self.orig_shape_zyx, np.int32),
+            "orig_spacing_zyx": np.asarray(self.orig_spacing_zyx, np.float64),
+            "resampled_shape_zyx": np.asarray(self.resampled_shape_zyx, np.int32),
+            "crop_zyx": np.asarray(self.crop_zyx, np.int32),
+            "origin_xyz": np.asarray(self.origin_xyz, np.float64),
+            "direction": np.asarray(self.direction, np.float64),
+            "spacing_1mm": np.asarray(self.spacing_1mm, np.float64),
+        }
+
+    @classmethod
+    def from_npz(cls, data) -> "Geometry3D":
+        return cls(
+            orig_shape_zyx=tuple(int(v) for v in data["orig_shape_zyx"]),
+            orig_spacing_zyx=tuple(float(v) for v in data["orig_spacing_zyx"]),
+            origin_xyz=tuple(float(v) for v in data["origin_xyz"]),
+            direction=tuple(float(v) for v in np.asarray(data["direction"]).ravel()),
+            resampled_shape_zyx=tuple(int(v) for v in data["resampled_shape_zyx"]),
+            crop_zyx=tuple(int(v) for v in data["crop_zyx"]),
+            spacing_1mm=float(data["spacing_1mm"]) if "spacing_1mm" in data else TARGET_SPACING_MM,
+        )
+
+
+@dataclass
+class Preprocessed3D:
+    vol_u8: np.ndarray                 # (Z, Y, X) uint8 trong hộp phổi, lưới 1 mm
+    geometry: Geometry3D
+    lung_box: LungBox
+    orientation_in: str                # mã hướng trước khi ép LPS (ví dụ "RAS" cho ca nằm sấp LUNA16)
+    hu_1mm: np.ndarray | None = None   # khối HU 1 mm đầy đủ (chỉ giữ khi keep_hu=True — kiểm thử / QC)
+
+
+def preprocess_sitk_image(img: sitk.Image, *, spacing_mm: float = TARGET_SPACING_MM, hu_floor: float = HU_FLOOR,
+                          hu_window: tuple[float, float] = HU_WINDOW, pad_value: float = PAD_HU,
+                          margin_mm: float = MARGIN_MM, air_hu: tuple[float, float] = AIR_HU,
+                          min_air_liters: float = MIN_AIR_LITERS, keep_hu: bool = False) -> Preprocessed3D:
+    """Chuỗi §15.1 bước 1–4 cho một ảnh CT HU: LPS → floor → resample 1 mm → hộp phổi + lề → `uint8`."""
+    can, code = canonicalize_lps(img)
+    floored = floor_hu_image(can, hu_floor)
+    res = resample_isotropic(floored, spacing_mm, pad_value)
+    hu = sitk.GetArrayFromImage(res)                       # (Z, Y, X) float32
+    box = lung_bounding_box(hu, spacing_mm, margin_mm, air_hu, min_air_liters)
+    z0, z1, y0, y1, x0, x1 = box.crop_zyx
+    vol_u8 = window_to_uint8(hu[z0:z1, y0:y1, x0:x1], hu_window)
+    sx, sy, sz = can.GetSpacing()
+    nx, ny, nz = can.GetSize()
+    geom = Geometry3D(
+        orig_shape_zyx=(int(nz), int(ny), int(nx)),
+        orig_spacing_zyx=(float(sz), float(sy), float(sx)),
+        origin_xyz=tuple(float(v) for v in can.GetOrigin()),
+        direction=tuple(float(v) for v in can.GetDirection()),
+        resampled_shape_zyx=tuple(int(v) for v in hu.shape),
+        crop_zyx=tuple(int(v) for v in box.crop_zyx),
+        spacing_1mm=float(spacing_mm),
+    )
+    return Preprocessed3D(vol_u8=vol_u8, geometry=geom, lung_box=box, orientation_in=code,
+                          hu_1mm=hu if keep_hu else None)
+
+
+def canonical_mask_index(mask_img: sitk.Image) -> np.ndarray:
+    """Mảng mặt nạ `(Z, Y, X)` đã ép LPS (cùng phép hoán vị/lật với ảnh CT cùng hình học)."""
+    can, _ = canonicalize_lps(mask_img)
+    return sitk.GetArrayFromImage(can)
+
+
+def distance_to_box_faces(zyx, r_mm, box_shape_zyx, spacing_1mm: float = TARGET_SPACING_MM,
+                          open_faces=None) -> np.ndarray:
+    """Khoảng cách (mm) từ tâm nốt (`crop_1mm`) tới mặt gần nhất của hộp phổi `[−0,5, n − 0,5]` mỗi trục.
+
+    `open_faces` (6 bool theo thứ tự z0, z1, y0, y1, x0, x1): mặt trùng biên ảnh gốc (`True`) không phải do hộp bao cắt
+    nên được bỏ qua — trả `inf` nếu mọi mặt đều mở. Dùng cho kiểm tra bắt buộc 2 của §15.1 (`≥ r* + 8 mm`).
+    """
+    p = _as_pts(zyx).reshape(-1, 3)
+    n = np.asarray(box_shape_zyx, np.float64)
+    lo = (p + 0.5) * spacing_1mm
+    hi = (n - 0.5 - p) * spacing_1mm
+    faces = np.stack([lo[:, 0], hi[:, 0], lo[:, 1], hi[:, 1], lo[:, 2], hi[:, 2]], axis=1)
+    if open_faces is not None:
+        faces = np.where(np.asarray(open_faces, bool)[None, :], np.inf, faces)
+    return faces.min(axis=1)
+
+
+def image_edge_faces(crop_zyx, resampled_shape_zyx) -> list[bool]:
+    """6 cờ: mặt hộp nào trùng biên khối resample (không phải do hộp bao cắt)."""
+    z0, z1, y0, y1, x0, x1 = (int(v) for v in crop_zyx)
+    nz, ny, nx = (int(v) for v in resampled_shape_zyx)
+    return [z0 == 0, z1 == nz, y0 == 0, y1 == ny, x0 == 0, x1 == nx]

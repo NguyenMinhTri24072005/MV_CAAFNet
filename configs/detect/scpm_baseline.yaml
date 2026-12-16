@@ -1,0 +1,72 @@
+# SCPM-Net Baseline `D0` (Phase 15, bundle v1.0.0) — SPECS §15.2–15.4, OPEN_ISSUES Z1, Z5, Z6, Z7, Z10
+# Mọi khối kiến trúc bật/tắt qua YAML (Z5). Config Phase 18 (D1..D3) đặt `base: scpm_baseline.yaml` và chỉ ghi khác biệt.
+# Nhãn: [P] theo bài báo SCPM-Net (Luo et al., MedIA 2022) / giao thức LUNA16, [A] giả định của nhóm, [F] sửa lỗi bài báo.
+dataset: luna16
+seed: 42
+model:
+  name: scpm_net
+  channels: [16, 32, 64, 128]     # [A] Z5 Baseline nhẹ (Phase 18 D2: [24, 48, 96, 192])
+  blocks_per_stage: 2             # [A] SPECS §15.2: 2 ResBlock3D mỗi tầng
+  norm: groupnorm                 # [A] Z5: groupnorm | batchnorm | instancenorm
+  gn_groups: 8                    # [A] Z5: GroupNorm(8, C)
+  act: silu                       # [A] silu | relu
+  coord_maps: false               # [P] Z5: true → đầu vào 4 kênh (ảnh + 3 kênh tọa độ hộp phổi)
+  se_3d: false                    # [P] khối SE-3D cuối mỗi tầng encoder
+  se_reduction: 4                 # [P]
+  dilated_fusion: false           # [P] Dilated Fusion Block 3 nhánh ở đáy encoder
+  dilations: [1, 2, 3]            # [P]
+  two_level_head: false           # [P] CPM-Net1 + CPM-Net2: thêm đầu ra 48³ (stride 2)
+  upsample: transpose             # [A] transpose (ConvTranspose3d k=2 s=2) | trilinear (Upsample + Conv3d 3×3×3)
+  cls_bias_init: -2.19            # [A] Z1: bias lớp cuối M_C → xác suất ban đầu ≈ 0,1
+  r_min_mm: 1.0                   # [F] Z1: r = softplus(r̂) + 1,0 mm (bán kính dương chặt)
+data:
+  patch_size: 96                  # [P] patch 96³ (1 mm³)
+  pos_fraction: 0.7               # [A] SPECS §15.3: 70% patch quanh một nốt dương
+  max_shift_mm: 28.0              # [A] dịch tâm ngẫu nhiên ±28 mm (nốt vẫn nằm trọn trong patch)
+  augment: false                  # [A] Baseline tắt; Phase 18 D3 bật (lật 3 trục + xoay 90° axial)
+  num_workers: 4                  # [A] DataLoader trên Colab L4
+labels:
+  top_k: 7                        # [P] K = 7 điểm lưới gần tâm nhất
+  pos_grid_factor: 1.7320508      # [A] Z6: ứng viên dương trong max(r*, √3·R)
+  ignore_grid_factor: 1.5         # [A] Z6: vùng bỏ qua max(r*, 1,5·R) (cũng áp cho annotations_excluded)
+  ohem_ratio: 100                 # [P] n: giữ N = min(|N_cand|, n·max(M, 1)) điểm âm khó nhất
+loss:
+  cls_loss_mode: focal            # [P] focal (Baseline) | refocal (Eq. 16–17, Phase 18)
+  focal_alpha: 0.375              # [P]
+  focal_gamma: 2.0                # [P]
+  refocal_weight: 4.0             # [P] w cho điểm dương khó p < t
+  refocal_thresh: 0.9             # [P] t
+  radius_mode: mm                 # [A] mm (SmoothL1 trên bán kính mm) | normalized (r / R)
+  radius_beta: 1.0                # [A] β = 1,0 mm (bài báo: 1/9 trên bán kính chuẩn hóa)
+  lambda_radius: 1.0              # [P] α = 1 cho điểm dương
+  lambda_offset: 1.0              # [P]
+  lambda_siou: 0.0                # [F] Z1: Baseline 0 (đối chứng sạch); Phase 18 D2 = 2,0
+  siou_eps: 1.0e-6                # [F] Z1: d = sqrt(|A − B|² + ε²)
+  siou_clamp: 1.0e-5              # [F] Z1: arccos(clamp(x, −1 + δ, 1 − δ))
+train:
+  epochs: 160                     # [A] 150–170 (bài báo 170)
+  batch_size: 4                   # [A] Z5: batch vật lý trên 1 GPU L4
+  grad_accum: 6                   # [A] Z5: effective batch 24 [P]
+  optimizer: sgd                  # [P] SGD momentum 0,9, weight decay 1e-4
+  lr: 0.01                        # [P] lr đỉnh
+  momentum: 0.9                   # [P]
+  weight_decay: 1.0e-4            # [P]
+  scheduler: paper_step           # [P] 1e-4 khởi động 20 ep → 1e-2 → 1e-3 (ep 80) → 1e-4 (ep 150) | cosine (D3)
+  warmup_epochs: 20               # [P]
+  warmup_lr: 1.0e-4               # [P]
+  milestones: [80, 150]           # [P]
+  gamma: 0.1                      # [P]
+  grad_clip_norm: 10.0            # [A] chặn bùng nổ gradient đầu epoch (0 = tắt)
+  amp: true                       # [A] AMP fp16 trên L4 (loss luôn tính fp32)
+  val_every: 10                   # [A] chấm val_cpm mỗi 10 epoch (+ epoch cuối) → best.pt (~5 phút/lần trên L4)
+  progress_bar: true
+eval:
+  sw_stride: 64                   # [A] Z7: chồng lấp 32 mm > nốt 30 mm (bài báo 24); eval_det --stride để đổi
+  score_thresh: 0.05              # [A] ngưỡng thấp để vẽ đủ đường FROC
+  nms_siou: 0.2                   # [A] Z10: loại cầu b nếu SIoU(a, b) > τ
+  nms_min_dist_mm: 3.0            # [A] Z10: … hoặc d ≤ max(r_a, r_b, 3 mm)
+  edge_mm: 8.0                    # [A] Z10: bỏ dải 8 mm sát mặt cửa sổ nằm bên trong hộp phổi
+  max_candidates: 100             # [A] số ứng viên tối đa mỗi scan sau NMS
+  hit_min_mm: 3.0                 # [A] SPECS §15.4: trúng nếu d ≤ max(r_gt, 3 mm)
+  n_boot: 1000                    # [A] KTC 95% bootstrap theo bệnh nhân
+  boot_seed: 2024                 # [A]
