@@ -45,6 +45,13 @@ LABEL org.opencontainers.image.title="caafseg-backend" \
       org.opencontainers.image.created="${CREATED}" \
       org.opencontainers.image.source="${SOURCE}"
 
+# Nâng các gói bảo mật Debian của image nền ngay lúc build (SPECS §13.5 chặng B): tag python:3.12-slim có thể chậm
+# vài ngày so với bản vá Debian. CI thật (2026-12-17) có 11 CVE HIGH đã có bản vá ở libc6/libc-bin, openssl/libssl3t64,
+# libzstd1, login.defs/passwd. Vá ở đây thay vì thêm ngoại lệ vào .trivyignore; không cài gói mới, xóa danh sách apt.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
+
 # User không phải root (uid/gid cố định 10001). /sessions là điểm gắn volume phiên TRÊN ĐĨA (không tmpfs, Y13);
 # /spool là chỗ cho tệp tạm của multipart (Starlette spool > 1 MiB ra đĩa) khi compose.prod.yaml chạy filesystem chỉ
 # đọc với TMPDIR=/spool trên một volume đĩa (tmpfs /tmp sẽ đưa cả tệp CT 1 GB vào RAM). Tạo sẵn và chown để named
