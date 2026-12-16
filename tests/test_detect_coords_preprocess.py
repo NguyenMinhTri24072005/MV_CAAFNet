@@ -1,4 +1,5 @@
-"""Phase 15.1 — tọa độ 4 tầng, hộp bao phổi, lượng tử hóa `uint8`, khóa split 0% rò rỉ (SPECS §15.1, Phụ lục C).
+"""Phase 15.1 — tọa độ 4 tầng, hộp bao phổi, lưu `int16` HU nguyên bản + `normalize_volume`, 3 bộ độc lập, khóa split
+0% rò rỉ (SPECS §15.1 v3.12, Phụ lục C).
 
 Chạy Local, không cần `torch` (`Z2`, `Z3`, `Z4`, `Z8`).
 """
@@ -91,11 +92,11 @@ def test_roundtrip_four_levels_below_1e5_mm(direction):
 
 
 def test_world_point_maps_to_resampled_voxel_with_same_hu():
-    """Tâm nốt (thế giới) → crop_1mm → giá trị `vol_u8` = mức xám của +40 HU (ánh xạ không lệch 1 voxel)."""
+    """Tâm nốt (thế giới) → crop_1mm → giá trị `vol_hu` = đúng +40 HU (ánh xạ không lệch 1 voxel, không lượng tử hóa)."""
     img, world = synthetic_chest(direction=(-1.0, 0, 0, 0, -1.0, 0, 0, 0, 1.0))
     pre = c3.preprocess_sitk_image(img)
     zyx = np.rint(pre.geometry.world_to_crop(world)).astype(int)
-    assert pre.vol_u8[tuple(zyx)] == c3.window_to_uint8(np.array([40.0]))[0]
+    assert pre.vol_hu.dtype == np.int16 and pre.vol_hu[tuple(zyx)] == 40
 
 
 # ---------------------------------------------------------------------------
@@ -113,17 +114,18 @@ def test_lung_box_keeps_juxtapleural_nodule_and_soft_tissue():
     dist = c3.distance_to_box_faces(ctr, r, box.shape_zyx, open_faces=faces)[0]
     assert dist >= r + 8.0, f"nốt sát mặt hộp: còn {dist:.1f} mm"
     # lõi khối cầu nốt (cách biên > 1 lát 2,5 mm, ngoài vùng nội suy) nằm trong hộp và giữ đúng mức xám +40 HU
-    zz, yy, xx = np.meshgrid(*[np.arange(n) for n in pre.vol_u8.shape], indexing="ij")
+    zz, yy, xx = np.meshgrid(*[np.arange(n) for n in pre.vol_hu.shape], indexing="ij")
     core = r - 2.6
     inside = ((zz - ctr[0]) ** 2 + (yy - ctr[1]) ** 2 + (xx - ctr[2]) ** 2) <= core ** 2
     assert inside.sum() > 0.5 * 4 / 3 * np.pi * core ** 3
-    assert np.all(pre.vol_u8[inside] == c3.window_to_uint8(np.array([40.0]))[0])
+    assert np.all(pre.vol_hu[inside] == 40)
     # mô mềm thành ngực trong hộp giữ nguyên (0 HU) — không có mặt nạ phổi nào xóa nó
     z0, z1, y0, y1, x0, x1 = pre.geometry.crop_zyx
     hu_box = pre.hu_1mm[z0:z1, y0:y1, x0:x1]
     soft = np.abs(hu_box) < 1.0
     assert soft.sum() > 1000
-    assert np.all(pre.vol_u8[soft] == c3.window_to_uint8(np.array([0.0]))[0])
+    assert np.array_equal(pre.vol_hu[soft], np.rint(hu_box[soft]).astype(np.int16))   # đúng HU, làm tròn 1 HU
+    assert np.array_equal(pre.vol_hu, c3.hu_to_int16(hu_box))                          # cả khối: chỉ làm tròn
 
 
 def test_lung_box_fallback_without_air():
@@ -133,16 +135,67 @@ def test_lung_box_fallback_without_air():
 
 
 # ---------------------------------------------------------------------------
-# Z3 — lượng tử hóa uint8 [-1000, 400]
+# Z3 (2026-12-16) — lưu int16 HU nguyên bản, chuẩn hóa ở dataset / suy luận bằng normalize_volume
 # ---------------------------------------------------------------------------
-def test_uint8_window_scale():
-    hu = np.array([-2000.0, -1000.0, -300.0, 400.0, 1000.0])
-    assert c3.window_to_uint8(hu).tolist() == [0, 0, 128, 255, 255]
-    assert c3.window_to_uint8(hu).dtype == np.uint8
-    grid = np.linspace(-1000, 400, 1001)
-    err = np.abs(c3.uint8_to_hu(c3.window_to_uint8(grid)) - grid)
-    assert err.max() <= 1400 / 255 / 2 + 1e-3     # nửa bậc lượng tử (+ sai số float32)
-    assert c3.uint8_to_unit(np.array([0, 255], np.uint8)).tolist() == [0.0, 1.0]
+def test_int16_storage_keeps_1hu_and_no_400_ceiling():
+    hu = np.array([-1000.0, -999.6, -300.4, -300.5, 0.49, 399.6, 400.0, 401.0, 1500.0, 3071.0, 40000.0, -40000.0])
+    v = c3.hu_to_int16(hu)
+    assert v.dtype == np.int16
+    assert v.tolist() == [-1000, -1000, -300, -300, 0, 400, 400, 401, 1500, 3071, 32767, -32768]   # không cắt trần +400
+    grid = np.linspace(-1000, 3000, 40001)                          # bước 0,1 HU
+    assert np.abs(c3.hu_to_int16(grid).astype(np.float64) - grid).max() <= 0.5   # độ mịn 1 HU (làm tròn)
+    assert len(np.unique(c3.hu_to_int16(np.arange(-1000, 401)))) == 1401    # 1.401 mức HU riêng biệt (uint8 chỉ 256)
+
+
+def test_preprocess_keeps_bone_above_400_hu():
+    img, _ = synthetic_chest()
+    arr = sitk.GetArrayFromImage(img)
+    arr[30:34, 100:110, 60:70] = 1200.0                               # "xương" trong thân, ngoài phổi
+    img2 = sitk.GetImageFromArray(arr)
+    img2.CopyInformation(img)
+    pre = c3.preprocess_sitk_image(img2)
+    assert pre.vol_hu.dtype == np.int16 and int(pre.vol_hu.max()) == 1200 and int(pre.vol_hu.min()) >= -1000
+    fields = pre.npz_fields()
+    assert int(fields["preproc_version"]) == c3.PREPROC_VERSION == 2
+    assert set(c3.NPZ_KEYS) <= set(fields)
+    assert fields["hu_mean"].dtype == np.float32 and fields["hu_std"].dtype == np.float32
+    assert float(fields["hu_mean"]) == pytest.approx(float(pre.vol_hu.astype(np.float64).mean()), abs=1e-2)
+    assert float(fields["hu_std"]) == pytest.approx(float(pre.vol_hu.astype(np.float64).std()), rel=1e-4)
+
+
+def test_hu_stats_floor_on_constant_volume():
+    m, s = c3.hu_stats(np.full((4, 5, 6), -1000, np.int16))
+    assert m == pytest.approx(-1000.0) and s == pytest.approx(c3.HU_STD_MIN) and s.dtype == np.float32
+
+
+def test_normalize_volume_zscore_and_window():
+    vol = np.array([[[-1000, -300, 0, 400, 1200]]], np.int16)
+    z = c3.normalize_volume(vol, "zscore", hu_mean=-500.0, hu_std=250.0)
+    assert z.dtype == np.float32 and z.ravel().tolist() == pytest.approx([-2.0, 0.8, 2.0, 3.6, 6.8])
+    w = c3.normalize_volume(vol, "window")
+    assert w.dtype == np.float32 and w.ravel().tolist() == pytest.approx([0.0, 0.5, 1000 / 1400, 1.0, 1.0])
+    w2 = c3.normalize_volume(vol, "window", hu_window=(-1000.0, 2000.0))
+    assert w2.ravel()[-1] == pytest.approx(2200 / 3000)
+    assert np.all(c3.normalize_volume(vol, "zscore", hu_mean=0.0, hu_std=0.0) == vol / c3.HU_STD_MIN)  # max(std, 1e-6)
+    with pytest.raises(ValueError):
+        c3.normalize_volume(vol, "zscore")                              # thiếu hu_mean / hu_std
+    with pytest.raises(ValueError):
+        c3.normalize_volume(vol, "minmax", hu_mean=0.0, hu_std=1.0)
+
+
+def test_scan_npz_roundtrip_and_v1_rejected(tmp_path):
+    img, world = synthetic_chest()
+    pre = c3.preprocess_sitk_image(img)
+    np.savez_compressed(tmp_path / "s.npz", **pre.npz_fields())
+    sc = c3.load_scan_npz(tmp_path / "s.npz")
+    assert sc.vol_hu.dtype == np.int16 and np.array_equal(sc.vol_hu, pre.vol_hu)
+    assert sc.hu_mean == pytest.approx(float(pre.hu_mean)) and sc.hu_std == pytest.approx(float(pre.hu_std))
+    assert np.abs(sc.geometry.world_to_crop(world) - pre.geometry.world_to_crop(world)).max() < 1e-9
+    z = sc.normalized("zscore")
+    assert abs(float(z.mean())) < 1e-3 and float(z.std()) == pytest.approx(1.0, rel=1e-3)
+    np.savez_compressed(tmp_path / "old.npz", vol_u8=np.zeros((4, 4, 4), np.uint8), **pre.geometry.to_npz_fields())
+    with pytest.raises(ValueError):
+        c3.load_scan_npz(tmp_path / "old.npz")                          # preproc_version 1 (uint8) bị từ chối
 
 
 # ---------------------------------------------------------------------------
@@ -157,9 +210,10 @@ def test_sliding_windows_cover_every_30mm_interval(length):
 
 
 def test_extract_window_pads_with_air():
-    vol = np.full((10, 10, 10), 200, np.uint8)
+    vol = np.full((10, 10, 10), 200, np.int16)
     w = c3.extract_window(vol, (-3, 5, 2), 8)
-    assert w.shape == (8, 8, 8) and w[0, 0, 0] == 0 and w[5, 0, 0] == 200 and w[5, 6, 0] == 0
+    assert w.dtype == np.int16 and w.shape == (8, 8, 8)
+    assert w[0, 0, 0] == -1000 and w[5, 0, 0] == 200 and w[5, 6, 0] == -1000      # đệm -1000 HU (PAD_HU_I16)
 
 
 # ---------------------------------------------------------------------------
@@ -223,7 +277,8 @@ def test_real_detect_split_has_zero_leakage(ds):
 
 
 # ---------------------------------------------------------------------------
-# Nhánh `lidc` (2026-12-16): tái dùng `.npz` LUNA16, nhãn đồng thuận theo số bác sĩ, label_anomaly, npz_rel_path
+# Nhánh `lidc` (SPECS v3.12): thư mục độc lập (không tái dùng chéo ../luna16/), nhãn đồng thuận theo số bác sĩ,
+# label_anomaly, lát không đều, --qc-dir, retry OSError (Drive FUSE)
 # ---------------------------------------------------------------------------
 LIDC_SPACING_XYZ = (0.7, 0.7, 2.5)
 LIDC_SIZE_XYZ = (176, 168, 44)
@@ -302,8 +357,9 @@ def test_effective_seg_iop_rejects_real_mismatch():
 
 @pytest.fixture(scope="module")
 def lidc_env(tmp_path_factory):
-    """3 scan LIDC tổng hợp: S1 (P1) có `.npz` LUNA16 để tái dùng; S2 (P2, nằm sấp) đọc DICOM mới; S3 (P3) lát không
-    đều. Cụm 4 bác sĩ → dương, cụm 2 bác sĩ → ignored, cụm 3 bác sĩ `label_anomaly` → loại. Chạy `main` một lần."""
+    """3 scan LIDC tổng hợp: S1 (P1, trùng LUNA16 — đã có `.npz` ở thư mục `luna16/` cạnh bên nhưng KHÔNG được dùng);
+    S2 (P2, nằm sấp, đọc CT lần đầu gặp `OSError` tạm thời → retry); S3 (P3) lát không đều. Cụm 4 bác sĩ → dương, cụm 2
+    bác sĩ → ignored, cụm 3 bác sĩ `label_anomaly` → loại. Chạy `main` một lần với `--qc-dir` riêng."""
     with pytest.MonkeyPatch.context() as mp:
         yield _lidc_env(tmp_path_factory.mktemp("lidc"), mp)
 
@@ -314,7 +370,7 @@ def _lidc_env(tmp_path, monkeypatch):
     import src.data.preprocess_lidc as pl
     from src.data.preprocess_lidc import PRONE_SEG_IOP
 
-    reuse, out, raw = tmp_path / "detect_3d" / "luna16", tmp_path / "detect_3d" / "lidc", tmp_path / "raw"
+    luna, out, raw = tmp_path / "detect_3d" / "luna16", tmp_path / "detect_3d" / "lidc", tmp_path / "raw"
     imgs, cts, segs, ct_rows, seg_rows = {}, {}, {}, [], []
     spec = {"S1": ("P1", None, None, True), "S2": ("P2", PRONE_DIR, PRONE_SEG_IOP, False),
             "S3": ("P3", None, None, False)}
@@ -339,10 +395,10 @@ def _lidc_env(tmp_path, monkeypatch):
                         "rows": LIDC_SIZE_XYZ[1], "cols": LIDC_SIZE_XYZ[0], "pixel_spacing_y": LIDC_SPACING_XYZ[1],
                         "pixel_spacing_x": LIDC_SPACING_XYZ[0],
                         "iop": " ".join(f"{v:g}" for v in np.concatenate([d[:, 0], d[:, 1]])), "in_luna16": in_luna})
-    # .npz LUNA16 của S1 (như preprocess_3d --dataset luna16 đã tạo)
+    # .npz LUNA16 của S1 ở thư mục bên cạnh (như preprocess_3d --dataset luna16 đã tạo) — nhánh lidc phải bỏ qua nó
     pre = c3.preprocess_ct_3d(imgs["S1"][0])
-    pp.save_scan(reuse, "S1", pre, {"dataset": "luna16", "scan_id": "S1", "patient_id": "P1", "targets": [],
-                                   "ignored": []})
+    pp.save_scan(luna, "S1", pre, {"dataset": "luna16", "scan_id": "S1", "patient_id": "P1", "targets": [],
+                                  "ignored": []})
     idx = tmp_path / "index"
     idx.mkdir()
     pd.DataFrame(ct_rows).to_csv(idx / "ct_scans.csv", index=False)
@@ -358,71 +414,132 @@ def _lidc_env(tmp_path, monkeypatch):
 
     cfg = load_config(ROOT / pp.DEFAULT_CONFIG)
     cfg["lidc"].update(ct_scans_csv=str(idx / "ct_scans.csv"), seg_index_csv=str(idx / "seg_index.csv"),
-                       reuse_luna16_dir=str(reuse), expected_scans=3)
+                       expected_scans=3)
     cfg["splits"].update(luna16_json=str(sp / "luna16.json"), lidc_json=str(sp / "lidc.json"),
                          nsclc_selected=str(sp / "nsclc_selected.csv"))
-    cfg["qc"].update(dir=str(tmp_path / "qc"), n_cases=4)
+    cfg["qc"].update(dir=str(tmp_path / "qc_cfg"), n_cases=4)   # bị --qc-dir ghi đè
     cfg_path = tmp_path / "pp.yaml"
     cfg_path.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
     monkeypatch.setattr(pl, "read_seg_frames", lambda p: segs[Path(p).relative_to(raw).as_posix()])
-    monkeypatch.setattr(pl, "read_ct_series", lambda p: cts[Path(p).relative_to(raw).as_posix()])
+    flaky = {"calls": 0}
+
+    def read_ct(p):
+        rel = Path(p).relative_to(raw).as_posix()
+        if rel == "P2/CT_S2":
+            flaky["calls"] += 1
+            if flaky["calls"] == 1:
+                raise OSError(5, "Input/output error (Drive FUSE)")      # lỗi tạm thời → with_retry đọc lại
+        return cts[rel]
+
+    monkeypatch.setattr(pl, "read_ct_series", read_ct)
+    qc_dir = tmp_path / "qc_cli"
     argv = ["--dataset", "lidc", "--raw-dir", str(raw), "--out-dir", str(out), "--splits", str(sp / "detect_lidc.json"),
-            "--config", str(cfg_path), "--workers", "1"]
-    before = sorted(p.name for p in reuse.glob("*.npz"))
+            "--config", str(cfg_path), "--workers", "1", "--qc-dir", str(qc_dir)]
+    luna_before = {q.name: pp.sha256_file(q) for q in luna.glob("*.npz")}
     rc = pp.main(argv)
-    return {"rc": rc, "reuse_before": before, "argv": argv, "out": out, "reuse": reuse, "imgs": imgs, "cfg": cfg, "split": sp / "detect_lidc.json"}
+    return {"rc": rc, "luna_before": luna_before, "argv": argv, "out": out, "luna": luna, "imgs": imgs, "cfg": cfg,
+            "split": sp / "detect_lidc.json", "qc_dir": qc_dir, "flaky": flaky}
 
 
-def test_lidc_branch_reuses_npz_and_labels_by_readers(lidc_env):
-    out, reuse = lidc_env["out"], lidc_env["reuse"]
-    before = lidc_env["reuse_before"]
+def test_lidc_branch_independent_and_labels_by_readers(lidc_env):
+    out, luna = lidc_env["out"], lidc_env["luna"]
     assert lidc_env["rc"] == 0
-    # tái dùng: không có bản sao S1.npz trong lidc/, .npz LUNA16 không bị đụng tới; S2 mới được ghi; S3 bị loại
-    assert sorted(p.name for p in out.glob("*.npz")) == ["S2.npz"]
-    assert sorted(p.name for p in reuse.glob("*.npz")) == before
-    sc = pd.read_csv(out / "scans.csv", dtype={"scan_id": str, "npz_rel_path": str}).set_index("scan_id")
-    assert sc.loc["S1", "npz_rel_path"] == "../luna16/S1.npz" and bool(sc.loc["S1", "reused"])
-    assert sc.loc["S2", "npz_rel_path"] == "S2.npz" and not bool(sc.loc["S2", "reused"])
-    assert "S3" not in sc.index
+    # độc lập: mọi scan hợp lệ (kể cả S1 trùng LUNA16) có .npz riêng trong lidc/; .npz LUNA16 bên cạnh không bị đụng tới
+    assert sorted(p.name for p in out.glob("*.npz")) == ["S1.npz", "S2.npz"]
+    assert {q.name: pp.sha256_file(q) for q in luna.glob("*.npz")} == lidc_env["luna_before"]
+    sc = pd.read_csv(out / "scans.csv", dtype={"scan_id": str}).set_index("scan_id")
+    assert "npz_rel_path" not in sc.columns and "reused" not in sc.columns and "S3" not in sc.index
+    assert {"hu_mean", "hu_std"} <= set(sc.columns) and (sc["hu_std"] > 0).all()
+    for name in ("scans.csv", "targets.csv", "ignored.csv", "manifest.json", "preprocess_3d_summary.json"):
+        assert "../luna16" not in (out / name).read_text(encoding="utf-8"), name
     err = pd.read_csv(out / "errors.csv")
     assert err["stage"].tolist() == ["nonuniform_slices"] and err["series_uid"].tolist() == ["S3"]
+    assert lidc_env["flaky"]["calls"] == 2                         # OSError tạm thời được thử lại đúng 1 lần
+    # .npz v2: int16 HU nguyên bản + thống kê khối phổi
+    for sid in ("S1", "S2"):
+        with np.load(out / f"{sid}.npz") as z:
+            assert z["vol_hu"].dtype == np.int16 and int(z["preproc_version"]) == 2 and "vol_u8" not in z.files
+            assert float(z["hu_std"]) > 0 and int(z["vol_hu"].min()) >= -1000
     # nhãn: cụm 4 bác sĩ → targets, cụm 2 bác sĩ → ignored, cụm label_anomaly không xuất hiện ở đâu
     tg = pd.read_csv(out / "targets.csv", dtype={"scan_id": str, "nodule_key": str})
     ig = pd.read_csv(out / "ignored.csv", dtype={"scan_id": str, "nodule_key": str})
     assert sorted(tg["scan_id"]) == ["S1", "S2"] and set(tg["n_readers"]) == {4} and set(tg["nodule_key"]) == {"Nodule 1"}
     assert sorted(ig["scan_id"]) == ["S1", "S2"] and set(ig["n_readers"]) == {2} and set(ig["reason"]) == {"few_readers"}
     assert "Nodule 3" not in set(tg["nodule_key"]) | set(ig["nodule_key"])
-    for sid in ("S1", "S2"):     # tâm 3D đúng tọa độ thế giới (S2 nằm sấp, S1 qua Geometry3D của .npz tái dùng)
+    for sid in ("S1", "S2"):     # tâm 3D đúng tọa độ thế giới (S2 nằm sấp)
         row = tg[tg["scan_id"] == sid].iloc[0]
         assert np.abs(row[["world_x", "world_y", "world_z"]].to_numpy(float) - lidc_env["imgs"][sid][1]).max() < 0.75
         assert row["r_mm"] == pytest.approx(row["diameter_mm"] / 2) and bool(row["margin_ok"])
+        assert row["shell_soft_frac"] > 0                           # vỏ quanh nốt dính thành ngực có mô mềm (HU int16)
     summ = json.loads((out / "preprocess_3d_summary.json").read_text(encoding="utf-8"))
     c1 = summ["checks"]["1_counts_errors"]
     assert summ["checks"]["all_ok"] and summ["n_skipped_nonuniform"] == 1
-    assert c1["n_scans"] == 2 and c1["expected_targets"] == 2 and c1["n_reused_npz"] == 1
-    assert summ["lidc"]["n_label_anomaly"] == 9 and summ["lidc"]["n_reused"] == 1 and summ["lidc"]["n_new_npz"] == 1
+    assert summ["preproc_version"] == 2 and summ["storage_dtype"] == "int16"
+    assert c1["n_scans"] == 2 and c1["expected_targets"] == 2 and "n_reused_npz" not in c1
+    assert summ["lidc"]["n_label_anomaly"] == 9 and summ["lidc"]["n_npz"] == 2 and "reuse_dir" not in summ["lidc"]
     man = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    assert "S2.npz" in man["files"] and "S1.npz" not in man["files"] and man["reused_from"]["n_reused"] == 1
+    assert {"S1.npz", "S2.npz"} <= set(man["files"]) and "reused_from" not in man
+    assert man["preproc_version"] == 2 and man["storage_dtype"] == "int16"
     assert pp.verify_manifest(out) == []
-    assert list(Path(lidc_env["cfg"]["qc"]["dir"]).glob("lidc_*.png"))
+    # --qc-dir thắng qc.dir của config
+    assert summ["qc_dir"] == lidc_env["qc_dir"].as_posix() and list(lidc_env["qc_dir"].glob("lidc_*.png"))
+    assert not Path(lidc_env["cfg"]["qc"]["dir"]).exists()
 
 
-def test_lidc_npz_rel_path_is_loaded_by_dataset_eval_export(lidc_env):
+def test_lidc_npz_is_loaded_by_dataset_and_export(lidc_env):
     from src.detect.dataset_3d import DetectionDataset
     from src.detect.det_config import load_det_config
     from src.detect.export_det_bundle import parity_windows
 
-    out, reuse = lidc_env["out"], lidc_env["reuse"]
-    paths = c3.npz_path_map(out)
-    assert paths["S1"].resolve() == (reuse / "S1.npz").resolve() and paths["S2"].resolve() == (out / "S2.npz").resolve()
-    assert c3.resolve_npz(out, "S9", paths) == out / "S9.npz"                 # fallback <data_dir>/<scan_id>.npz
+    out = lidc_env["out"]
     cfg = load_det_config(ROOT / "configs" / "detect" / "scpm_baseline.yaml", ["dataset=lidc"])
+    assert cfg["data"]["norm_mode"] == "zscore"
     ds = DetectionDataset(out, ["S1", "S2"], cfg)
-    with np.load(reuse / "S1.npz") as z:
-        assert np.array_equal(ds.load_volume("S1"), z["vol_u8"])
-    assert ds.load_volume("S2").dtype == np.uint8 and len(ds.nodules["S1"]) == 1 and len(ds.ignored["S2"]) == 1
+    sc = c3.load_scan_npz(out / "S1.npz")
+    assert np.array_equal(ds.load_volume("S1"), sc.vol_hu) and ds.load_volume("S2").dtype == np.int16
+    assert len(ds.nodules["S1"]) == 1 and len(ds.ignored["S2"]) == 1
+    it = ds.make_item(sc.vol_hu, "S1", (0, 0, 0), None, (sc.hu_mean, sc.hu_std))
+    P = int(cfg["data"]["patch_size"])
+    want = c3.normalize_volume(c3.extract_window(sc.vol_hu, (0, 0, 0), P), "zscore", hu_mean=sc.hu_mean,
+                               hu_std=sc.hu_std)
+    assert it["image"].dtype == np.float32 and np.array_equal(it["image"][0], want)
     x, info = parity_windows(out, 4, 32, False, seed=0)
     assert x.shape == (4, 1, 32, 32, 32) and all(i.get("source") != "random" for i in info)
+    xw, _ = parity_windows(out, 4, 32, False, seed=0, norm_mode="window")
+    assert float(xw.min()) >= 0.0 and float(xw.max()) <= 1.0 and float(x.min()) < 0.0   # zscore có giá trị âm
+
+
+def test_with_retry_transient_and_permanent_oserror():
+    calls = {"n": 0}
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise OSError(5, "EIO")
+        return "ok"
+
+    assert pp.with_retry(flaky, sleep_s=0.0) == "ok" and calls["n"] == 3           # 2 lần thử lại
+    calls["n"] = 0
+    with pytest.raises(OSError):
+        pp.with_retry(flaky, retries=1, sleep_s=0.0)                               # hết lượt thử lại → ném lỗi
+    assert calls["n"] == 2
+    seen = {"n": 0}
+
+    def missing():
+        seen["n"] += 1
+        raise FileNotFoundError("không có")
+
+    with pytest.raises(FileNotFoundError):
+        pp.with_retry(missing, sleep_s=0.0)
+    assert seen["n"] == 1                                                            # lỗi vĩnh viễn không thử lại
+    assert pp.IO_RETRIES == 2 and pp.IO_RETRY_SLEEP_S == 1.5
+
+
+def test_preprocess_3d_parser_has_qc_dir_not_reuse_dir():
+    p = pp.build_parser()
+    flags = {s for a in p._actions for s in a.option_strings if s.startswith("--")} - {"--help"}
+    assert flags == {"--dataset", "--raw-dir", "--out-dir", "--splits", "--config", "--workers", "--limit", "--qc-dir"}
+    assert p.parse_args(["--dataset", "nsclc", "--raw-dir", "r", "--out-dir", "o"]).qc_dir is None
 
 
 def test_lidc_detect_split_zero_leakage(lidc_env):

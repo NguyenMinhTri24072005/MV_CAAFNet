@@ -1,11 +1,11 @@
-# Tiền xử lý thể tích 3D cho Detector SCPM-Net — SPECS §15.1, OPEN_ISSUES Z2, Z3, Z4, Z8
+# Tiền xử lý thể tích 3D cho Detector SCPM-Net — SPECS §15.1 (v3.12), OPEN_ISSUES Z2, Z3, Z4, Z8
+# .npz lưu vol_hu int16 HU nguyên bản (preproc_version 2) + hu_mean/hu_std; 3 thư mục luna16 / lidc / nsclc độc lập.
 # Đọc bởi `src.detect.preprocess_3d` (KHÔNG phải config huấn luyện). Đường dẫn tương đối tính theo thư mục repo,
 # riêng các khóa `*_csv` của luna16/nsclc tính theo `--raw-dir` (của lidc tính theo thư mục repo).
 # Nhãn: [P] theo bài báo SCPM-Net / giao thức LUNA16, [A] giả định của nhóm, [F] sửa lỗi bài báo.
 geometry:
   spacing_mm: 1.0                 # [P] resample đẳng hướng 1×1×1 mm³ (SCPM-Net §3.5)
   hu_floor: -1000                 # [A] floor_hu, đồng bộ configs/data.yaml common.hu_floor
-  hu_window: [-1000, 400]         # [A] Z3: cửa sổ vật lý cố định → uint8 [0, 255] (đồng bộ common.hu_window)
   pad_value_hu: -1000             # [A] giá trị đệm ngoài biên khi resample
   margin_mm: 20.0                 # [A] Z4: lề an toàn mỗi phía của hộp bao 2 lá phổi
   air_hu: [-1000, -320]           # [A] Z4: khí nội cơ thể (-1000 < HU < -320)
@@ -20,8 +20,7 @@ luna16:
   excluded_default_diameter_mm: 10.0                # [P] noduleCADEvaluationLUNA16.py: diameter < 0 → 10 mm
   expected_scans: 888
   expected_nodules: 1186
-lidc:                                               # nhánh mở rộng (quyết định chủ dự án 2026-12-16)
-  reuse_luna16_dir: data/detect_3d/luna16           # [A] tái dùng .npz của 888 scan trùng LUNA16 (0 GB nhân đôi)
+lidc:                                               # 1.018 scan độc lập (quyết định chủ dự án 2026-12-16)
   ct_scans_csv: data/index/ct_scans.csv             # Phase 1: 1.018 scan LIDC-IDRI (ct_rel_dir theo --raw-dir)
   seg_index_csv: data/index/seg_index.csv           # Phase 1: 6.949 tệp DICOM-SEG (seg_rel_path theo --raw-dir)
   exclude_label_anomaly: true                       # [F] P1-BUG1: loại 90 tệp SEG QIN CT challenge
@@ -38,5 +37,6 @@ splits:
   lidc_json: data/splits/lidc.json                  # chặn BN val/test của CAAF-ResUNet LIDC khỏi train Detector
   nsclc_selected: data/NSCLC-Radiogenomics/nsclc_selected.csv   # kiểm tra 4 (độc lập ngoại viện)
 qc:
-  dir: reports/detect/qc                            # ảnh QC 3 mặt cắt trực giao (≥ 10 ca)
+  dir: reports/detect/qc                            # mặc định của --qc-dir: ảnh QC 3 mặt cắt trực giao (≥ 10 ca)
+  display_window: [-1000, 400]                      # [A] cửa sổ hiển thị ảnh QC (chỉ để vẽ; .npz lưu int16 HU nguyên bản, Z3)
   n_cases: 12

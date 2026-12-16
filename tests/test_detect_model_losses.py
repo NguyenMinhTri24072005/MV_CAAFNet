@@ -59,11 +59,13 @@ def test_baseline_config_values():
     assert cfg["model"]["cls_bias_init"] == -2.19 and cfg["model"]["r_min_mm"] == 1.0
     assert cfg["train"]["batch_size"] * cfg["train"]["grad_accum"] == 24
     assert cfg["data"]["patch_size"] == 96
+    assert cfg["data"]["norm_mode"] == "zscore" and list(cfg["data"]["hu_window"]) == [-1000, 400]   # Z3 (v3.12)
 
 
 @pytest.mark.parametrize("key,value", [("model.channels", "[16,32,64]"), ("model.norm", "layernorm"),
                                         ("loss.cls_loss_mode", "bce"), ("data.patch_size", "90"),
-                                        ("model.r_min_mm", "0"), ("model.gn_groups", "5")])
+                                        ("model.r_min_mm", "0"), ("model.gn_groups", "5"),
+                                        ("data.norm_mode", "minmax"), ("data.hu_window", "[400,-1000]")])
 def test_invalid_config_rejected(key, value):
     with pytest.raises((ValueError, KeyError)):
         load_det_config(BASELINE, [f"{key}={value}"])
@@ -180,17 +182,29 @@ def test_siou_symmetric_and_bounded():
 # ---------------------------------------------------------------------------
 # Dataset 3D (NumPy)
 # ---------------------------------------------------------------------------
+def _save_toy_npz(path, vol_hu):
+    """`.npz` preproc_version 2 tối thiểu: `vol_hu` int16 + `hu_mean`/`hu_std` + hình học đơn vị."""
+    from src.detect.coords_3d import PREPROC_VERSION, hu_stats
+
+    m, s = hu_stats(vol_hu)
+    shape = np.array(vol_hu.shape)
+    np.savez_compressed(path, vol_hu=vol_hu.astype(np.int16), hu_mean=m, hu_std=s, orig_shape_zyx=shape,
+                        orig_spacing_zyx=np.ones(3), resampled_shape_zyx=shape,
+                        crop_zyx=np.array([0, shape[0], 0, shape[1], 0, shape[2]]), origin_xyz=np.zeros(3),
+                        direction=np.eye(3).ravel(), spacing_1mm=np.array(1.0), preproc_version=np.int16(PREPROC_VERSION))
+
+
 @pytest.fixture()
 def toy_data(tmp_path):
     rng = np.random.default_rng(0)
     shape = (70, 90, 100)
-    vol = rng.integers(0, 60, shape).astype(np.uint8)
+    vol = rng.integers(-900, -840, shape).astype(np.int16)          # nhu mô phổi (HU)
     zz, yy, xx = np.meshgrid(*[np.arange(n) for n in shape], indexing="ij")
     nods = [(30.4, 40.2, 50.7, 5.0), (50.0, 60.0, 30.0, 4.0)]
     for z, y, x, r in nods:
-        vol[((zz - z) ** 2 + (yy - y) ** 2 + (xx - x) ** 2) <= r ** 2] = 200
-    np.savez_compressed(tmp_path / "s1.npz", vol_u8=vol)
-    np.savez_compressed(tmp_path / "s2.npz", vol_u8=np.zeros((40, 50, 60), np.uint8))
+        vol[((zz - z) ** 2 + (yy - y) ** 2 + (xx - x) ** 2) <= r ** 2] = 40
+    _save_toy_npz(tmp_path / "s1.npz", vol)
+    _save_toy_npz(tmp_path / "s2.npz", np.full((40, 50, 60), -1000, np.int16))
     tg = pd.DataFrame([{"scan_id": "s1", "patient_id": "p1", "z": z, "y": y, "x": x, "r_mm": r} for z, y, x, r in nods])
     tg.to_csv(tmp_path / "targets.csv", index=False)
     pd.DataFrame([{"scan_id": "s1", "patient_id": "p1", "z": 10, "y": 10, "x": 10, "r_mm": 3.0}]).to_csv(

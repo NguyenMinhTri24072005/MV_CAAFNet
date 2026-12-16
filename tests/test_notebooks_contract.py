@@ -1,6 +1,6 @@
 """Hợp đồng Notebook ↔ CLI ↔ SPECS Phụ lục A/B (không cần torch).
 
-- 8 notebook là JSON / nbformat hợp lệ, cell đầu tiên là code cell tham số, không còn chuỗi cũ.
+- 9 notebook là JSON / nbformat hợp lệ, cell đầu tiên là code cell tham số, không còn chuỗi cũ.
 - Mọi cờ `--...` notebook lắp vào lệnh `python -m src.<script>` đều có thật trong `build_parser()`.
 - Mỗi script ở Phụ lục A có đúng số lượng & tên tham số; 100% tham số được lộ ra ở cell 1 và truyền vào lệnh.
 - Không có token / secret hardcode trong notebook hay mã nguồn.
@@ -28,7 +28,8 @@ BACKEND = ROOT / "app" / "backend"
 BACKEND_FILES = [p for p in [*BACKEND.glob("caafseg/**/*.py"), *BACKEND.glob("caafseg_api/**/*.py"),
                              *BACKEND.glob("tests/*.py"), BACKEND / "pyproject.toml",
                              *(ROOT / "app" / "models").glob("**/*.yaml")] if p.is_file()]
-NOTEBOOKS = ["00_colab_data_survey.ipynb", "01_colab_preprocess.ipynb", "10_colab_train.ipynb",
+NOTEBOOKS = ["00_colab_data_survey.ipynb", "01_colab_preprocess.ipynb", "02_colab_preprocess_detect.ipynb",
+             "10_colab_train.ipynb",
              "11_colab_evaluate.ipynb", "12_colab_stats_figures.ipynb", "13_colab_export_bundle.ipynb",
              "14_colab_train_detect.ipynb", "20_user_inference.ipynb"]
 SCRIPTS = {
@@ -49,7 +50,7 @@ SCRIPTS = {
     # Phase 11 — model bundle (cần torch) & đánh giá click (thư viện caafseg ở app/backend, không torch)
     "src.export_bundle": "src/export_bundle.py",
     "caafseg.eval.click_eval": "app/backend/caafseg/eval/click_eval.py",
-    # Phase 15 — Detector 3D (preprocess_3d chạy Local; train/eval/export ở notebook 14)
+    # Phase 15 — Detector 3D (preprocess_3d ở notebook 02 hoặc Local; train/eval/export ở notebook 14)
     "src.detect.preprocess_3d": "src/detect/preprocess_3d.py",
     "src.detect.train_det": "src/detect/train_det.py",
     "src.detect.eval_det": "src/detect/eval_det.py",
@@ -70,6 +71,9 @@ EXPOSURE = {
         "src.data.pack_h5": {"--interim-dir": "INTERIM_DIR", "--splits": "SPLITS_OUT", "--out-dir": "LOCAL_PACK_TMP",
                              "--config": "DATA_CFG", "--copy-to-drive-dir": "DRIVE_PROCESSED_OUT"},
     },
+    "02_colab_preprocess_detect.ipynb": {"src.detect.preprocess_3d": {
+        "--dataset": "DATASET", "--raw-dir": "RAW_LUNA16_DIR", "--out-dir": "OUT_ROOT", "--splits": "SPLITS_ROOT",
+        "--config": "CONFIG", "--workers": "WORKERS", "--limit": "LIMIT", "--qc-dir": "QC_DIR"}},
     "10_colab_train.ipynb": {"src.train": {
         "--config": "CONFIG", "--dataset": "DATASET", "--data-dir": "LOCAL_DATA_DIR", "--out-dir": "OUT_DIR",
         "--set": "EXTRA_SET", "--resume": "RESUME", "--run-name": "RUN_NAME", "--max-batches": "MAX_BATCHES",
@@ -309,20 +313,50 @@ def test_detect_scripts_torch_is_lazy(module):
     assert not any(str(x).startswith(("torch", "onnx", "src.models", "src.detect.model")) for x in names)
 
 
-def test_preprocess_3d_lidc_branch_contract():
-    """Nhánh `lidc` (2026-12-16): `preprocess_3d` có cờ thứ 8 `--reuse-dir` và nhận `--dataset lidc`; notebook 14 có biến
-    `DATASET` và khi `lidc` thì chép kèm `luna16` (888 `.npz` tái dùng qua `scans.csv::npz_rel_path`)."""
+def test_preprocess_3d_independent_datasets_contract():
+    """SPECS v3.12 (Z3, 2026-12-16): `preprocess_3d` có đúng 8 cờ, cờ thứ 8 là `--qc-dir` (bỏ `--reuse-dir`), nhận
+    `--dataset luna16|lidc|nsclc`; 3 thư mục độc lập (không `../luna16/`, không `npz_rel_path` / `reused_from`)."""
     actions = parser_actions("src.detect.preprocess_3d")
-    assert "--reuse-dir" in ALL_FLAGS["src.detect.preprocess_3d"] and len(actions) == 8
+    assert len(actions) == 8 and actions[-1] == ["--qc-dir"]
+    assert "--reuse-dir" not in ALL_FLAGS["src.detect.preprocess_3d"]
     assert appendix_a()["src.detect.preprocess_3d"] == (ALL_FLAGS["src.detect.preprocess_3d"], 8)
     src = (ROOT / SCRIPTS["src.detect.preprocess_3d"]).read_text(encoding="utf-8")
     assert 'DATASETS = ("luna16", "lidc", "nsclc")' in src
-    nb = json.loads((ROOT / "notebooks" / "14_colab_train_detect.ipynb").read_text(encoding="utf-8"))
-    cell1 = "".join(nb["cells"][0]["source"])
-    code = "\n".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    detect_src = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "detect").glob("*.py"))
+    cfg = (ROOT / "configs" / "detect" / "preprocess_3d.yaml").read_text(encoding="utf-8")
+    for legacy in ("reuse_dir", "reuse_luna16_dir", "reused_from", "npz_rel_path", "npz_path_map(", "resolve_npz(",
+                   "../luna16/", '["vol_u8"]', "vol_u8=", "uint8_to_unit(", "window_to_uint8("):
+        assert legacy not in detect_src and legacy not in cfg, legacy
+
+
+def test_notebook_02_preprocess_detect_contract():
+    """Notebook 02 (CPU High-RAM): chạy `DATASETS_QUEUE` hoặc `DATASET`, `--out-dir`/`--splits` theo từng bộ, giải nén
+    tùy chọn `RAW_ARCHIVE_ZIP` về `/content/raw_tmp`, chép metadata nhẹ từ Drive, `RUN_TESTS`, `verify_manifest`, cell
+    cuối `_AUTO_DISCONNECT`."""
+    nb = load_nb("02_colab_preprocess_detect.ipynb")
+    assert nb["metadata"].get("colab", {}).get("machine_shape") == "hm"
+    codes = code_cells(nb)
+    code = "\n".join(codes[1:])
+    assert "DATASETS_QUEUE" in code and 'f"{SPLITS_ROOT}/detect_{ds}.json"' in code and "Path(OUT_ROOT) / ds" in code
+    assert all(v in code for v in ("RAW_LUNA16_DIR", "RAW_LIDC_DIR", "RAW_NSCLC_DIR", "RAW_ARCHIVE_ZIP", "/content/raw_tmp"))
+    assert "rmtree(tmp" in code                                    # dọn bản giải nén cục bộ
+    assert all(m in code for m in ('"data/index"', '"data/splits"', "nsclc_selected.csv"))
+    assert "tests/test_detect_coords_preprocess.py" in code and "RUN_TESTS" in code
+    assert "verify_manifest(" in code and "VERIFY_MANIFEST" in code and "preprocess_3d_summary.json" in code
+    assert "_AUTO_DISCONNECT = False" in codes[-1] and "flush_and_unmount" in codes[-1] and "unassign" in codes[-1]
+
+
+def test_notebook_14_independent_detect_data():
+    """Notebook 14 chỉ chép `DATASET` + `EVAL_DATASETS` (không chép kèm `luna16` khi lidc), kiểm `preproc_version = 2`,
+    lidc ≠ config → `--set dataset=lidc`."""
+    nb = load_nb("14_colab_train_detect.ipynb")
+    cell1 = code_cells(nb)[0]
+    code = "\n".join(code_cells(nb)[1:])
     assert re.search(r'^DATASET = "luna16"', cell1, re.M)
     assert 'f"{LOCAL_DATA_ROOT}/{DATASET}"' in cell1 and "detect_{DATASET}.json" in cell1
-    assert 'needed.add("luna16")' in code and '"dataset={DATASET}"' in code
+    assert 'needed.add("luna16")' not in code and "reused_from" not in code and "npz_rel_path" not in code
+    assert "needed = {DATASET} | set(EVAL_DATASETS)" in code and "preproc_version" in code
+    assert '"dataset={DATASET}"' in code
 
 
 def test_backend_has_no_torch_imports():

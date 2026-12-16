@@ -1,6 +1,6 @@
 """`SCPM-Net` 3D anchor-free cấu hình sâu từng khối qua YAML — SPECS §15.2, OPEN_ISSUES `Z1`, `Z5`.
 
-Đầu vào `x [B, C_in, P, P, P]` (`P = 96`, `vol_u8 / 255`), `C_in = 1` hoặc `4` khi `coord_maps: true` (kênh 1–3 là tọa độ
+Đầu vào `x [B, C_in, P, P, P]` (`P = 96`, `vol_hu` int16 chuẩn hóa theo `data.norm_mode`: z-score khối phổi hoặc cửa sổ [-1000, 400] → [0, 1]), `C_in = 1` hoặc `4` khi `coord_maps: true` (kênh 1–3 là tọa độ
 tương đối theo hộp bao phổi, được `AvgPool3d` xuống từng tầng rồi ghép trước khối chú ý).
 
 - Encoder 4 tầng `channels = [C1, C2, C3, C4]`, mỗi tầng `blocks_per_stage` × `ResBlock3D` (Conv3d 3³ + `GroupNorm(8, C)`

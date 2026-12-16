@@ -4,8 +4,9 @@
 (collate mặc định đổi mảng NumPy → tensor). Mỗi epoch duyệt mọi scan của split một lần:
 - xác suất `pos_fraction = 0,7` (scan có nốt): cắt quanh một nốt dương ngẫu nhiên, tâm patch dịch ngẫu nhiên trong
   `±max_shift_mm = 28 mm` nhưng kẹp để **nốt vẫn nằm trọn trong patch**;
-- còn lại (và mọi scan âm tính): cắt ngẫu nhiên trong hộp bao phổi (`vol_u8` đã là khối đã cắt hộp).
-Phần ngoài khối được đệm `uint8 0` (= `-1000 HU`). Nhãn Top-K / bỏ qua sinh ngay trong worker bằng
+- còn lại (và mọi scan âm tính): cắt ngẫu nhiên trong hộp bao phổi (`vol_hu` đã là khối đã cắt hộp).
+Phần ngoài khối được đệm `-1000 HU` (`int16`); cửa sổ được chuẩn hóa theo `data.norm_mode` (`"zscore"` dùng `hu_mean`,
+`hu_std` của toàn khối phổi lưu trong `.npz`; `"window"` cắt `[-1000, 400] → [0, 1]`) bằng `coords_3d.normalize_volume`. Nhãn Top-K / bỏ qua sinh ngay trong worker bằng
 `src.detect.losses.assign_targets` cho từng stride của mô hình: nốt có tâm trong patch → dương; nốt có tâm ngoài patch
 nhưng hình cầu chạm patch và mọi vùng `ignored.csv` → vùng bỏ qua. Ngẫu nhiên tất định theo `(seed, epoch, index)`
 (gọi `set_epoch` mỗi epoch). `augment: true` (Phase 18 D3): lật 3 trục + xoay 90° trong mặt phẳng axial, biến đổi đồng bộ
@@ -19,7 +20,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from src.detect.coords_3d import coord_maps, extract_window, npz_path_map, resolve_npz, uint8_to_unit
+from src.detect.coords_3d import HU_WINDOW, ScanVolume, coord_maps, extract_window, load_scan_npz, normalize_volume
 from src.detect.det_config import in_channels, level_strides
 from src.detect.losses import assign_targets
 
@@ -96,7 +97,8 @@ class DetectionDataset:
         ig = ignored if ignored is not None else read_table(self.data_dir / "ignored.csv")
         self.nodules = group_spheres(tg)
         self.ignored = group_spheres(ig)
-        self.npz_paths = npz_path_map(self.data_dir)   # `scans.csv::npz_rel_path` (nhánh lidc tái dùng .npz LUNA16)
+        self.norm_mode = str(d.get("norm_mode", "zscore"))
+        self.hu_window = tuple(float(v) for v in d.get("hu_window", HU_WINDOW))
 
     def __len__(self) -> int:
         return len(self.scan_ids)
@@ -107,9 +109,11 @@ class DetectionDataset:
     def rng(self, index: int) -> np.random.Generator:
         return np.random.default_rng([self.seed, self.epoch, int(index)])
 
+    def load_scan(self, scan_id: str) -> ScanVolume:
+        return load_scan_npz(self.data_dir / f"{scan_id}.npz")
+
     def load_volume(self, scan_id: str) -> np.ndarray:
-        with np.load(resolve_npz(self.data_dir, scan_id, self.npz_paths)) as z:
-            return np.asarray(z["vol_u8"])
+        return self.load_scan(scan_id).vol_hu
 
     def sample_start(self, shape, nodules: np.ndarray, rng: np.random.Generator) -> tuple[np.ndarray, int]:
         """Góc patch `(z, y, x)` và chỉ số nốt được chọn (`-1` = patch ngẫu nhiên)."""
@@ -125,10 +129,14 @@ class DetectionDataset:
         hi = np.maximum(shape - P, 0)
         return np.array([int(rng.integers(0, h + 1)) for h in hi], np.int64), -1
 
-    def make_item(self, vol: np.ndarray, scan_id: str, start, rng: np.random.Generator | None = None) -> dict[str, Any]:
+    def make_item(self, vol: np.ndarray, scan_id: str, start, rng: np.random.Generator | None = None,
+                  stats: tuple[float, float] | None = None) -> dict[str, Any]:
+        """`vol` = `vol_hu` (`int16`); `stats = (hu_mean, hu_std)` của khối phổi (bắt buộc khi `norm_mode = zscore`)."""
         P = self.patch
         start = np.asarray(start, np.int64)
-        img = uint8_to_unit(extract_window(vol, start, P))[None]
+        mean, std = stats if stats is not None else (None, None)
+        img = normalize_volume(extract_window(vol, start, P), self.norm_mode, hu_mean=mean, hu_std=std,
+                               hu_window=self.hu_window)[None]
         x = np.concatenate([img, coord_maps(start, vol.shape, P)]) if self.coord else img
         nod = self.nodules.get(scan_id, np.zeros((0, 4)))
         ign = self.ignored.get(scan_id, np.zeros((0, 4)))
@@ -162,6 +170,6 @@ class DetectionDataset:
     def __getitem__(self, index: int) -> dict[str, Any]:
         sid = self.scan_ids[int(index)]
         rng = self.rng(index)
-        vol = self.load_volume(sid)
-        start, _ = self.sample_start(vol.shape, self.nodules.get(sid, np.zeros((0, 4))), rng)
-        return self.make_item(vol, sid, start, rng)
+        sc = self.load_scan(sid)
+        start, _ = self.sample_start(sc.vol_hu.shape, self.nodules.get(sid, np.zeros((0, 4))), rng)
+        return self.make_item(sc.vol_hu, sid, start, rng, (sc.hu_mean, sc.hu_std))

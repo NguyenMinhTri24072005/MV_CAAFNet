@@ -25,6 +25,7 @@ for p in (ROOT, ROOT / "app" / "backend"):
 
 from src.detect import export_det_bundle as edb  # noqa: E402
 from src.detect import froc  # noqa: E402
+from src.detect.coords_3d import hu_stats  # noqa: E402
 from src.detect.det_config import load_det_config  # noqa: E402
 
 BASELINE = ROOT / "configs" / "detect" / "scpm_baseline.yaml"
@@ -163,9 +164,9 @@ def _bright_voxel_model(strides, patch):
 
 @pytest.mark.parametrize("shape,ctr", [((120, 150, 170), (37, 101, 88)), ((90, 96, 100), (70, 5, 50))])
 def test_infer_volume_sliding_window_finds_single_center(shape, ctr):
-    vol = np.zeros(shape, np.uint8)
-    vol[ctr] = 255
-    c = froc.infer_volume(_bright_voxel_model([4], 96), vol, [4], patch=96, sw_stride=64, batch=2)
+    vol = np.full(shape, -1000, np.int16)                            # vol_hu: không khí, 1 voxel +400 HU
+    vol[ctr] = 400
+    c = froc.infer_volume(_bright_voxel_model([4], 96), vol, [4], patch=96, sw_stride=64, batch=2, norm_mode="window")
     assert len(c) == 1 and np.allclose(c[0, :3], ctr) and c[0, 4] == pytest.approx(0.95)
 
 
@@ -235,14 +236,15 @@ def toy_detect_data(tmp_path):
     rows, scans = [], []
     for i in range(6):
         shape = (40 + 2 * i, 44, 48)
-        vol = rng.integers(0, 40, shape).astype(np.uint8)
+        vol = rng.integers(-900, -860, shape).astype(np.int16)
         zz, yy, xx = np.meshgrid(*[np.arange(n) for n in shape], indexing="ij")
         c = (18.3 + i, 21.7, 24.2)
-        vol[((zz - c[0]) ** 2 + (yy - c[1]) ** 2 + (xx - c[2]) ** 2) <= 16] = 220
+        vol[((zz - c[0]) ** 2 + (yy - c[1]) ** 2 + (xx - c[2]) ** 2) <= 16] = 40
         geom = {"orig_shape_zyx": np.array(shape), "orig_spacing_zyx": np.ones(3), "resampled_shape_zyx": np.array(shape),
                 "crop_zyx": np.array([0, shape[0], 0, shape[1], 0, shape[2]]), "origin_xyz": np.zeros(3),
                 "direction": np.eye(3).ravel(), "spacing_1mm": np.array(1.0)}
-        np.savez_compressed(d / f"scan{i}.npz", vol_u8=vol, **geom)
+        m, s = hu_stats(vol)
+        np.savez_compressed(d / f"scan{i}.npz", vol_hu=vol, hu_mean=m, hu_std=s, preproc_version=np.int16(2), **geom)
         rows.append({"scan_id": f"scan{i}", "patient_id": f"P{i}", "z": c[0], "y": c[1], "x": c[2], "r_mm": 4.0})
         scans.append({"scan_id": f"scan{i}", "patient_id": f"P{i}"})
     pd.DataFrame(rows).to_csv(d / "targets.csv", index=False)
@@ -288,11 +290,20 @@ def test_bundle_meta_and_sha256sums(tmp_path):
                                      ckpt="best", cfg=cfg, git_commit="abc", opset=17, parity={"passed": True},
                                      latency_ms=None, metrics=metrics, sw_stride_cpu=64, score_thresh=0.5,
                                      score_source="fallback")
-    for k, v in {"task": "detect", "interface_version": 1, "preproc_version": 1, "in_channels": 1,
+    for k, v in {"task": "detect", "interface_version": 1, "preproc_version": 2, "storage_dtype": "int16",
+                 "norm_mode": "zscore", "in_channels": 1,
                  "patch_size_3d": [96, 96, 96], "sw_stride_cpu": 64, "nms_siou_thresh": 0.2,
                  "default_score_thresh": 0.5}.items():
         assert meta[k] == v, k
     assert [o["name"] for o in meta["interface"]["outputs"]] == ["prob_s4", "radius_s4", "offset_s4"]
+    pre = meta["preprocessing"]
+    assert pre["preproc_version"] == 2 and pre["storage_dtype"] == "int16" and pre["norm_mode"] == "zscore"
+    assert pre["hu_window"] == [-1000.0, 400.0] and pre["pad_value_hu"] == -1000 and "pad_value_u8" not in pre
+    cfg_w = load_det_config(BASELINE, ["data.norm_mode=window"])
+    meta_w = edb.build_det_bundle_meta(bundle_id="b", version="1.0.0", run_dir=run, ckpt="best", cfg=cfg_w,
+                                       git_commit="abc", opset=17, parity={}, latency_ms=None, metrics={},
+                                       sw_stride_cpu=64, score_thresh=0.5, score_source="fallback")
+    assert meta_w["norm_mode"] == meta_w["preprocessing"]["norm_mode"] == "window"
     bdir = tmp_path / "bundle"
     bdir.mkdir()
     (bdir / "model.onnx").write_bytes(b"onnx-placeholder")

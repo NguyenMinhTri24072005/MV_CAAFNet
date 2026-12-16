@@ -7,11 +7,11 @@
 Bundle `<out-dir>/caafdet-<train_ds>-<config>/<X.Y.Z>/`:
     bundle.yaml  model.onnx  weights.pt  config_resolved.yaml  eval/<eval_det_*>/results.json  SHA256SUMS
 - `model.onnx`: `DetExportWrapper` trả `(prob_s4, radius_s4, offset_s4[, prob_s2, …])`, trục batch động, đầu vào
-  `x float32 [N, C_in, 96, 96, 96]` (`vol_u8 / 255`, `C_in = 4` khi `coord_maps`).
+  `x float32 [N, C_in, 96, 96, 96]` (`vol_hu` int16 chuẩn hóa theo `norm_mode`, `C_in = 4` khi `coord_maps`).
 - **Cổng parity** trên `--parity-n` (16) cửa sổ 3D thật lấy từ `--parity-data` (nửa quanh nốt trong `targets.csv`, nửa
   ngẫu nhiên trong khối): `max|ΔM_C| ≤ 1e-3`, `max|ΔM_R| ≤ 5e-3 mm`, và Top-5 sau Sphere NMS của mỗi cửa sổ trùng 100%
   (cùng số ứng viên, mỗi tâm PyTorch có tâm ONNX lệch `< 0,1 mm`). Không đạt → xóa thư mục tạm, không ghi bundle, mã 1.
-- `bundle.yaml`: `task: detect`, `interface_version: 1`, `preproc_version: 1`, `in_channels`, `patch_size_3d`,
+- `bundle.yaml`: `task: detect`, `interface_version: 1`, `preproc_version: 2` (`storage_dtype: int16`, `norm_mode`), `in_channels`, `patch_size_3d`,
   `sw_stride_cpu`, `nms_siou_thresh`, `default_score_thresh` (ngưỡng điểm đạt `1 FP/scan` trên `val` nếu đã chạy
   `eval_det`, ngược lại `0,5` [A]); `SHA256SUMS` + mã băm bundle như §11.1; in dòng `registry_detect.yaml` mẫu.
 `torch`/`onnx`/`onnxruntime` chỉ import lười trong `export_det_bundle()`.
@@ -35,7 +35,8 @@ import pandas as pd
 import yaml
 
 from src.detect import froc
-from src.detect.coords_3d import PREPROC_VERSION, coord_maps, extract_window, npz_path_map, uint8_to_unit
+from src.detect.coords_3d import (HU_WINDOW, PAD_HU_I16, PREPROC_VERSION, coord_maps, extract_window, load_scan_npz,
+                                  normalize_volume)
 from src.detect.det_config import in_channels, level_strides
 from src.export_bundle import ID_RE, SEMVER_RE, config_stem, sha256_file, write_sha256sums
 from src.utils import REPO_ROOT, RESOLVED_CONFIG_NAME, load_config
@@ -77,18 +78,15 @@ def default_bundle_id(dataset: str, stem: str) -> str:
     return f"caafdet-{dataset}-{stem}".lower()
 
 
-def parity_windows(data_dir: str | Path | None, n: int, patch: int, coord: bool, seed: int = 0
-                   ) -> tuple[np.ndarray, list[dict]]:
-    """`(x [n, C, P, P, P] float32, info)`: nửa cửa sổ quanh nốt (`targets.csv`), nửa ngẫu nhiên; thiếu dữ liệu →
-    khối ngẫu nhiên (ghi `source: random`)."""
+def parity_windows(data_dir: str | Path | None, n: int, patch: int, coord: bool, seed: int = 0,
+                   norm_mode: str = "zscore", hu_window=HU_WINDOW) -> tuple[np.ndarray, list[dict]]:
+    """`(x [n, C, P, P, P] float32, info)`: nửa cửa sổ quanh nốt (`targets.csv`), nửa ngẫu nhiên, chuẩn hóa đúng
+    `norm_mode` của run; thiếu dữ liệu → khối ngẫu nhiên (ghi `source: random`)."""
     rng = np.random.default_rng(int(seed))
     n = int(n)
     C = 4 if coord else 1
     data_dir = Path(data_dir) if data_dir else None
-    paths: dict[str, Path] = {}
-    if data_dir and data_dir.is_dir():   # `scans.csv::npz_rel_path` (nhánh lidc tái dùng .npz LUNA16) + `*.npz` tại chỗ
-        paths = {p.stem: p for p in data_dir.glob("*.npz")}
-        paths.update({s: p for s, p in npz_path_map(data_dir).items() if p.is_file()})
+    paths = {p.stem: p for p in data_dir.glob("*.npz")} if data_dir and data_dir.is_dir() else {}
     scans = sorted(paths)
     if not scans:
         x = rng.random((n, C, patch, patch, patch), dtype=np.float32)
@@ -103,17 +101,18 @@ def parity_windows(data_dir: str | Path | None, n: int, patch: int, coord: bool,
         picks += [(str(r.scan_id), np.array([r.z, r.y, r.x], np.float64)) for r in rows.itertuples()]
     picks += [(str(scans[int(rng.integers(len(scans)))]), None) for _ in range(n - n_pos)]
     xs, info = [], []
-    cache: dict[str, np.ndarray] = {}
+    cache: dict = {}
     for sid, ctr in picks:
         if sid not in cache:
-            with np.load(paths[sid]) as z:
-                cache[sid] = np.asarray(z["vol_u8"])
-        vol = cache[sid]
+            cache[sid] = load_scan_npz(paths[sid])
+        sc = cache[sid]
+        vol = sc.vol_hu
         if ctr is not None:
             start = np.rint(ctr - (patch - 1) / 2.0 + rng.integers(-8, 9, 3)).astype(np.int64)
         else:
             start = np.array([int(rng.integers(0, max(s - patch, 0) + 1)) for s in vol.shape], np.int64)
-        img = uint8_to_unit(extract_window(vol, start, patch))[None]
+        img = normalize_volume(extract_window(vol, start, patch), norm_mode, hu_mean=sc.hu_mean, hu_std=sc.hu_std,
+                               hu_window=hu_window)[None]
         xs.append(np.concatenate([img, coord_maps(start, vol.shape, patch)]) if coord else img)
         info.append({"source": "nodule" if ctr is not None else "random_window", "scan_id": sid,
                      "start": start.tolist()})
@@ -210,6 +209,10 @@ def build_det_bundle_meta(*, bundle_id: str, version: str, run_dir: Path, ckpt: 
                     {"name": f"offset_s{R}", "dtype": "float32", "shape": ["N", 3, G, G, G],
                      "description": f"M_O (đơn vị lưới, tâm = ws + (i + 0,5 + Δ)·{R})"}]
     ev = cfg["eval"]
+    norm_mode = str(cfg["data"]["norm_mode"])
+    hu_window = [float(v) for v in cfg["data"]["hu_window"]]
+    norm_desc = ("(vol_hu − hu_mean) / max(hu_std, 1e-6) theo khối phổi" if norm_mode == "zscore"
+                 else f"clip(vol_hu, {hu_window[0]:g}, {hu_window[1]:g}) → [0, 1]")
     return {
         "id": bundle_id, "version": version, "task": TASK,
         "created": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -219,16 +222,19 @@ def build_det_bundle_meta(*, bundle_id: str, version: str, run_dir: Path, ckpt: 
                   "dilated_fusion": bool(cfg["model"]["dilated_fusion"]),
                   "two_level_head": bool(cfg["model"]["two_level_head"]), "seed": int(cfg["seed"])},
         "license": LICENSE, "intended_use": INTENDED_USE, "disclaimer": DISCLAIMER,
-        "interface_version": INTERFACE_VERSION, "preproc_version": PREPROC_VERSION, "in_channels": C,
+        "interface_version": INTERFACE_VERSION, "preproc_version": PREPROC_VERSION, "storage_dtype": "int16",
+        "norm_mode": norm_mode, "in_channels": C,
         "patch_size_3d": [P, P, P], "strides": strides,
         "sw_stride_cpu": int(sw_stride_cpu), "nms_siou_thresh": float(ev["nms_siou"]),
         "default_score_thresh": float(score_thresh),
         "interface": {"input": {"name": "x", "dtype": "float32", "shape": ["N", C, P, P, P],
-                                "description": "vol_u8 / 255 (cửa sổ [-1000, 400] HU, 1 mm³, LPS, hộp phổi)"
+                                "description": f"{norm_desc} (vol_hu int16 HU nguyên bản, 1 mm³, LPS, hộp phổi)"
                                                + ("; kênh 1–3 tọa độ tương đối hộp phổi" if C == 4 else "")},
                       "outputs": outputs},
-        "preprocessing": {"orientation": "LPS", "spacing_mm": 1.0, "hu_window": [-1000, 400], "lung_box_margin_mm": 20,
-                          "pad_value_u8": 0, "module": "src.detect.coords_3d"},
+        "preprocessing": {"orientation": "LPS", "spacing_mm": 1.0, "hu_floor": -1000, "lung_box_margin_mm": 20,
+                          "preproc_version": PREPROC_VERSION, "storage_dtype": "int16", "norm_mode": norm_mode,
+                          "hu_window": hu_window, "hu_std_min": 1e-6, "pad_value_hu": PAD_HU_I16,
+                          "module": "src.detect.coords_3d", "normalize": "src.detect.coords_3d.normalize_volume"},
         "postprocessing": {"local_max_kernel": 3, "nms_siou_thresh": float(ev["nms_siou"]),
                            "nms_min_dist_mm": float(ev["nms_min_dist_mm"]), "edge_mm": float(ev["edge_mm"]),
                            "max_candidates": int(ev["max_candidates"]), "default_score_thresh": float(score_thresh),
@@ -345,7 +351,8 @@ def export_det_bundle(run_dir: str | Path, version: str, ckpt: str = "best", bun
     try:
         names = export_onnx(wrapper, tmp / "model.onnx", cfg, opset)
         pdata = parity_data if parity_data is not None else Path("data/detect_3d") / ds
-        x, info = parity_windows(pdata, parity_n, P, in_channels(cfg) == 4)
+        x, info = parity_windows(pdata, parity_n, P, in_channels(cfg) == 4, norm_mode=str(cfg["data"]["norm_mode"]),
+                                 hu_window=tuple(cfg["data"]["hu_window"]))
         sess = onnx_session(tmp / "model.onnx")
         stats = det_parity_stats(torch_levels(wrapper, x, len(strides)), onnx_levels(sess, x, names), strides, P,
                                  float(ev["score_thresh"]), float(ev["nms_siou"]), float(ev["nms_min_dist_mm"]))

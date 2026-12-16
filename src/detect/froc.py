@@ -20,7 +20,7 @@ import numpy as np
 from scipy import ndimage
 
 from src.detect import sphere
-from src.detect.coords_3d import coord_maps, extract_window, sliding_window_grid, uint8_to_unit
+from src.detect.coords_3d import HU_WINDOW, coord_maps, extract_window, normalize_volume, sliding_window_grid
 
 FROC_FPS = (0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0)
 TOPK_RECALL = (1, 3, 5, 10)
@@ -90,28 +90,31 @@ def sphere_nms(cands: np.ndarray, siou_thresh: float = 0.2, min_dist_mm: float =
 ModelFn = Callable[[np.ndarray], list[tuple[np.ndarray, np.ndarray, np.ndarray]]]
 
 
-def infer_volume(model_fn: ModelFn, vol_u8: np.ndarray, strides: Sequence[int], *, patch: int = 96,
+def infer_volume(model_fn: ModelFn, vol_hu: np.ndarray, strides: Sequence[int], *, patch: int = 96,
                  sw_stride: int = 64, coord: bool = False, score_thresh: float = 0.05, edge_mm: float = 8.0,
                  nms_siou: float = 0.2, nms_min_dist_mm: float = 3.0, max_candidates: int = 100,
-                 batch: int = 1) -> np.ndarray:
+                 batch: int = 1, norm_mode: str = "zscore", hu_mean: float | None = None,
+                 hu_std: float | None = None, hu_window=HU_WINDOW) -> np.ndarray:
     """Suy luận toàn khối bằng cửa sổ trượt `patch³` (bước `sw_stride`) → ứng viên sau Sphere NMS `(K, 5)` (crop_1mm).
 
     `model_fn(x [B, C, P, P, P] float32)` trả list theo mức (cùng thứ tự `strides`) các bộ `(prob, radius, offset)` NumPy
-    `[B, 1|3, G, G, G]` — dùng được cho cả PyTorch lẫn ONNX Runtime.
+    `[B, 1|3, G, G, G]` — dùng được cho cả PyTorch lẫn ONNX Runtime. `vol_hu` (`int16`) được chuẩn hóa từng cửa sổ
+    bằng `normalize_volume(norm_mode, hu_mean, hu_std, hu_window)` (đệm ngoài biên `-1000 HU` trước khi chuẩn hóa).
     """
-    starts = sliding_window_grid(vol_u8.shape, patch, sw_stride)
+    starts = sliding_window_grid(vol_hu.shape, patch, sw_stride)
     cands = []
     for i in range(0, len(starts), int(batch)):
         chunk = starts[i:i + int(batch)]
         xs = []
         for s in chunk:
-            img = uint8_to_unit(extract_window(vol_u8, s, patch))[None]
-            xs.append(np.concatenate([img, coord_maps(s, vol_u8.shape, patch)]) if coord else img)
+            img = normalize_volume(extract_window(vol_hu, s, patch), norm_mode, hu_mean=hu_mean, hu_std=hu_std,
+                                   hu_window=hu_window)[None]
+            xs.append(np.concatenate([img, coord_maps(s, vol_hu.shape, patch)]) if coord else img)
         outs = model_fn(np.stack(xs).astype(np.float32))
         for lv, R in zip(outs, strides):
             prob, rad, off = lv
             for b, s in enumerate(chunk):
-                cands.append(decode_window(prob[b], rad[b], off[b], int(R), s, score_thresh, vol_u8.shape, patch,
+                cands.append(decode_window(prob[b], rad[b], off[b], int(R), s, score_thresh, vol_hu.shape, patch,
                                            edge_mm))
     allc = np.concatenate(cands) if cands else np.zeros((0, 5))
     return sphere_nms(allc, nms_siou, nms_min_dist_mm, max_candidates)

@@ -1,9 +1,12 @@
-"""Tiền xử lý thể tích 3D cho Detector `SCPM-Net` — SPECS §15.1, OPEN_ISSUES `Z2`, `Z3`, `Z4`, `Z8`.
+"""Tiền xử lý thể tích 3D cho Detector `SCPM-Net` — SPECS §15.1 (v3.12), OPEN_ISSUES `Z2`, `Z3`, `Z4`, `Z8`.
 
-Mỗi scan → `<out-dir>/<scan_id>.npz` (nén) gồm `vol_u8` (`uint8 [0, 255]` = cửa sổ `[-1000, 400] HU`, lưới `1 mm³`, đã
-cắt hộp bao 2 lá phổi + lề 20 mm, không zero-out mô mềm) và hình học `orig_shape_zyx`, `orig_spacing_zyx`,
-`resampled_shape_zyx`, `crop_zyx` (`[z0, z1, y0, y1, x0, x1]`), `origin_xyz`, `direction`, `spacing_1mm` để khứ hồi
-tọa độ (`src.detect.coords_3d`). `scan_id` = `series_uid` (LUNA16) hoặc `PatientID` (NSCLC, 1 CT/BN).
+Mỗi scan → `<out-dir>/<scan_id>.npz` (nén, `preproc_version = 2`) gồm `vol_hu` (**`int16` HU nguyên bản** `1 HU`, sau
+`floor_hu(-1000)`, lưới `1 mm³`, đã cắt hộp bao 2 lá phổi + lề 20 mm, không zero-out mô mềm, không cắt trần `+400 HU`),
+`hu_mean`, `hu_std` (`float32`, thống kê toàn khối phổi cho `norm_mode = zscore`), `lung_crop_fallback` và hình học
+`orig_shape_zyx`, `orig_spacing_zyx`, `resampled_shape_zyx`, `crop_zyx` (`[z0, z1, y0, y1, x0, x1]`), `origin_xyz`,
+`direction`, `spacing_1mm` để khứ hồi tọa độ (`src.detect.coords_3d`). `scan_id` = `series_uid` (LUNA16 / LIDC) hoặc
+`PatientID` (NSCLC, 1 CT/BN). Ba thư mục `data/detect_3d/{luna16,lidc,nsclc}/` **độc lập hoàn toàn** (mỗi thư mục tự chứa
+mọi `.npz` của nó — không tham chiếu chéo).
 
 - `luna16` (888 scan): `.mhd` đọc bằng SimpleITK (`<raw>/<mhd_rel_path>` từ `data/index/luna16_scans.csv`); nhãn dương từ
   `annotations.csv` (1.186 nốt, `r* = d/2`), vùng bỏ qua từ `annotations_excluded.csv` (`diameter < 0 → 10 mm` như
@@ -11,24 +14,23 @@ tọa độ (`src.detect.coords_3d`). `scan_id` = `series_uid` (LUNA16) hoặc `
   `train` của `luna16.json` thuộc `val`/`test` của `lidc.json` bị đưa sang đúng `val`/`test` đó (0 trùng với CAAF-ResUNet
   LIDC); BN `val`/`test` của `lidc.json` chưa gán → giữ nguyên; phần còn lại (scan âm tính) chia theo `patient_id`
   (seed 42, tỷ lệ BN của `luna16.json`). Danh sách được khóa bằng `content_sha256` + `manifest.json`.
-- `lidc` (1.018 scan, quyết định chủ dự án 2026-12-16): 888 scan trùng LUNA16 **tái dùng** `<reuse-dir>/<series_uid>.npz`
-  (không ghi bản sao — `scans.csv` có cột `npz_rel_path`, ví dụ `../luna16/<uid>.npz`; chỉ đọc header DICOM + SEG để
-  lấy nhãn) + ~130 scan bổ sung (chủ yếu lát dày `> 2,5 mm`) đọc DICOM gốc bằng hàm đã đóng băng của `preprocess_lidc`
-  (kể cả ca nằm sấp `P1-BUG2`) rồi ghi `<series_uid>.npz`; scan lát không đều → `errors.csv` (`nonuniform_slices`).
-  Nhãn: gom SEG hợp lệ (loại `label_anomaly`, `P1-BUG1`) theo `nodule_key`, mặt nạ đồng thuận `≥ 50%` bác sĩ; cụm
-  `≥ 3` bác sĩ → `targets.csv`, cụm `1–2` bác sĩ → `ignored.csv`; tâm = trọng tâm mặt nạ (tọa độ thế giới), `r* = d_2D/2`.
-  Split `detect_lidc.json` (`Z2`): khóa 100% BN `val`/`test` của `lidc.json` và `luna16.json` khỏi `train`.
+- `lidc` (1.018 scan): đọc DICOM gốc qua `data/index/ct_scans.csv` bằng hàm đã đóng băng của `preprocess_lidc` (kể cả ca
+  nằm sấp `P1-BUG2`); scan lát không đều → `errors.csv` (`nonuniform_slices`). Nhãn: gom SEG hợp lệ của `seg_index.csv`
+  (loại `label_anomaly`, `P1-BUG1`) theo `nodule_key`, mặt nạ đồng thuận `≥ 50%` bác sĩ; cụm `≥ 3` bác sĩ → `targets.csv`,
+  cụm `1–2` bác sĩ → `ignored.csv`; tâm = trọng tâm mặt nạ (tọa độ thế giới), `r* = d_2D/2`. Split `detect_lidc.json`
+  (`Z2`): khóa 100% BN `val`/`test` của `lidc.json` và `luna16.json` khỏi `train`.
 - `nsclc` (66 ca, chỉ `test`): CT DICOM + SEG khối u người vẽ (gọi lại hàm đọc đã đóng băng của `preprocess_lidc`, như
   `preprocess_nsclc`); tâm 3D = trọng tâm mặt nạ, `r* = d_2D / 2` (đường kính hình tròn cùng diện tích lát lớn nhất).
 
 Đầu ra cạnh các `.npz`: `meta/<scan_id>.json` (đánh dấu xong → resume), `scans.csv`, `targets.csv`, `ignored.csv`,
 `errors.csv`, `preprocess_3d_summary.json` (4 kiểm tra bắt buộc §15.1, mã thoát 1 nếu trượt khi chạy đủ), `manifest.json`
-(SHA-256 mọi tệp) và ảnh QC 3 mặt cắt trực giao ở `reports/detect/qc/`.
+(SHA-256 mọi tệp) và ảnh QC 3 mặt cắt trực giao ở `--qc-dir` (mặc định `reports/detect/qc/`). Đọc / ghi tệp được thử lại
+tối đa 2 lần (nghỉ 1,5 s) khi gặp `OSError` tạm thời của Google Drive FUSE (notebook `02_colab_preprocess_detect`).
 
     uv run python -m src.detect.preprocess_3d --dataset luna16 --raw-dir D:/.../LUNA16 --out-dir data/detect_3d/luna16 \
-        [--splits data/splits/detect_luna16.json] [--config configs/detect/preprocess_3d.yaml] [--workers 2] [--limit 3]
-    uv run python -m src.detect.preprocess_3d --dataset lidc --raw-dir D:/.../LIDC-IDRI --out-dir data/detect_3d/lidc \
-        [--reuse-dir data/detect_3d/luna16]
+        [--splits data/splits/detect_luna16.json] [--config configs/detect/preprocess_3d.yaml] [--workers 2] [--limit 3] \
+        [--qc-dir reports/detect/qc]
+    uv run python -m src.detect.preprocess_3d --dataset lidc --raw-dir D:/.../LIDC-IDRI --out-dir data/detect_3d/lidc
     uv run python -m src.detect.preprocess_3d --dataset nsclc --raw-dir data/NSCLC-Radiogenomics --out-dir data/detect_3d/nsclc
 """
 from __future__ import annotations
@@ -64,12 +66,14 @@ IGNORED_COLUMNS = ["dataset", "scan_id", "patient_id", "split", "z", "y", "x", "
 SCAN_COLUMNS = [
     "dataset", "scan_id", "patient_id", "split", "orientation_in", "lung_crop_fallback", "air_liters",
     "z0", "z1", "y0", "y1", "x0", "x1", "crop_d", "crop_h", "crop_w", "orig_d", "orig_h", "orig_w",
-    "spacing_z", "spacing_y", "spacing_x", "n_targets", "n_ignored", "npz_mb", "seconds", "npz_rel_path", "reused",
+    "spacing_z", "spacing_y", "spacing_x", "hu_mean", "hu_std", "n_targets", "n_ignored", "npz_mb", "seconds",
 ]
 ID_DTYPES = {"scan_id": str, "patient_id": str, "split": str, "dataset": str}
 SHELL_INNER_MM, SHELL_OUTER_MM = 2.0, 6.0     # vỏ cầu quanh nốt để ước lượng "dính thành ngực" cho QC
 SOFT_TISSUE_HU = -500.0
-THICK_SLICE_MM = 2.5                           # QC: luôn có ca lát dày (130 scan LIDC bổ sung)
+THICK_SLICE_MM = 2.5                           # QC: luôn có ca lát dày (LIDC)
+IO_RETRIES, IO_RETRY_SLEEP_S = 2, 1.5           # Drive FUSE: thử lại tối đa 2 lần, nghỉ 1,5 s
+_PERMANENT_OS_ERRORS = (FileNotFoundError, IsADirectoryError, NotADirectoryError, PermissionError)
 
 
 # ---------------------------------------------------------------------------
@@ -83,32 +87,47 @@ def sha256_file(path: str | Path, chunk: int = 1 << 20) -> str:
     return h.hexdigest()
 
 
+def with_retry(fn, *args, retries: int = IO_RETRIES, sleep_s: float = IO_RETRY_SLEEP_S,
+               exc: tuple[type[BaseException], ...] = (OSError,), **kwargs):
+    """Gọi `fn(*args, **kwargs)`, thử lại tối đa `retries` lần (nghỉ `sleep_s` giây) khi gặp lỗi I/O tạm thời (`OSError`
+    của Google Drive FUSE). Lỗi vĩnh viễn (`FileNotFoundError`, `PermissionError`, ...) ném ra ngay."""
+    for attempt in range(int(retries) + 1):
+        try:
+            return fn(*args, **kwargs)
+        except _PERMANENT_OS_ERRORS:
+            raise
+        except exc:
+            if attempt >= int(retries):
+                raise
+            time.sleep(float(sleep_s))
+    raise AssertionError("không tới được")   # pragma: no cover
+
+
 def geometry_kwargs(cfg: dict) -> dict[str, Any]:
     g = cfg["geometry"]
-    return {"spacing_mm": float(g["spacing_mm"]), "hu_floor": float(g["hu_floor"]),
-            "hu_window": tuple(float(v) for v in g["hu_window"]), "pad_value": float(g["pad_value_hu"]),
+    return {"spacing_mm": float(g["spacing_mm"]), "hu_floor": float(g["hu_floor"]), "pad_value": float(g["pad_value_hu"]),
             "margin_mm": float(g["margin_mm"]), "air_hu": tuple(float(v) for v in g["air_hu"]),
             "min_air_liters": float(g["min_air_liters"])}
 
 
-def shell_soft_fraction(vol_u8: np.ndarray, center_zyx, r_mm: float, window=c3.HU_WINDOW) -> float:
+def shell_soft_fraction(vol_hu: np.ndarray, center_zyx, r_mm: float) -> float:
     """Tỷ lệ voxel mô mềm (`HU > -500`) trong vỏ cầu `[r + 2, r + 6] mm` quanh nốt — chỉ số "sát màng phổi" cho QC."""
     c = np.asarray(center_zyx, np.float64)
     ro = float(r_mm) + SHELL_OUTER_MM
     lo = np.maximum(np.floor(c - ro).astype(int), 0)
-    hi = np.minimum(np.ceil(c + ro).astype(int) + 1, vol_u8.shape)
+    hi = np.minimum(np.ceil(c + ro).astype(int) + 1, vol_hu.shape)
     if np.any(hi <= lo):
         return float("nan")
-    sub = vol_u8[lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]]
+    sub = vol_hu[lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]]
     zz, yy, xx = np.meshgrid(*[np.arange(a, b) for a, b in zip(lo, hi)], indexing="ij")
     d = np.sqrt((zz - c[0]) ** 2 + (yy - c[1]) ** 2 + (xx - c[2]) ** 2)
     shell = (d >= float(r_mm) + SHELL_INNER_MM) & (d <= ro)
     if not shell.any():
         return float("nan")
-    return float((c3.uint8_to_hu(sub[shell], window) > SOFT_TISSUE_HU).mean())
+    return float((np.asarray(sub[shell], np.float32) > SOFT_TISSUE_HU).mean())
 
 
-def _target_row(dataset, scan_id, patient_id, k, crop, r, diam, world, orig, geom: c3.Geometry3D, vol_u8,
+def _target_row(dataset, scan_id, patient_id, k, crop, r, diam, world, orig, geom: c3.Geometry3D, vol_hu,
                 min_margin, rt_err, world_err) -> dict[str, Any]:
     open_faces = c3.image_edge_faces(geom.crop_zyx, geom.resampled_shape_zyx)
     shape = geom.crop_shape_zyx
@@ -122,25 +141,22 @@ def _target_row(dataset, scan_id, patient_id, k, crop, r, diam, world, orig, geo
         "dist_box_mm": round(d_cut, 4) if math.isfinite(d_cut) else 1e9, "dist_box_all_mm": round(d_all, 4),
         "margin_ok": bool(d_cut >= float(r) + float(min_margin)),
         "roundtrip_err_mm": float(rt_err), "world_err_mm": float(world_err),
-        "shell_soft_frac": round(shell_soft_fraction(vol_u8, crop, r), 4),
+        "shell_soft_frac": round(shell_soft_fraction(vol_hu, crop, r), 4),
     }
 
 
-def scan_fields(scan_id: str, geom: c3.Geometry3D, npz: Path, out_dir: Path, reused: bool) -> dict[str, Any]:
-    """Các cột hình học của `scans.csv` + `npz_rel_path` (đường dẫn `.npz` tương đối theo `out_dir`, dấu `/`)."""
-    import os
-
+def scan_fields(scan_id: str, pre: c3.Preprocessed3D, npz: Path) -> dict[str, Any]:
+    """Các cột hình học / thống kê HU của `scans.csv`."""
+    geom = pre.geometry
     z0, z1, y0, y1, x0, x1 = geom.crop_zyx
     od, oh, ow = geom.orig_shape_zyx
     sz, sy, sx = geom.orig_spacing_zyx
-    try:
-        rel = Path(os.path.relpath(Path(npz).resolve(), Path(out_dir).resolve())).as_posix()
-    except ValueError:      # khác ổ đĩa (Windows) → đường dẫn tuyệt đối
-        rel = Path(npz).resolve().as_posix()
     return {"scan_id": scan_id, "z0": z0, "z1": z1, "y0": y0, "y1": y1, "x0": x0, "x1": x1,
             "crop_d": z1 - z0, "crop_h": y1 - y0, "crop_w": x1 - x0, "orig_d": od, "orig_h": oh, "orig_w": ow,
-            "spacing_z": sz, "spacing_y": sy, "spacing_x": sx, "npz_mb": round(Path(npz).stat().st_size / 2 ** 20, 3),
-            "npz_rel_path": rel, "reused": bool(reused)}
+            "spacing_z": sz, "spacing_y": sy, "spacing_x": sx, "hu_mean": round(float(pre.hu_mean), 4),
+            "hu_std": round(float(pre.hu_std), 4), "npz_mb": round(Path(npz).stat().st_size / 2 ** 20, 3),
+            "orientation_in": pre.orientation_in, "lung_crop_fallback": bool(pre.lung_box.fallback),
+            "air_liters": round(pre.lung_box.air_liters, 4)}
 
 
 def save_scan(out_dir: Path, scan_id: str, pre: c3.Preprocessed3D, meta: dict) -> dict:
@@ -148,12 +164,9 @@ def save_scan(out_dir: Path, scan_id: str, pre: c3.Preprocessed3D, meta: dict) -
     from src.data.ct_utils import save_json_atomic, save_npz_atomic
 
     npz = out_dir / f"{scan_id}.npz"
-    save_npz_atomic(npz, compress=True, vol_u8=pre.vol_u8, **pre.geometry.to_npz_fields(),
-                    lung_crop_fallback=np.asarray(pre.lung_box.fallback))
-    scan = {**scan_fields(scan_id, pre.geometry, npz, out_dir, reused=False), "orientation_in": pre.orientation_in,
-            "lung_crop_fallback": bool(pre.lung_box.fallback), "air_liters": round(pre.lung_box.air_liters, 4)}
-    meta = {**meta, "scan": {**meta.get("scan", {}), **scan}}
-    save_json_atomic(out_dir / META_DIR / f"{scan_id}.json", meta)
+    with_retry(save_npz_atomic, npz, compress=True, **pre.npz_fields())
+    meta = {**meta, "scan": {**meta.get("scan", {}), **scan_fields(scan_id, pre, npz)}}
+    with_retry(save_json_atomic, out_dir / META_DIR / f"{scan_id}.json", meta)   # ghi sau .npz = tệp đánh dấu xong
     return meta
 
 
@@ -180,8 +193,8 @@ def process_luna16_scan(job: dict) -> dict:
     """Một scan LUNA16: `.mhd` → `.npz` + nhãn `crop_1mm` của nốt dương / vùng bỏ qua (kèm sai số khứ hồi)."""
     t0 = time.time()
     out_dir = Path(job["out_dir"])
-    img = sitk.ReadImage(str(Path(job["raw_dir"]) / job["mhd_rel_path"]))
-    pre = c3.preprocess_sitk_image(img, **job["geom_kwargs"])
+    img = with_retry(sitk.ReadImage, str(Path(job["raw_dir"]) / job["mhd_rel_path"]), exc=(OSError, RuntimeError))
+    pre = c3.preprocess_ct_3d(img, **job["geom_kwargs"])
     geom = pre.geometry
     can, _ = c3.canonicalize_lps(img)                 # ảnh gốc đã LPS: đường độc lập qua ITK để kiểm khứ hồi
     sp = np.asarray(geom.orig_spacing_zyx)
@@ -195,7 +208,7 @@ def process_luna16_scan(job: dict) -> dict:
                     float(np.abs(geom.crop_to_world(crop) - world).max()))
         d = float(a["diameter_mm"])
         targets.append(_target_row("luna16", job["scan_id"], job["patient_id"], k, crop, d / 2.0, d, world, orig, geom,
-                                   pre.vol_u8, job["min_margin_mm"], rt_err, w_err))
+                                   pre.vol_hu, job["min_margin_mm"], rt_err, w_err))
     for a in job["excluded"]:
         world = np.array([a["coordX"], a["coordY"], a["coordZ"]], np.float64)
         d = float(a["diameter_mm"])
@@ -229,8 +242,8 @@ def process_nsclc_case(job: dict) -> dict:
     raw = Path(job["raw_dir"])
     row = job["case"]
     pid, ct_uid = str(row["patient_id"]), str(row["ref_ct_uid"])
-    ct = read_ct_series(raw / "CT" / f"{pid}__{ct_uid}")
-    slices = lidc_reader_slices(read_seg_frames(find_seg_file(raw, row)), ct)
+    ct = with_retry(read_ct_series, raw / "CT" / f"{pid}__{ct_uid}")
+    slices = lidc_reader_slices(with_retry(read_seg_frames, find_seg_file(raw, row)), ct)
     if not slices:
         raise StageError("seg_map", "mặt nạ rỗng sau khi ánh xạ lên lưới CT")
     cmask = np.zeros(ct.vol_zyx.shape, dtype=np.uint8)
@@ -239,7 +252,7 @@ def process_nsclc_case(job: dict) -> dict:
     img = ct_volume_to_sitk(ct.vol_zyx, ct.spacing_zyx, ct.z_pos, ct.ipp_xy, ct.iop)
     mimg = sitk.GetImageFromArray(cmask)
     mimg.CopyInformation(img)
-    pre = c3.preprocess_sitk_image(img, **job["geom_kwargs"])
+    pre = c3.preprocess_ct_3d(img, **job["geom_kwargs"])
     geom = pre.geometry
     mask = c3.canonical_mask_index(mimg) > 0
     orig = np.asarray(ndimage.center_of_mass(mask), np.float64)
@@ -251,7 +264,7 @@ def process_nsclc_case(job: dict) -> dict:
     world = np.asarray(can.TransformContinuousIndexToPhysicalPoint(tuple(orig[::-1])))
     w_err = max(float(np.abs(geom.world_to_crop(world) - crop).max() * geom.spacing_1mm),
                 float(np.abs(geom.crop_to_world(crop) - world).max()))
-    target = _target_row("nsclc", pid, pid, 0, crop, d2 / 2.0, d2, world, orig, geom, pre.vol_u8,
+    target = _target_row("nsclc", pid, pid, 0, crop, d2 / 2.0, d2, world, orig, geom, pre.vol_hu,
                          job["min_margin_mm"], rt_err, w_err)
     meta = {"dataset": "nsclc", "scan_id": pid, "patient_id": pid, "series_uid": ct_uid, "targets": [target],
             "ignored": [], "scan": {"seconds": round(time.time() - t0, 2)}}
@@ -347,9 +360,9 @@ def seg_world_clusters(seg_rows: list[dict], segs: dict, ct_iop, ct_pixel_spacin
     return out
 
 
-def _lidc_label_rows(job: dict, clusters: list[dict], geom: c3.Geometry3D, vol_u8, can) -> tuple[list, list]:
-    """Cụm → dòng `targets` / `ignored` (`crop_1mm`). `can` = ảnh gốc đã LPS (đường ITK độc lập cho kiểm tra khứ hồi)
-    hoặc None khi tái dùng `.npz` (khứ hồi qua `Geometry3D`)."""
+def _lidc_label_rows(job: dict, clusters: list[dict], geom: c3.Geometry3D, vol_hu, can) -> tuple[list, list]:
+    """Cụm → dòng `targets` / `ignored` (`crop_1mm`). `can` = ảnh gốc đã LPS (đường ITK độc lập cho kiểm tra khứ hồi);
+    `None` → khứ hồi qua `Geometry3D`."""
     sp = np.asarray(geom.orig_spacing_zyx)
     targets, ignored = [], []
     for cl in clusters:
@@ -366,7 +379,7 @@ def _lidc_label_rows(job: dict, clusters: list[dict], geom: c3.Geometry3D, vol_u
             w_err = max(float(np.abs(geom.world_to_crop(world) - crop).max() * geom.spacing_1mm),
                         float(np.abs(geom.crop_to_world(crop) - world).max()))
             row = _target_row("lidc", job["scan_id"], job["patient_id"], cl["nodule_idx"], crop, d / 2.0, d, world,
-                              orig, geom, vol_u8, job["min_margin_mm"], rt_err, w_err)
+                              orig, geom, vol_hu, job["min_margin_mm"], rt_err, w_err)
             targets.append({**row, "n_readers": int(cl["n_readers"]), "nodule_key": cl["nodule_key"]})
         else:
             crop = geom.world_to_crop(world)
@@ -379,43 +392,22 @@ def _lidc_label_rows(job: dict, clusters: list[dict], geom: c3.Geometry3D, vol_u
 
 
 def process_lidc_scan(job: dict) -> dict:
-    """Một scan LIDC: nhãn từ SEG (đồng thuận `≥ 50%`, `≥ 3` bác sĩ → dương, `1–2` → bỏ qua) + thể tích:
-    tái dùng `<reuse_dir>/<series_uid>.npz` nếu có (không ghi bản sao), ngược lại đọc DICOM bằng hàm đã đóng băng của
-    `preprocess_lidc` (kiểm hình học SEG ↔ CT kể cả `P1-BUG2`), loại scan lát không đều, rồi `preprocess_ct_3d`."""
+    """Một scan LIDC: nhãn từ SEG (đồng thuận `≥ 50%`, `≥ 3` bác sĩ → dương, `1–2` → bỏ qua) + thể tích đọc DICOM bằng hàm
+    đã đóng băng của `preprocess_lidc` (kiểm hình học SEG ↔ CT kể cả `P1-BUG2`), loại scan lát không đều, rồi
+    `preprocess_ct_3d` → `<out_dir>/<series_uid>.npz` (độc lập, không tham chiếu thư mục khác)."""
     from src.data.ct_utils import StageError
     from src.data.preprocess_lidc import lidc_reader_slices, read_ct_series, read_seg_frames
 
     t0 = time.time()
     raw, out_dir = Path(job["raw_dir"]), Path(job["out_dir"])
-    segs = {r["seg_rel_path"]: read_seg_frames(raw / r["seg_rel_path"]) for r in job["seg_rows"]}
+    segs = {r["seg_rel_path"]: with_retry(read_seg_frames, raw / r["seg_rel_path"]) for r in job["seg_rows"]}
     clusters = seg_world_clusters(job["seg_rows"], segs, job["ct_iop"], job["ct_pixel_spacing"], job["clevel"],
                                   job["min_readers"])
-    has_target = any(c["status"] == "target" for c in clusters)
     meta: dict[str, Any] = {"dataset": "lidc", "scan_id": job["scan_id"], "patient_id": job["patient_id"],
                             "series_uid": job["series_uid"],
                             "clusters": [{k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in c.items()}
                                          for c in clusters]}
-    reuse = job.get("reuse_npz")
-    if reuse:
-        reuse = Path(reuse)
-        with np.load(reuse) as z:
-            geom = c3.Geometry3D.from_npz(z)
-            vol_u8 = z["vol_u8"] if has_target else None
-            fallback = bool(z["lung_crop_fallback"]) if "lung_crop_fallback" in z.files else False
-        if tuple(geom.orig_shape_zyx[1:]) != (int(job["rows"]), int(job["cols"])):
-            raise StageError("reuse_mismatch", f"lưới .npz {geom.orig_shape_zyx} khác DICOM {job['rows']}×{job['cols']}")
-        src_meta = Path(job["reuse_meta"])
-        src_scan = json.loads(src_meta.read_text(encoding="utf-8")).get("scan", {}) if src_meta.is_file() else {}
-        targets, ignored = _lidc_label_rows(job, clusters, geom, vol_u8, None)
-        scan = {**scan_fields(job["scan_id"], geom, reuse, out_dir, reused=True),
-                "orientation_in": src_scan.get("orientation_in", ""), "lung_crop_fallback": fallback,
-                "air_liters": src_scan.get("air_liters", float("nan")), "seconds": round(time.time() - t0, 2)}
-        meta.update(targets=targets, ignored=ignored, scan=scan)
-        from src.data.ct_utils import save_json_atomic
-
-        save_json_atomic(out_dir / META_DIR / f"{job['scan_id']}.json", meta)
-        return meta
-    ct = read_ct_series(raw / job["ct_rel_dir"])
+    ct = with_retry(read_ct_series, raw / job["ct_rel_dir"])
     ok, dev = c3.slice_uniformity(ct.z_pos, float(job["nonuniform_rel_tol"]))
     if not ok:
         raise StageError("nonuniform_slices", f"lát không đều: lệch tối đa {dev:.3f} mm so với Δz trung vị "
@@ -426,7 +418,7 @@ def process_lidc_scan(job: dict) -> dict:
     del ct
     pre = c3.preprocess_ct_3d(img, **job["geom_kwargs"])
     can, _ = c3.canonicalize_lps(img)
-    targets, ignored = _lidc_label_rows(job, clusters, pre.geometry, pre.vol_u8, can)
+    targets, ignored = _lidc_label_rows(job, clusters, pre.geometry, pre.vol_hu, can)
     meta.update(targets=targets, ignored=ignored, scan={"seconds": round(time.time() - t0, 2)})
     return save_scan(out_dir, job["scan_id"], pre, meta)
 
@@ -589,11 +581,10 @@ def merge_outputs(out_dir: str | Path, scan_ids: list[str], split_of: dict[str, 
         mp = out_dir / META_DIR / f"{sid}.json"
         if not mp.is_file():
             continue
-        meta = json.loads(mp.read_text(encoding="utf-8"))
+        meta = json.loads(with_retry(mp.read_text, encoding="utf-8"))
         split = split_of.get(sid, "")
-        scan = {"npz_rel_path": f"{sid}.npz", "reused": False, **meta["scan"]}   # meta cũ (trước nhánh lidc)
         scans.append({"dataset": meta["dataset"], "patient_id": meta["patient_id"], "split": split,
-                      "n_targets": len(meta["targets"]), "n_ignored": len(meta["ignored"]), **scan})
+                      "n_targets": len(meta["targets"]), "n_ignored": len(meta["ignored"]), **meta["scan"]})
         targets += [{**t, "split": split} for t in meta["targets"]]
         ignored += [{**t, "split": split} for t in meta["ignored"]]
     frames = {"scans": pd.DataFrame(scans, columns=SCAN_COLUMNS),
@@ -622,7 +613,6 @@ def run_checks(frames: dict[str, pd.DataFrame], errors: pd.DataFrame, expected: 
           "expected_targets": int(expected["targets"]), "n_errors": int(len(errors) - len(nonu)),
           "n_skipped_nonuniform": int(len(nonu)),
           "skipped_nonuniform": nonu.to_dict("records") if len(nonu) else [],
-          "n_reused_npz": int(sc["reused"].astype(str).str.lower().eq("true").sum()) if len(sc) else 0,
           "n_lung_crop_fallback": int(sc["lung_crop_fallback"].astype(bool).sum()) if len(sc) else 0,
           "fallback_scans": sc.loc[sc["lung_crop_fallback"].astype(bool), "scan_id"].tolist() if len(sc) else []}
     c1["ok"] = (c1["n_scans"] + c1["n_skipped_nonuniform"] == c1["expected_scans"]
@@ -677,7 +667,7 @@ def pick_qc_targets(targets: pd.DataFrame, scans: pd.DataFrame, n: int = 12) -> 
 
 
 def save_qc_figures(out_dir: str | Path, frames: dict[str, pd.DataFrame], qc_dir: str | Path, dataset: str,
-                    n: int = 12) -> list[Path]:
+                    n: int = 12, display_window: tuple[float, float] = c3.HU_WINDOW) -> list[Path]:
     """Ảnh 3 mặt cắt trực giao (axial / coronal / sagittal) qua tâm nốt, vẽ vòng tròn `(c*, r*)` (và mặt cắt của các nốt /
     vùng bỏ qua khác cùng scan) — kiểm tra 3 của §15.1."""
     import matplotlib
@@ -691,12 +681,10 @@ def save_qc_figures(out_dir: str | Path, frames: dict[str, pd.DataFrame], qc_dir
     tg, sc, ig = frames["targets"].reset_index(drop=True), frames["scans"], frames["ignored"]
     paths = []
     rows = []
-    rel = {str(s): out_dir / r for s, r in zip(sc["scan_id"], sc["npz_rel_path"]) if isinstance(r, str) and r} \
-        if "npz_rel_path" in sc.columns else {}
+    lo, hi = (float(v) for v in display_window)
     for i in pick_qc_targets(tg, sc, n):
         t = tg.loc[i]
-        with np.load(c3.resolve_npz(out_dir, t["scan_id"], rel)) as z:
-            vol = z["vol_u8"]
+        vol = with_retry(c3.load_scan_npz, out_dir / f"{t['scan_id']}.npz").vol_hu
         c = np.clip(np.rint([t["z"], t["y"], t["x"]]).astype(int), 0, np.asarray(vol.shape) - 1)
         same = tg[tg["scan_id"] == t["scan_id"]]
         ign = ig[ig["scan_id"] == t["scan_id"]] if len(ig) else ig
@@ -704,7 +692,7 @@ def save_qc_figures(out_dir: str | Path, frames: dict[str, pd.DataFrame], qc_dir
         planes = [("axial z=%d" % c[0], vol[c[0]], 0, (2, 1)), ("coronal y=%d" % c[1], vol[:, c[1], :], 1, (2, 0)),
                   ("sagittal x=%d" % c[2], vol[:, :, c[2]], 2, (1, 0))]
         for ax, (name, img, axis, (u, v)) in zip(axes, planes):
-            ax.imshow(img, cmap="gray", vmin=0, vmax=255, origin="upper" if axis == 0 else "lower")
+            ax.imshow(img, cmap="gray", vmin=lo, vmax=hi, origin="upper" if axis == 0 else "lower")
             for df, color, ls in ((same, "lime", "-"), (ign, "orange", "--")):
                 for _, o in df.iterrows():
                     oc = np.array([o["z"], o["y"], o["x"]], float)
@@ -724,7 +712,7 @@ def save_qc_figures(out_dir: str | Path, frames: dict[str, pd.DataFrame], qc_dir
                      f"hướng gốc {orient}, lát {sz:.2f} mm", fontsize=10)
         fig.tight_layout()
         p = qc_dir / f"{dataset}_{str(t['scan_id'])[-20:]}_n{int(t['nodule_idx'])}.png"
-        fig.savefig(p, dpi=90)
+        with_retry(fig.savefig, p, dpi=90)
         plt.close(fig)
         paths.append(p)
         rows.append({"png": p.name, "scan_id": t["scan_id"], "nodule_idx": int(t["nodule_idx"]),
@@ -735,29 +723,22 @@ def save_qc_figures(out_dir: str | Path, frames: dict[str, pd.DataFrame], qc_dir
     return paths
 
 
-def write_manifest(out_dir: str | Path, split_path: str | Path | None, reuse_dir: str | Path | None = None) -> dict[str, Any]:
-    """SHA-256 các `.npz` của chính `out_dir` + 3 CSV. `.npz` tái dùng (nhánh `lidc`) không băm lại: ghi `reused_from` =
-    thư mục nguồn + SHA-256 `manifest.json` của nó (danh sách tệp tái dùng nằm trong `scans.csv::npz_rel_path`)."""
+def write_manifest(out_dir: str | Path, split_path: str | Path | None) -> dict[str, Any]:
+    """SHA-256 mọi `.npz` của `out_dir` + 3 CSV (thư mục tự chứa, không tham chiếu thư mục khác)."""
     from src.data.ct_utils import save_json_atomic
 
     out_dir = Path(out_dir)
-    files = {p.name: sha256_file(p) for p in sorted(out_dir.glob("*.npz"))}
+    files = {p.name: with_retry(sha256_file, p) for p in sorted(out_dir.glob("*.npz"))}
     for name in ("scans.csv", "targets.csv", "ignored.csv"):
         if (out_dir / name).is_file():
-            files[name] = sha256_file(out_dir / name)
+            files[name] = with_retry(sha256_file, out_dir / name)
     man = {"created": dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), "preproc_version": c3.PREPROC_VERSION,
-           "files": files}
-    if reuse_dir is not None:
-        rm = Path(reuse_dir) / "manifest.json"
-        sc = out_dir / "scans.csv"
-        n_reused = int(pd.read_csv(sc)["reused"].astype(str).str.lower().eq("true").sum()) if sc.is_file() else 0
-        man["reused_from"] = {"dir": Path(reuse_dir).as_posix(), "n_reused": n_reused,
-                              "manifest_sha256": sha256_file(rm) if rm.is_file() else None}
+           "storage_dtype": "int16", "files": files}
     if split_path is not None and Path(split_path).is_file():
         js = json.loads(Path(split_path).read_text(encoding="utf-8"))
         man["split"] = {"path": Path(split_path).as_posix(), "sha256": sha256_file(split_path),
                         "content_sha256": js.get("content_sha256")}
-    save_json_atomic(out_dir / "manifest.json", man)
+    with_retry(save_json_atomic, out_dir / "manifest.json", man)
     return man
 
 
@@ -765,7 +746,8 @@ def verify_manifest(out_dir: str | Path) -> list[str]:
     """Danh sách tệp sai / thiếu SHA-256 so với `manifest.json` (rỗng = toàn vẹn)."""
     out_dir = Path(out_dir)
     man = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
-    return [n for n, h in man["files"].items() if not (out_dir / n).is_file() or sha256_file(out_dir / n) != h]
+    return [n for n, h in man["files"].items()
+            if not (out_dir / n).is_file() or with_retry(sha256_file, out_dir / n) != h]
 
 
 # ---------------------------------------------------------------------------
@@ -774,7 +756,7 @@ def verify_manifest(out_dir: str | Path) -> list[str]:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Tiền xử lý thể tích 3D cho Detector SCPM-Net (SPECS §15.1)")
     p.add_argument("--dataset", required=True, choices=list(DATASETS),
-                   help="luna16 (888 scan) | lidc (1.018 scan, tái dùng .npz LUNA16) | nsclc (66 ca)")
+                   help="luna16 (888 scan) | lidc (1.018 scan) | nsclc (66 ca) — mỗi bộ một thư mục độc lập")
     p.add_argument("--raw-dir", required=True,
                    help="Thư mục dữ liệu thô (LUNA16 gốc / LIDC-IDRI gốc / data/NSCLC-Radiogenomics)")
     p.add_argument("--out-dir", default=None, help="Mặc định data/detect_3d/<dataset>")
@@ -782,8 +764,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--config", default=DEFAULT_CONFIG, help=f"Config tiền xử lý (mặc định {DEFAULT_CONFIG})")
     p.add_argument("--workers", type=int, default=2, help="Số tiến trình song song (mặc định 2, HDD)")
     p.add_argument("--limit", type=int, default=None, help="Chỉ xử lý N scan đầu (ưu tiên scan dương tính) để gỡ lỗi")
-    p.add_argument("--reuse-dir", default=None,
-                   help="Chỉ --dataset lidc: thư mục .npz LUNA16 để tái dùng (mặc định lidc.reuse_luna16_dir của config)")
+    p.add_argument("--qc-dir", default=None,
+                   help="Thư mục ảnh QC 3 mặt cắt (mặc định qc.dir của config = reports/detect/qc; Colab: thư mục trên Drive)")
     return p
 
 
@@ -808,11 +790,10 @@ def build_luna_jobs(raw_dir: Path, cfg: dict, out_dir: Path, gk: dict) -> tuple[
     return jobs, index, int(len(ann))
 
 
-def build_lidc_jobs(raw_dir: Path, cfg: dict, out_dir: Path, gk: dict,
-                    reuse_dir: Path | None) -> tuple[list[dict], pd.DataFrame, dict[str, Any]]:
-    """1.018 scan của `ct_scans.csv` + SEG hợp lệ của `seg_index.csv` (loại `label_anomaly`, P1-BUG1). Scan có
-    `<reuse_dir>/<series_uid>.npz` → tái dùng; còn lại → đọc DICOM. Thứ tự: scan dương tính trước, xen kẽ tái dùng /
-    đọc mới (để `--limit 2` chạy qua cả hai đường), rồi scan âm tính."""
+def build_lidc_jobs(raw_dir: Path, cfg: dict, out_dir: Path, gk: dict) -> tuple[list[dict], pd.DataFrame, dict[str, Any]]:
+    """1.018 scan của `ct_scans.csv` + SEG hợp lệ của `seg_index.csv` (loại `label_anomaly`, P1-BUG1). Mọi scan đọc DICOM
+    gốc và ghi `.npz` vào chính `out_dir`. Thứ tự: scan dương tính trước (ưu tiên scan ngoài LUNA16 — lát dày — để
+    `--limit` nhỏ vẫn có ca lát dày cho QC), rồi scan âm tính."""
     lc = cfg["lidc"]
     ct = pd.read_csv(lc["ct_scans_csv"], dtype={"patient_id": str, "series_uid": str, "ct_rel_dir": str, "iop": str})
     seg = pd.read_csv(lc["seg_index_csv"], dtype={"patient_id": str, "ref_series_uid": str, "seg_rel_path": str,
@@ -831,30 +812,24 @@ def build_lidc_jobs(raw_dir: Path, cfg: dict, out_dir: Path, gk: dict,
                       n_ignored_expected=ct["series_uid"].map(n_ign).fillna(0).astype(int))
     info.update(n_seg_used=int(len(seg)), n_clusters=int(len(readers)),
                 n_target_clusters=int((readers >= min_readers).sum()), n_ignored_clusters=int((readers < min_readers).sum()))
-    jobs_reuse, jobs_new, jobs_neg = [], [], []
+    jobs_pos, jobs_neg = [], []
     for r in index.sort_values(["n_annotations", "series_uid"], ascending=[False, True]).to_dict("records"):
         sid = str(r["series_uid"])
-        npz = reuse_dir / f"{sid}.npz" if reuse_dir is not None else None
-        reuse = npz is not None and npz.is_file()
         job = {"series_uid": sid, "scan_id": sid, "patient_id": str(r["patient_id"]), "ct_rel_dir": str(r["ct_rel_dir"]),
                "seg_rows": by_scan.get(sid, []), "ct_iop": parse_iop(r["iop"]).tolist(),
                "ct_pixel_spacing": (float(r["pixel_spacing_y"]), float(r["pixel_spacing_x"])),
                "rows": int(r["rows"]), "cols": int(r["cols"]), "in_luna16": str(r.get("in_luna16")).lower() == "true",
-               "reuse_npz": str(npz) if reuse else None,
-               "reuse_meta": str(reuse_dir / META_DIR / f"{sid}.json") if reuse else None,
                "n_annotations": int(r["n_annotations"]), "raw_dir": str(raw_dir), "out_dir": str(out_dir),
                "done_marker": str(out_dir / META_DIR / f"{sid}.json"), "geom_kwargs": gk,
                "clevel": float(lc["clevel"]), "min_readers": min_readers,
                "nonuniform_rel_tol": float(lc["nonuniform_rel_tol"]),
                "min_margin_mm": float(cfg["checks"]["min_box_margin_mm"])}
-        (jobs_neg if not r["n_annotations"] else jobs_reuse if reuse else jobs_new).append(job)
-    jobs_new.sort(key=lambda j: j["in_luna16"])   # ổn định: scan ngoài LUNA16 (lát dày, ~130 scan) trước
-    pos = [j for pair in zip(jobs_reuse, jobs_new) for j in pair]
-    k = min(len(jobs_reuse), len(jobs_new))
-    pos += jobs_reuse[k:] + jobs_new[k:]
+        (jobs_pos if r["n_annotations"] else jobs_neg).append(job)
+    outside, inside = [j for j in jobs_pos if not j["in_luna16"]], [j for j in jobs_pos if j["in_luna16"]]
+    k = min(len(outside), len(inside))
+    pos = [j for pair in zip(outside, inside) for j in pair] + outside[k:] + inside[k:]
     jobs = pos + jobs_neg
-    info.update(n_scans=len(jobs), n_reuse_available=sum(1 for j in jobs if j["reuse_npz"]),
-                n_in_luna16=sum(1 for j in jobs if j["in_luna16"]))
+    info.update(n_scans=len(jobs), n_in_luna16=sum(1 for j in jobs if j["in_luna16"]))
     return jobs, index, info
 
 
@@ -897,15 +872,9 @@ def main(argv: list[str] | None = None) -> int:
     gk = geometry_kwargs(cfg)
     heldout = load_heldout_sources(cfg)
     sources = {k: {"path": v["path"], "sha256": v["sha256"]} for k, v in heldout.items()}
-    reuse_dir = None
     lidc_info: dict[str, Any] = {}
-    if args.reuse_dir and args.dataset != "lidc":
-        raise SystemExit("--reuse-dir chỉ dùng với --dataset lidc")
     if args.dataset == "lidc":
-        reuse_dir = Path(args.reuse_dir or cfg["lidc"]["reuse_luna16_dir"])
-        if reuse_dir.resolve() == out_dir.resolve():
-            raise SystemExit("--reuse-dir phải khác --out-dir (không ghi đè .npz LUNA16)")
-        jobs, index, lidc_info = build_lidc_jobs(raw_dir, cfg, out_dir, gk, reuse_dir)
+        jobs, index, lidc_info = build_lidc_jobs(raw_dir, cfg, out_dir, gk)
         for name in ("luna16", "lidc"):
             if name not in heldout:
                 raise FileNotFoundError(f"thiếu {cfg['splits'][name + '_json']} (split Phase 5 cần để khóa val/test, Z2)")
@@ -963,8 +932,10 @@ def main(argv: list[str] | None = None) -> int:
         expected["targets"] -= lidc_expected_adjustment(out_dir, jobs, errors)
     checks = run_checks(frames, errors, expected, leakage, float(cfg["checks"]["min_box_margin_mm"]),
                         float(cfg["checks"]["roundtrip_tol_mm"]))
-    qc = save_qc_figures(out_dir, frames, cfg["qc"]["dir"], args.dataset, int(cfg["qc"]["n_cases"]))
-    man = write_manifest(out_dir, split_path, reuse_dir)
+    qc_dir = Path(args.qc_dir or cfg["qc"]["dir"])
+    qc = save_qc_figures(out_dir, frames, qc_dir, args.dataset, int(cfg["qc"]["n_cases"]),
+                         tuple(float(v) for v in cfg["qc"].get("display_window", c3.HU_WINDOW)))
+    man = write_manifest(out_dir, split_path)
     summary = {
         "dataset": args.dataset, "created": dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
         "raw_dir": raw_dir.as_posix(), "out_dir": out_dir.as_posix(), "config": Path(args.config).as_posix(),
@@ -972,11 +943,10 @@ def main(argv: list[str] | None = None) -> int:
         "limit": args.limit, "run": {k: v for k, v in run.items() if k != "results"} if isinstance(run, dict) else None,
         "split": {"path": split_path.as_posix(), "content_sha256": split_payload["content_sha256"],
                   "stats": split_payload.get("stats"), "assignment_counts": split_payload.get("assignment_counts")},
+        "preproc_version": c3.PREPROC_VERSION, "storage_dtype": "int16", "qc_dir": qc_dir.as_posix(),
         "checks": checks, "qc_figures": [p.as_posix() for p in qc], "n_manifest_files": len(man["files"]),
         "n_skipped_nonuniform": checks["1_counts_errors"]["n_skipped_nonuniform"],
-        "lidc": ({**lidc_info, "reuse_dir": reuse_dir.as_posix(),
-                  "n_reused": checks["1_counts_errors"]["n_reused_npz"],
-                  "n_new_npz": int(len(frames["scans"]) - checks["1_counts_errors"]["n_reused_npz"]),
+        "lidc": ({**lidc_info, "n_npz": int(len(frames["scans"])),
                   "n_empty_consensus": int((frames["ignored"]["reason"] == "empty_consensus").sum())}
                  if args.dataset == "lidc" else None),
         "seconds": round(time.time() - t0, 1),
@@ -984,7 +954,7 @@ def main(argv: list[str] | None = None) -> int:
     save_json_atomic(out_dir / "preprocess_3d_summary.json", summary)
     for k in ("1_counts_errors", "2_no_truncation", "3_roundtrip", "4_no_leakage"):
         print(f"  [{'ĐẠT' if checks[k].get('ok') else 'TRƯỢT'}] kiểm tra {k}", flush=True)
-    print(f"  → {out_dir / 'preprocess_3d_summary.json'} | QC {len(qc)} ảnh ở {cfg['qc']['dir']}", flush=True)
+    print(f"  → {out_dir / 'preprocess_3d_summary.json'} | QC {len(qc)} ảnh ở {qc_dir.as_posix()}", flush=True)
     if args.limit:
         return 0
     return 0 if checks["all_ok"] else 1

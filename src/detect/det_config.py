@@ -23,7 +23,7 @@ ENCODER_POOLS = 3                       # 96³ → 48³ → 24³ → 12³ (SPECS
 REQUIRED = {
     "model": ("channels", "blocks_per_stage", "norm", "gn_groups", "act", "coord_maps", "se_3d", "se_reduction",
               "dilated_fusion", "dilations", "two_level_head", "upsample", "cls_bias_init", "r_min_mm"),
-    "data": ("patch_size", "pos_fraction", "max_shift_mm", "augment", "num_workers"),
+    "data": ("patch_size", "pos_fraction", "max_shift_mm", "augment", "num_workers", "norm_mode", "hu_window"),
     "labels": ("top_k", "pos_grid_factor", "ignore_grid_factor", "ohem_ratio"),
     "loss": ("cls_loss_mode", "focal_alpha", "focal_gamma", "refocal_weight", "refocal_thresh", "radius_mode",
              "radius_beta", "lambda_radius", "lambda_offset", "lambda_siou", "siou_eps", "siou_clamp"),
@@ -33,6 +33,7 @@ REQUIRED = {
              "n_boot", "boot_seed"),
 }
 
+NORM_MODES = ("zscore", "window")   # Z3 (2026-12-16), đồng bộ src.detect.coords_3d.NORM_MODES
 DET_DATASETS = ("luna16", "lidc")   # tập huấn luyện Detector (nsclc chỉ để chấm ngoại viện)
 
 
@@ -59,6 +60,11 @@ def validate_det_config(cfg: dict) -> dict:
     ps = int(d["patch_size"])
     if ps % (2 ** ENCODER_POOLS) or ps < 2 ** (ENCODER_POOLS + 1):
         raise ValueError(f"data.patch_size {ps} phải chia hết cho {2 ** ENCODER_POOLS}")
+    if d["norm_mode"] not in NORM_MODES:
+        raise ValueError(f"data.norm_mode phải thuộc {NORM_MODES} (Z3), nhận {d['norm_mode']!r}")
+    hw = list(d["hu_window"])
+    if len(hw) != 2 or not float(hw[1]) > float(hw[0]):
+        raise ValueError(f"data.hu_window cần [lo, hi] với hi > lo, nhận {hw}")
     if not 0.0 <= float(d["pos_fraction"]) <= 1.0:
         raise ValueError("data.pos_fraction phải trong [0, 1]")
     if lo["cls_loss_mode"] not in CLS_MODES or lo["radius_mode"] not in RADIUS_MODES:

@@ -25,6 +25,8 @@ data:
   max_shift_mm: 28.0              # [A] dịch tâm ngẫu nhiên ±28 mm (nốt vẫn nằm trọn trong patch)
   augment: false                  # [A] Baseline tắt; Phase 18 D3 bật (lật 3 trục + xoay 90° axial)
   num_workers: 4                  # [A] DataLoader trên Colab L4
+  norm_mode: zscore               # [P] Z3: (hu - hu_mean) / max(hu_std, 1e-6) theo khối phổi (SCPM-Net §3.5) | window [A]
+  hu_window: [-1000, 400]         # [A] chỉ dùng khi norm_mode: window → clip [-1000, 400] HU → [0, 1] (độ mịn 1 HU)
 labels:
   top_k: 7                        # [P] K = 7 điểm lưới gần tâm nhất
   pos_grid_factor: 1.7320508      # [A] Z6: ứng viên dương trong max(r*, √3·R)

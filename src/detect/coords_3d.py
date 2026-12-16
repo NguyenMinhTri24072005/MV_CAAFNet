@@ -12,7 +12,10 @@ Chuỗi xử lý một CT (`preprocess_sitk_image`):
 3. **Hộp bao 3D hai lá phổi (`Z4`)**: khí nội cơ thể `-1000 < HU < -320`, bỏ thành phần khí chạm mặt biên Y/X của ảnh
    (khí ngoài cơ thể, bàn chụp), đóng hình thái học 3D, lấy hộp bao + lề **`margin_mm = 20`** mỗi phía (kẹp trong ảnh);
    khí < `0,3 L` → lấy toàn khối và bật cờ `lung_crop_fallback`. **Không zero-out** mô mềm trong hộp.
-4. Cửa sổ vật lý **`[-1000, 400] HU → uint8 [0, 255]`** (`Z3`, bước lượng tử 1400/255 ≈ 5,49 HU).
+4. **Lưu HU nguyên bản `int16`** (`Z3`, `PREPROC_VERSION = 2`, quyết định chủ dự án 2026-12-16): làm tròn `1 HU` sang
+   `vol_hu: int16` — không cắt trần `+400 HU`, không lượng tử `uint8` — kèm `hu_mean`, `hu_std` (`float32`,
+   `max(std, 1e-6)`) của toàn khối hộp phổi. Chuẩn hóa vào mạng lúc nạp bằng `normalize_volume` theo `data.norm_mode`:
+   `"zscore"` `[P]` (SCPM-Net §3.5) hoặc `"window"` `[A]` (`clip [-1000, 400] → [0, 1]`, giữ độ mịn `1 HU`).
 
 Bốn hệ tọa độ và phép biến đổi chính xác (`Z8`) — mọi chỉ số là chỉ số **liên tục theo tâm voxel ITK** (voxel `i` có tâm
 tại `i`), thứ tự `(z, y, x)`:
@@ -35,7 +38,7 @@ import numpy as np
 import SimpleITK as sitk
 from scipy import ndimage
 
-PREPROC_VERSION = 1
+PREPROC_VERSION = 2               # Z3 (2026-12-16): vol_hu int16 HU nguyên bản (v1 = uint8 cửa sổ, đã bỏ)
 CANONICAL_ORIENTATION = "LPS"     # trục mảng X→L, Y→P, Z→S (direction đơn vị) — như caafseg.io
 TARGET_SPACING_MM = 1.0           # [P] resample đẳng hướng 1×1×1 mm³
 HU_FLOOR = -1000.0                # [A] floor_hu (đồng bộ configs/data.yaml common.hu_floor)
@@ -47,7 +50,10 @@ MIN_AIR_LITERS = 0.3              # [A] Z4: khí < 0,3 L → fallback toàn kh�
 LUNG_DOWNSAMPLE = 2               # tách khí trên lưới thưa 2 mm cho nhanh (hộp vẫn tính ở lưới 1 mm)
 LUNG_KEEP_FRAC = 0.1              # giữ mọi thành phần khí nội cơ thể có thể tích ≥ 10% thành phần lớn nhất
 LUNG_CLOSING_ITERS = 2
-NPZ_KEYS = ("vol_u8", "orig_shape_zyx", "orig_spacing_zyx", "resampled_shape_zyx", "crop_zyx",
+PAD_HU_I16 = -1000                # đệm ngoài biên cửa sổ trượt (int16, = không khí)
+NORM_MODES = ("zscore", "window")  # data.norm_mode: "zscore" [P] SCPM-Net §3.5 | "window" [A] [-1000, 400] → [0, 1]
+HU_STD_MIN = 1e-6
+NPZ_KEYS = ("vol_hu", "hu_mean", "hu_std", "orig_shape_zyx", "orig_spacing_zyx", "resampled_shape_zyx", "crop_zyx",
             "origin_xyz", "direction", "spacing_1mm")
 
 
@@ -164,23 +170,40 @@ def lung_bounding_box(hu_1mm: np.ndarray, spacing_mm: float = TARGET_SPACING_MM,
     return LungBox(tuple(crop), False, air_l, tuple(air_box), int(len(keep)))  # type: ignore[arg-type]
 
 
-def window_to_uint8(hu: np.ndarray, window: tuple[float, float] = HU_WINDOW) -> np.ndarray:
-    """`[lo, hi] HU → [0, 255]` làm tròn gần nhất (`Z3`); ngoài cửa sổ bị kẹp."""
-    lo, hi = float(window[0]), float(window[1])
-    if not hi > lo:
-        raise ValueError(f"cửa sổ HU không hợp lệ: {window}")
-    x = (np.clip(np.asarray(hu, dtype=np.float32), lo, hi) - lo) * (255.0 / (hi - lo))
-    return np.rint(x).astype(np.uint8)
+def hu_to_int16(hu: np.ndarray) -> np.ndarray:
+    """HU thực → `int16` làm tròn `1 HU` (`Z3`). Không cắt trần `+400`; chỉ kẹp trong dải biểu diễn `int16`."""
+    x = np.rint(np.asarray(hu, dtype=np.float64))
+    info = np.iinfo(np.int16)
+    return np.clip(x, info.min, info.max).astype(np.int16)
 
 
-def uint8_to_hu(u8: np.ndarray, window: tuple[float, float] = HU_WINDOW) -> np.ndarray:
-    lo, hi = float(window[0]), float(window[1])
-    return np.asarray(u8, dtype=np.float32) * ((hi - lo) / 255.0) + lo
+def hu_stats(vol_hu: np.ndarray) -> tuple[np.float32, np.float32]:
+    """`(hu_mean, hu_std)` `float32` trên toàn khối hộp phổi (tính ở `float64`), `std ≥ 1e-6`."""
+    v = np.asarray(vol_hu, dtype=np.float64)
+    if v.size == 0:
+        return np.float32(0.0), np.float32(1.0)
+    return np.float32(v.mean()), np.float32(max(float(v.std()), HU_STD_MIN))
 
 
-def uint8_to_unit(u8: np.ndarray) -> np.ndarray:
-    """Đầu vào mạng: `vol_u8 / 255.0 ∈ [0, 1]` (`float32`) — SPECS §15.2."""
-    return np.asarray(u8, dtype=np.float32) / 255.0
+def normalize_volume(vol_hu: np.ndarray, mode: str = "zscore", *, hu_mean: float | None = None,
+                     hu_std: float | None = None, hu_window: tuple[float, float] = HU_WINDOW) -> np.ndarray:
+    """Chuẩn hóa `vol_hu` (`int16` hoặc HU thực) → `float32` đầu vào mạng (dùng chung train / eval / export / app).
+
+    - `"zscore"` (mặc định `[P]`, SCPM-Net §3.5): `(hu − hu_mean) / max(hu_std, 1e-6)` với `(hu_mean, hu_std)` của
+      **toàn khối hộp phổi** (lưu trong `.npz`) — bắt buộc truyền, không tự tính trên mảnh cửa sổ.
+    - `"window"` (đối chứng `[A]`): `(clip(hu, lo, hi) − lo) / (hi − lo) ∈ [0, 1]`, giữ nguyên độ mịn `1 HU`.
+    """
+    x = np.asarray(vol_hu, dtype=np.float32)
+    if mode == "zscore":
+        if hu_mean is None or hu_std is None:
+            raise ValueError("norm_mode='zscore' cần hu_mean và hu_std của khối hộp phổi")
+        return ((x - np.float32(hu_mean)) / np.float32(max(float(hu_std), HU_STD_MIN))).astype(np.float32)
+    if mode == "window":
+        lo, hi = float(hu_window[0]), float(hu_window[1])
+        if not hi > lo:
+            raise ValueError(f"cửa sổ HU không hợp lệ: {hu_window}")
+        return ((np.clip(x, lo, hi) - np.float32(lo)) / np.float32(hi - lo)).astype(np.float32)
+    raise ValueError(f"norm_mode phải thuộc {NORM_MODES}, nhận {mode!r}")
 
 
 # ---------------------------------------------------------------------------
@@ -257,9 +280,9 @@ def sliding_window_grid(shape_zyx, patch: int = 96, stride: int = 64) -> list[tu
     return [(z, y, x) for z in zs for y in ys for x in xs]
 
 
-def extract_window(vol: np.ndarray, start_zyx, patch: int = 96, pad_value: int = 0) -> np.ndarray:
+def extract_window(vol: np.ndarray, start_zyx, patch: int = 96, pad_value: int = PAD_HU_I16) -> np.ndarray:
     """Cắt cửa sổ `patch³` bắt đầu tại `start_zyx` (có thể âm / vượt biên) — phần ngoài khối đệm `pad_value`
-    (`uint8 0` = `-1000 HU`)."""
+    (mặc định `-1000 HU`, cùng dtype với `vol`)."""
     out = np.full((patch,) * 3, pad_value, dtype=vol.dtype)
     src, dst = [], []
     for s, n in zip((int(v) for v in start_zyx), vol.shape):
@@ -285,7 +308,7 @@ def coord_maps(start_zyx, crop_shape_zyx, patch: int = 96) -> np.ndarray:
 
 @dataclass
 class Geometry3D:
-    """Hình học đủ để đi khứ hồi `world ↔ orig ↔ crop_1mm` (lưu cùng `vol_u8` trong `<scan_id>.npz`)."""
+    """Hình học đủ để đi khứ hồi `world ↔ orig ↔ crop_1mm` (lưu cùng `vol_hu` trong `<scan_id>.npz`)."""
 
     orig_shape_zyx: tuple[int, int, int]
     orig_spacing_zyx: tuple[float, float, float]
@@ -348,25 +371,34 @@ class Geometry3D:
 
 @dataclass
 class Preprocessed3D:
-    vol_u8: np.ndarray                 # (Z, Y, X) uint8 trong hộp phổi, lưới 1 mm
+    vol_hu: np.ndarray                 # (Z, Y, X) int16 HU nguyên bản trong hộp phổi, lưới 1 mm
     geometry: Geometry3D
     lung_box: LungBox
     orientation_in: str                # mã hướng trước khi ép LPS (ví dụ "RAS" cho ca nằm sấp LUNA16)
     hu_1mm: np.ndarray | None = None   # khối HU 1 mm đầy đủ (chỉ giữ khi keep_hu=True — kiểm thử / QC)
+    hu_mean: np.float32 = np.float32(0.0)
+    hu_std: np.float32 = np.float32(1.0)
+
+    def npz_fields(self) -> dict[str, np.ndarray]:
+        """Toàn bộ trường của `<scan_id>.npz` (`preproc_version = 2`)."""
+        return {"vol_hu": self.vol_hu, "hu_mean": np.float32(self.hu_mean), "hu_std": np.float32(self.hu_std),
+                **self.geometry.to_npz_fields(), "lung_crop_fallback": np.asarray(bool(self.lung_box.fallback)),
+                "preproc_version": np.asarray(PREPROC_VERSION, np.int32)}
 
 
 def preprocess_sitk_image(img: sitk.Image, *, spacing_mm: float = TARGET_SPACING_MM, hu_floor: float = HU_FLOOR,
-                          hu_window: tuple[float, float] = HU_WINDOW, pad_value: float = PAD_HU,
+                          pad_value: float = PAD_HU,
                           margin_mm: float = MARGIN_MM, air_hu: tuple[float, float] = AIR_HU,
                           min_air_liters: float = MIN_AIR_LITERS, keep_hu: bool = False) -> Preprocessed3D:
-    """Chuỗi §15.1 bước 1–4 cho một ảnh CT HU: LPS → floor → resample 1 mm → hộp phổi + lề → `uint8`."""
+    """Chuỗi §15.1 bước 1–4 cho một ảnh CT HU: LPS → floor → resample 1 mm → hộp phổi + lề → `int16` HU + thống kê."""
     can, code = canonicalize_lps(img)
     floored = floor_hu_image(can, hu_floor)
     res = resample_isotropic(floored, spacing_mm, pad_value)
     hu = sitk.GetArrayFromImage(res)                       # (Z, Y, X) float32
     box = lung_bounding_box(hu, spacing_mm, margin_mm, air_hu, min_air_liters)
     z0, z1, y0, y1, x0, x1 = box.crop_zyx
-    vol_u8 = window_to_uint8(hu[z0:z1, y0:y1, x0:x1], hu_window)
+    vol_hu = hu_to_int16(hu[z0:z1, y0:y1, x0:x1])
+    hu_mean, hu_std = hu_stats(vol_hu)
     sx, sy, sz = can.GetSpacing()
     nx, ny, nz = can.GetSize()
     geom = Geometry3D(
@@ -378,8 +410,8 @@ def preprocess_sitk_image(img: sitk.Image, *, spacing_mm: float = TARGET_SPACING
         crop_zyx=tuple(int(v) for v in box.crop_zyx),
         spacing_1mm=float(spacing_mm),
     )
-    return Preprocessed3D(vol_u8=vol_u8, geometry=geom, lung_box=box, orientation_in=code,
-                          hu_1mm=hu if keep_hu else None)
+    return Preprocessed3D(vol_hu=vol_hu, geometry=geom, lung_box=box, orientation_in=code,
+                          hu_1mm=hu if keep_hu else None, hu_mean=hu_mean, hu_std=hu_std)
 
 
 def canonical_mask_index(mask_img: sitk.Image) -> np.ndarray:
@@ -468,31 +500,27 @@ def preprocess_ct_3d(ct: Any, **kwargs) -> Preprocessed3D:
 
 
 # ---------------------------------------------------------------------------
-# Định vị `.npz` (tái dùng `.npz` giữa các bộ dữ liệu qua cột `npz_rel_path` của `scans.csv`)
+# Đọc `<scan_id>.npz` (preproc_version 2)
 # ---------------------------------------------------------------------------
-def npz_path_map(data_dir) -> dict[str, Path]:
-    """`{scan_id: đường dẫn .npz}` theo cột `npz_rel_path` của `<data_dir>/scans.csv` (tương đối theo `data_dir`, ví dụ
-    `../luna16/<uid>.npz` khi nhánh `lidc` tái dùng `.npz` của LUNA16). Thiếu tệp / thiếu cột / ô rỗng → không có khóa
-    (người gọi fallback về `<data_dir>/<scan_id>.npz`)."""
-    import pandas as pd
+@dataclass
+class ScanVolume:
+    vol_hu: np.ndarray                 # (Z, Y, X) int16 HU
+    hu_mean: float
+    hu_std: float
+    geometry: Geometry3D
+    lung_crop_fallback: bool = False
 
-    data_dir = Path(data_dir)
-    p = data_dir / "scans.csv"
-    if not p.is_file():
-        return {}
-    df = pd.read_csv(p, dtype={"scan_id": str, "npz_rel_path": str})
-    if "npz_rel_path" not in df.columns:
-        return {}
-    out = {}
-    for sid, rel in zip(df["scan_id"].astype(str), df["npz_rel_path"]):
-        if isinstance(rel, str) and rel.strip():
-            out[sid] = data_dir / rel.strip()
-    return out
+    def normalized(self, mode: str = "zscore", hu_window: tuple[float, float] = HU_WINDOW) -> np.ndarray:
+        return normalize_volume(self.vol_hu, mode, hu_mean=self.hu_mean, hu_std=self.hu_std, hu_window=hu_window)
 
 
-def resolve_npz(data_dir, scan_id: str, path_map: dict | None = None) -> Path:
-    """Đường dẫn `.npz` của một scan: ưu tiên `npz_rel_path` (qua `path_map` = `npz_path_map(data_dir)`), fallback
-    `<data_dir>/<scan_id>.npz`."""
-    if path_map is None:
-        path_map = npz_path_map(data_dir)
-    return Path(path_map.get(str(scan_id), Path(data_dir) / f"{scan_id}.npz"))
+def load_scan_npz(path, with_volume: bool = True) -> ScanVolume:
+    """Nạp `<scan_id>.npz` của `preprocess_3d`. Tệp cũ `preproc_version 1` (`vol_u8`) bị từ chối — chạy lại tiền xử lý."""
+    with np.load(path) as z:
+        if "vol_hu" not in z.files:
+            raise ValueError(f"{Path(path).name}: thiếu vol_hu (tệp preproc_version 1 uint8 đã bỏ — chạy lại "
+                             "src.detect.preprocess_3d)")
+        vol = np.asarray(z["vol_hu"]) if with_volume else np.zeros((0, 0, 0), np.int16)
+        return ScanVolume(vol_hu=vol, hu_mean=float(z["hu_mean"]), hu_std=float(z["hu_std"]),
+                          geometry=Geometry3D.from_npz(z),
+                          lung_crop_fallback=bool(z["lung_crop_fallback"]) if "lung_crop_fallback" in z.files else False)

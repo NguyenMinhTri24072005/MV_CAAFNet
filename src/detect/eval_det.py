@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 from src.detect import froc
-from src.detect.coords_3d import Geometry3D, npz_path_map, resolve_npz
+from src.detect.coords_3d import Geometry3D, load_scan_npz
 from src.detect.dataset_3d import group_spheres, read_table
 from src.detect.det_config import in_channels, level_strides, load_det_config
 from src.utils import RESOLVED_CONFIG_NAME, progress_iter, save_json
@@ -56,7 +56,8 @@ def infer_params(cfg: dict, stride: int | None = None, score_thresh: float | Non
             "coord": in_channels(cfg) == 4,
             "score_thresh": float(ev["score_thresh"] if score_thresh is None else score_thresh),
             "edge_mm": float(ev["edge_mm"]), "nms_siou": float(ev["nms_siou"] if nms_siou is None else nms_siou),
-            "nms_min_dist_mm": float(ev["nms_min_dist_mm"]), "max_candidates": int(ev["max_candidates"])}
+            "nms_min_dist_mm": float(ev["nms_min_dist_mm"]), "max_candidates": int(ev["max_candidates"]),
+            "norm_mode": str(cfg["data"]["norm_mode"]), "hu_window": [float(v) for v in cfg["data"]["hu_window"]]}
 
 
 def evaluate_split(model_fn: Callable, data_dir: str | Path, scan_ids: list[str], cfg: dict, params: dict,
@@ -73,15 +74,14 @@ def evaluate_split(model_fn: Callable, data_dir: str | Path, scan_ids: list[str]
         sc = pd.read_csv(scans_csv, dtype={"scan_id": str, "patient_id": str})
         pid.update(dict(zip(sc["scan_id"], sc["patient_id"])))
     ids = list(scan_ids)[: max_scans] if max_scans else list(scan_ids)
-    npz_paths = npz_path_map(data_dir)      # `scans.csv::npz_rel_path`, fallback `<data_dir>/<scan_id>.npz`
     strides = level_strides(cfg)
     per_scan: dict[str, dict] = {}
     t0 = time.time()
     for sid in progress_iter(ids, desc="eval_det", unit="scan", enabled=progress, leave=False, mininterval=2.0):
-        with np.load(resolve_npz(data_dir, sid, npz_paths)) as z:
-            vol = np.asarray(z["vol_u8"])
-            geom = Geometry3D.from_npz(z)
-        cands = froc.infer_volume(model_fn, vol, strides, batch=batch, **params)
+        sc = load_scan_npz(data_dir / f"{sid}.npz")
+        geom = sc.geometry
+        cands = froc.infer_volume(model_fn, sc.vol_hu, strides, batch=batch, hu_mean=sc.hu_mean, hu_std=sc.hu_std,
+                                  **params)
         per_scan[sid] = {"cands": cands, "gts": gts.get(sid, np.zeros((0, 4))), "ignored": ign.get(sid, np.zeros((0, 4))),
                          "patient_id": pid.get(sid, sid), "geometry": geom}
     summ = froc.summarize(per_scan, float(cfg["eval"]["hit_min_mm"]), n_boot=int(n_boot), seed=int(seed))
