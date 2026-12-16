@@ -1,0 +1,138 @@
+# caafseg — triển khai trên máy đích từ image GHCR (SPECS §13.2 / §13.4 / §13.5 chặng B, PLAN 13.4–13.5).
+# Máy đích chỉ cần Docker + compose và 4 thứ: tệp này, Caddyfile, .env (từ .env.example), thư mục bundle mô hình.
+#
+#   cd app/deploy && cp .env.example .env        # đặt APP_TAG=X.Y.Z (tag cố định đã release, KHÔNG dùng latest)
+#   docker compose -f compose.prod.yaml pull
+#   docker compose -f compose.prod.yaml up -d --wait
+#   → http://127.0.0.1:8080                       (Công cụ nghiên cứu, không dùng cho chẩn đoán)
+#
+# Cập nhật ứng dụng: đổi APP_TAG → `pull` → `up -d --wait`; khôi phục: đặt lại APP_TAG cũ (RUNBOOK.md, PLAN 13.7).
+# Cập nhật mô hình: chép bundle vào MODEL_STORE_HOST, đổi stage trong registry → `restart backend` (không build image).
+#
+# Cứng hóa so với compose.yaml (chặng A):
+#   - image GHCR theo tag cố định (APP_TAG bắt buộc), không build tại chỗ;
+#   - giới hạn CPU / RAM / số tiến trình, restart unless-stopped, log JSON xoay vòng (10 MB × 5 tệp mỗi container);
+#   - filesystem gốc CHỈ ĐỌC (`read_only: true`); chỉ vùng cần ghi nhỏ dùng tmpfs (/tmp, bộ đệm Next, dữ liệu tạm Caddy);
+#     dữ liệu lớn KHÔNG vào tmpfs (tmpfs tính vào RAM, Y13): phiên ở volume đĩa `sessions`, tệp tạm multipart của
+#     tải lên (TMPDIR) ở volume đĩa `upload-spool`;
+#   - mọi container: user không phải root (khai báo trong image / ở đây), no-new-privileges, bỏ mọi Linux capability;
+#   - header bảo mật (CSP, X-Frame-Options, ...) đặt ở Caddyfile dùng chung.
+
+name: caafseg-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: ${LOG_MAX_SIZE:-10m}
+    max-file: "${LOG_MAX_FILE:-5}"
+
+x-hardening: &hardening
+  read_only: true
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging: *logging
+
+services:
+  backend:
+    <<: *hardening
+    image: ghcr.io/${GHCR_OWNER:-nguyenminhtri24072005}/mv-caafnet-backend:${APP_TAG:?đặt APP_TAG=X.Y.Z (tag cố định đã release, không dùng latest)}
+    environment:
+      MODEL_STORE: /models
+      REGISTRY_PATH: /config/registry.yaml
+      SESSION_DIR: /sessions
+      # tệp tạm multipart (> 1 MiB) ra volume đĩa, không ra tmpfs /tmp
+      TMPDIR: /spool
+      MODEL_OVERRIDE: ${MODEL_OVERRIDE:-}
+      ORT_NUM_THREADS: ${ORT_NUM_THREADS:-}
+      MAX_BATCH: ${MAX_BATCH:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-1024}
+      SESSION_TTL_MIN: ${SESSION_TTL_MIN:-60}
+      MAX_SESSIONS: ${MAX_SESSIONS:-8}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - type: bind
+        source: ${MODEL_STORE_HOST:-../../models}
+        target: /models
+        read_only: true
+      - type: bind
+        source: ${REGISTRY_FILE_HOST:-../models/registry.yaml}
+        target: /config/registry.yaml
+        read_only: true
+      - type: volume
+        source: sessions
+        target: /sessions
+      - type: volume
+        source: upload-spool
+        target: /spool
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    expose:
+      - "8000"
+    # SLO §13.6: backend ≤ 3 GB với MAX_SESSIONS phiên mở (đo ở CP-13A); 4 vCPU = máy tham chiếu
+    cpus: ${BACKEND_CPUS:-4}
+    mem_limit: ${BACKEND_MEM_LIMIT:-3g}
+    memswap_limit: ${BACKEND_MEM_LIMIT:-3g}
+    pids_limit: 256
+    stop_grace_period: 20s
+
+  frontend:
+    <<: *hardening
+    image: ghcr.io/${GHCR_OWNER:-nguyenminhtri24072005}/mv-caafnet-frontend:${APP_TAG:?đặt APP_TAG=X.Y.Z (tag cố định đã release, không dùng latest)}
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      # bộ đệm Next.js lúc chạy (user node = uid 1000)
+      - /srv/frontend/.next/cache:size=128m,uid=1000,gid=1000,mode=0755
+    expose:
+      - "3000"
+    cpus: ${FRONTEND_CPUS:-1}
+    mem_limit: ${FRONTEND_MEM_LIMIT:-512m}
+    memswap_limit: ${FRONTEND_MEM_LIMIT:-512m}
+    pids_limit: 128
+
+  proxy:
+    <<: *hardening
+    image: caddy:${CADDY_VERSION:-2.10-alpine}
+    user: "65534:65534"
+    # /usr/bin/caddy mang file capability cap_net_bind_service=+ep: thiếu cap này trong bounding set thì kernel từ chối
+    # exec (EPERM). Giữ lại đúng 1 cap; với no-new-privileges + user 65534 tiến trình không thực sự nhận nó (nghe 8080).
+    cap_add:
+      - NET_BIND_SERVICE
+    environment:
+      XDG_DATA_HOME: /tmp/caddy/data
+      XDG_CONFIG_HOME: /tmp/caddy/config
+      PROXY_PORT: "8080"
+      SEGMENT_TIMEOUT: ${SEGMENT_TIMEOUT:-120s}
+      TRANSFER_TIMEOUT: ${TRANSFER_TIMEOUT:-300s}
+      API_TIMEOUT: ${API_TIMEOUT:-60s}
+      PROXY_MAX_BODY_MB: ${PROXY_MAX_BODY_MB:-1025}
+      CSP_CONNECT_EXTRA: ${CSP_CONNECT_EXTRA:-}
+    volumes:
+      - type: bind
+        source: ./Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    ports:
+      # 127.0.0.1 = chỉ máy này; mở ra mạng nội bộ bằng HTTP_BIND=0.0.0.0 (khi đó đặt sau Basic Auth / tường lửa)
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
+    cpus: ${PROXY_CPUS:-1}
+    mem_limit: ${PROXY_MEM_LIMIT:-256m}
+    memswap_limit: ${PROXY_MEM_LIMIT:-256m}
+    pids_limit: 128
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+
+volumes:
+  # Phiên tạm TRÊN ĐĨA (không tmpfs, Y13); backend tự xóa theo TTL và khi khởi động
+  sessions: {}
+  # Tệp tạm multipart khi tải lên (TMPDIR), trên đĩa
+  upload-spool: {}

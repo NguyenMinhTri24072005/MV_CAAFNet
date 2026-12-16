@@ -45,13 +45,15 @@ LABEL org.opencontainers.image.title="caafseg-backend" \
       org.opencontainers.image.created="${CREATED}" \
       org.opencontainers.image.source="${SOURCE}"
 
-# User không phải root (uid/gid cố định 10001). /sessions là điểm gắn volume phiên TRÊN ĐĨA (không tmpfs, Y13):
-# tạo sẵn và chown để named volume rỗng nhận đúng chủ sở hữu ở lần gắn đầu tiên.
+# User không phải root (uid/gid cố định 10001). /sessions là điểm gắn volume phiên TRÊN ĐĨA (không tmpfs, Y13);
+# /spool là chỗ cho tệp tạm của multipart (Starlette spool > 1 MiB ra đĩa) khi compose.prod.yaml chạy filesystem chỉ
+# đọc với TMPDIR=/spool trên một volume đĩa (tmpfs /tmp sẽ đưa cả tệp CT 1 GB vào RAM). Tạo sẵn và chown để named
+# volume rỗng nhận đúng chủ sở hữu ở lần gắn đầu tiên.
 RUN groupadd --system --gid 10001 caafseg \
  && useradd --system --uid 10001 --gid caafseg --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin caafseg \
- && mkdir -p /sessions /models /config \
- && chown caafseg:caafseg /sessions \
- && chmod 0750 /sessions
+ && mkdir -p /sessions /spool /models /config \
+ && chown caafseg:caafseg /sessions /spool \
+ && chmod 0750 /sessions /spool
 
 COPY --from=build /opt/venv /opt/venv
 # Một nguồn sự thật cho tiền xử lý: chỉ 3 tệp của src/ (không src.models, không torch — SPECS §12.1)

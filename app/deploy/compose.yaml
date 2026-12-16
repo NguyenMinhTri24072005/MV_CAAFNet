@@ -1,5 +1,5 @@
-# caafseg — chạy cục bộ / trong CI bằng docker compose (SPECS §13.2 chặng A). Bản triển khai từ GHCR
-# (compose.prod.yaml: tag cố định, giới hạn CPU/RAM, xoay vòng log) thuộc chặng B — chưa có ở đây.
+# caafseg — chạy cục bộ / trong CI bằng docker compose (SPECS §13.2 chặng A), build image tại chỗ. Triển khai trên
+# máy đích từ image GHCR (tag cố định, giới hạn CPU/RAM, xoay vòng log, filesystem chỉ đọc): compose.prod.yaml (chặng B).
 #
 #   cd app/deploy
 #   cp .env.example .env          # rồi sửa nếu cần (KHÔNG commit .env)
@@ -81,6 +81,7 @@ services:
       TRANSFER_TIMEOUT: ${TRANSFER_TIMEOUT:-300s}
       API_TIMEOUT: ${API_TIMEOUT:-60s}
       PROXY_MAX_BODY_MB: ${PROXY_MAX_BODY_MB:-1025}
+      CSP_CONNECT_EXTRA: ${CSP_CONNECT_EXTRA:-}
     volumes:
       - type: bind
         source: ./Caddyfile

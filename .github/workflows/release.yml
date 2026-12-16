@@ -1,0 +1,217 @@
+# Phát hành ứng dụng (SPECS §13.3 chặng B, PLAN 13.4): đẩy tag `app-vX.Y.Z` lên GitHub →
+#   1. kiểm tag đúng SemVer, build image backend + frontend `linux/amd64` (arm64 thuộc M3);
+#   2. quét Trivy HIGH/CRITICAL (ngoại lệ có lý do ở app/deploy/.trivyignore) + SBOM CycloneDX — image không đạt thì
+#      KHÔNG đẩy lên GHCR;
+#   3. push GHCR `ghcr.io/<owner>/mv-caafnet-{backend,frontend}:X.Y.Z` (+ `X.Y`; không bao giờ `latest`) kèm
+#      provenance SLSA (BuildKit `mode=max`) và SBOM của BuildKit;
+#   4. attestation provenance ký bằng Sigstore qua OIDC của GitHub (actions/attest-build-provenance), đẩy kèm lên GHCR;
+#   5. GitHub Release kèm changelog tự sinh, SBOM CycloneDX, compose.prod.yaml + Caddyfile + .env.example của đúng tag.
+# Máy đích: đặt APP_TAG=X.Y.Z trong .env rồi `docker compose -f compose.prod.yaml pull && ... up -d` (RUNBOOK.md).
+#
+# Không dùng bí mật tự đặt: chỉ GITHUB_TOKEN (quyền khai báo dưới đây) + OIDC. Ví dụ phát hành:
+#   git tag -a app-v0.1.0 -m "caafseg 0.1.0" && git push origin app-v0.1.0
+
+name: release
+
+on:
+  push:
+    tags: ["app-v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  # Trivy chạy bằng image chính thức ghim phiên bản (app/deploy/trivy_scan.sh), không qua trivy-action
+  TRIVY_IMAGE: aquasec/trivy:0.69.3
+
+jobs:
+  meta:
+    name: kiểm tag
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      minor: ${{ steps.v.outputs.minor }}
+      owner: ${{ steps.v.outputs.owner }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      created: ${{ steps.v.outputs.created }}
+    steps:
+      - id: v
+        env:
+          TAG: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          # app-vX.Y.Z hoặc app-vX.Y.Z-rc.N (SemVer); tag khác → dừng, không đẩy gì
+          if ! [[ "$TAG" =~ ^app-v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag '$TAG' không đúng dạng app-vX.Y.Z[-pre]"; exit 1
+          fi
+          version="${TAG#app-v}"
+          {
+            echo "version=$version"
+            echo "minor=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+            # tên image GHCR phải viết thường
+            echo "owner=${OWNER,,}"
+            if [[ -n "${BASH_REMATCH[4]}" ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+          echo "phiên bản: $version"
+
+  image:
+    name: image ${{ matrix.component }}
+    needs: meta
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        component: [backend, frontend]
+    env:
+      IMAGE: ghcr.io/${{ needs.meta.outputs.owner }}/mv-caafnet-${{ matrix.component }}
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image (nạp cục bộ để quét trước khi đẩy)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: app/deploy/Dockerfile.${{ matrix.component }}
+          platforms: linux/amd64
+          load: true
+          push: false
+          pull: true
+          provenance: false
+          sbom: false
+          tags: ${{ env.IMAGE }}:${{ env.VERSION }}
+          build-args: |
+            VERSION=${{ env.VERSION }}
+            REVISION=${{ github.sha }}
+            CREATED=${{ needs.meta.outputs.created }}
+            SOURCE=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=release-${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=release-${{ matrix.component }}
+
+      - name: Trivy (chặn HIGH/CRITICAL chưa có ngoại lệ) + SBOM CycloneDX — trước khi đẩy
+        run: bash app/deploy/trivy_scan.sh "$IMAGE:$VERSION" scan
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push GHCR (provenance + SBOM của BuildKit)
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: app/deploy/Dockerfile.${{ matrix.component }}
+          platforms: linux/amd64
+          push: true
+          provenance: mode=max
+          sbom: true
+          # X.Y.Z cố định cho compose.prod.yaml; X.Y chỉ để tham khảo; không bao giờ `latest` (SPECS §13.2)
+          tags: |
+            ${{ env.IMAGE }}:${{ env.VERSION }}
+            ${{ needs.meta.outputs.prerelease == 'false' && format('{0}:{1}', env.IMAGE, needs.meta.outputs.minor) || '' }}
+          build-args: |
+            VERSION=${{ env.VERSION }}
+            REVISION=${{ github.sha }}
+            CREATED=${{ needs.meta.outputs.created }}
+            SOURCE=${{ github.server_url }}/${{ github.repository }}
+          labels: |
+            org.opencontainers.image.licenses=NOASSERTION
+          cache-from: type=gha,scope=release-${{ matrix.component }}
+
+      - name: Attestation provenance (Sigstore, đẩy kèm lên GHCR)
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      - name: Ghi digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          echo "$IMAGE:$VERSION@$DIGEST" | tee "digest-${{ matrix.component }}.txt"
+          {
+            echo "### ${{ matrix.component }}"
+            echo '```'
+            echo "$IMAGE:$VERSION@$DIGEST"
+            echo '```'
+            echo "Kiểm attestation: \`gh attestation verify oci://$IMAGE:$VERSION --repo $GITHUB_REPOSITORY\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.component }}
+          path: |
+            scan/sbom-*.cdx.json
+            scan/trivy-*.json
+            digest-${{ matrix.component }}.txt
+          retention-days: 90
+
+  github-release:
+    name: GitHub Release
+    needs: [meta, image]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Gói tệp triển khai của đúng tag
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          cp app/deploy/compose.prod.yaml app/deploy/Caddyfile dist/
+          # .env.example kèm sẵn APP_TAG của bản phát hành này
+          sed "s/^APP_TAG=.*/APP_TAG=$VERSION/" app/deploy/.env.example > dist/env.example
+          grep -q "^APP_TAG=$VERSION$" dist/env.example
+          (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+      - name: Tạo GitHub Release (changelog tự sinh)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.meta.outputs.version }}
+          OWNER: ${{ needs.meta.outputs.owner }}
+          PRERELEASE: ${{ needs.meta.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## caafseg $VERSION"
+            echo
+            echo "Công cụ nghiên cứu, không dùng cho chẩn đoán."
+            echo
+            echo "### Image (linux/amd64)"
+            echo '```'
+            cat dist/digest-*.txt
+            echo '```'
+            echo
+            echo "### Triển khai"
+            echo '```bash'
+            echo "cp env.example .env    # APP_TAG=$VERSION đã điền sẵn"
+            echo "docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d --wait"
+            echo '```'
+            echo "Kiểm provenance: \`gh attestation verify oci://ghcr.io/$OWNER/mv-caafnet-backend:$VERSION --repo $GITHUB_REPOSITORY\`"
+          } > notes.md
+          flags=(--title "caafseg $VERSION" --notes-file notes.md --generate-notes --verify-tag)
+          if [[ "$PRERELEASE" == "true" ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" "${flags[@]}" dist/*

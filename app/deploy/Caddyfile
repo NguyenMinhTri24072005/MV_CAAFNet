@@ -1,5 +1,17 @@
-# Reverse proxy caafseg (SPECS §13.1 chặng A; OPEN_ISSUES Y13). Chặng A chạy HTTP nội bộ: compose chỉ mở cổng trên
-# 127.0.0.1 theo mặc định. TLS tự động thuộc M4 (chặng C); header bảo mật (CSP) và filesystem chỉ đọc thuộc chặng B.
+# Reverse proxy caafseg (SPECS §13.1 chặng A, §13.5 phần B; OPEN_ISSUES Y13). Dùng chung cho compose.yaml (cục bộ / CI)
+# và compose.prod.yaml (máy đích, image GHCR). Chạy HTTP nội bộ: compose chỉ mở cổng trên 127.0.0.1 theo mặc định.
+# TLS tự động + HSTS thuộc M4 (chặng C).
+#
+# Header bảo mật (chặng B) đặt cho MỌI response (frontend lẫn API), nên Playwright e2e của ci.yml chạy qua chính các
+# header này: CSP chặn nhầm thứ gì giao diện cần (script Next.js, ảnh lát qua createImageBitmap, tải tệp blob:) thì
+# e2e đỏ. CSP [A]:
+#   - script-src 'unsafe-inline': Next.js App Router chèn script nội tuyến (self.__next_f) và không có nonce khi không
+#     dùng middleware; KHÔNG có 'unsafe-eval' (chỉ chế độ dev cần, dev không chạy sau proxy).
+#   - style-src 'unsafe-inline': thuộc tính style của React / Next.
+#   - img-src blob: data: — ảnh lát giải mã từ blob, icon nội tuyến; connect-src 'self' — API cùng origin qua proxy.
+#     Gọi backend khác origin (NEXT_PUBLIC_API_BASE + CORS_ORIGINS) thì thêm origin đó vào CSP_CONNECT_EXTRA.
+#   - frame-ancestors 'none' + X-Frame-Options DENY: không cho nhúng iframe (clickjacking).
+#   - Referrer-Policy no-referrer: URL chứa study_id, không gửi sang trang ngoài.
 #
 # Định tuyến: /api/*, /healthz, /readyz → backend (uvicorn 1 tiến trình); còn lại → frontend (Next.js standalone).
 # /metrics KHÔNG mở qua proxy: Prometheus (M2) đọc thẳng backend:8000/metrics trong mạng nội bộ của compose.
@@ -48,6 +60,17 @@
 	log {
 		output stdout
 		format json
+	}
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' {$CSP_CONNECT_EXTRA}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+		-X-Powered-By
 	}
 
 	request_body {

@@ -1,0 +1,57 @@
+# Dependabot (SPECS §13.5 chặng B, PLAN 13.5): PR cập nhật phụ thuộc của ỨNG DỤNG mỗi tuần; mỗi PR qua ci.yml
+# (test + build image + Trivy + e2e compose) trước khi gộp. Gom các bản minor/patch thành 1 PR mỗi hệ sinh thái để
+# giảm nhiễu; bản major tách PR riêng để xem kỹ. Cảnh báo bảo mật (security updates) vẫn mở PR riêng ngay khi có.
+#
+# Image gốc (python:3.12-slim, node:26-alpine, ghcr.io/astral-sh/uv, caddy:2.10-alpine) KHÔNG qua Dependabot: tag
+# nằm trong ARG / biến compose mà Dependabot không đọc được. Chúng là tag "trôi" theo bản vá (3.12, 26, 2.10) nên mỗi
+# lần build (`--pull`) tự lấy bản vá mới nhất, còn ci.yml chạy lại hằng tuần (schedule) để Trivy bắt lỗ hổng mới.
+# Nâng phiên bản chính (Python 3.13, Node 28, Caddy 2.11) làm bằng tay qua PR.
+#
+# KHÔNG theo dõi requirements-local.txt / requirements-colab.txt của phần nghiên cứu: môi trường Phase 7–8 bị đóng
+# băng theo tag v3.3-phase8-freeze (đổi phiên bản có thể làm lệch số liệu đã công bố).
+version: 2
+
+updates:
+  # backend FastAPI (uv.lock)
+  - package-ecosystem: uv
+    directory: /app/backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Ho_Chi_Minh
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(backend)"
+    groups:
+      backend-minor-patch:
+        update-types: [minor, patch]
+
+  # frontend Next.js (pnpm-lock.yaml)
+  - package-ecosystem: npm
+    directory: /app/frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Ho_Chi_Minh
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(frontend)"
+    groups:
+      frontend-minor-patch:
+        update-types: [minor, patch]
+
+  # GitHub Actions trong .github/workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Ho_Chi_Minh
+    commit-message:
+      prefix: "deps(actions)"
+    groups:
+      actions:
+        patterns: ["*"]

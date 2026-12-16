@@ -1,0 +1,11 @@
+# Ngoại lệ Trivy (SPECS §13.5 chặng B: "Trivy chặn lỗ hổng mức HIGH/CRITICAL chưa có ngoại lệ"), dùng bởi
+# app/deploy/trivy_scan.sh trong ci.yml và release.yml.
+#
+# Mỗi ngoại lệ PHẢI có 1 dòng chú thích ngay trên: image / gói bị ảnh hưởng, vì sao không khai thác được trong caafseg
+# (ví dụ mã không được gọi, chỉ có ở build stage, dịch vụ chỉ nghe trong mạng nội bộ), người duyệt và ngày xem lại.
+# Ngày `exp:` làm ngoại lệ tự hết hạn → CI đỏ lại để buộc xem xét. Ví dụ:
+#
+#   # backend / libfoo 1.2: chỉ dùng khi đọc định dạng X mà ứng dụng không hỗ trợ; duyệt: <tên>, 2026-12-16
+#   CVE-2099-00000 exp:2027-03-31
+#
+# Hiện chưa có ngoại lệ nào.

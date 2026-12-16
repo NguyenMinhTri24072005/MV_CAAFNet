@@ -8,7 +8,15 @@
 #      xóa phiên → mở lại gói, khớp 100%. Sau đó app/deploy/check_security_compose.py (PLAN 13.3): 5 ca độc hại
 #      bị từ chối, gói hợp lệ ~100 MB tải lên / tải về qua proxy, RAM đỉnh backend ≤ 3 GB, log không chứa tên tệp
 #      nhạy cảm / ghi chú → playwright-report/security_13_3.json. Cuối cùng soát log không chứa ghi chú / tên tệp gốc.
-# Chặng B (release.yml → GHCR, Trivy, SBOM) KHÔNG nằm ở đây. Workflow không dùng bí mật nào; token chỉ đọc.
+#      Chặng B (SPECS §13.3 / §13.5, PLAN 13.4–13.5) trong cùng job, sau phần chặng A:
+#        - header bảo mật của proxy (CSP, X-Frame-Options, ...) được kiểm bằng curl, và toàn bộ Playwright ở trên
+#          chạy dưới đúng CSP đó (Caddyfile dùng chung);
+#        - Trivy chặn HIGH/CRITICAL chưa có ngoại lệ (app/deploy/.trivyignore) + SBOM CycloneDX cho 2 image;
+#        - dựng compose.prod.yaml từ chính 2 image vừa build (gắn tag kiểu GHCR, không pull): filesystem chỉ đọc,
+#          tmpfs nhỏ cho /tmp, phiên + tệp tạm tải lên trên volume đĩa, giới hạn CPU/RAM, log xoay vòng → chạy lại
+#          Playwright 4 test qua bản prod.
+#      Chạy lại hằng tuần (schedule) để Trivy bắt lỗ hổng mới công bố. Đẩy GHCR + provenance nằm ở release.yml.
+# Workflow không dùng bí mật nào; token chỉ đọc.
 
 name: ci
 
@@ -17,6 +25,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # thứ Hai 01:00 UTC (08:00 giờ Việt Nam): quét lại image với cơ sở dữ liệu lỗ hổng mới
+    - cron: "0 1 * * 1"
 
 permissions:
   contents: read
@@ -126,6 +137,10 @@ jobs:
       HTTP_BIND: 127.0.0.1
       HTTP_PORT: "8080"
       BASE_URL: http://127.0.0.1:8080
+      # compose.prod.yaml dùng lại 2 image vừa build, gắn tag dạng GHCR cục bộ (không pull, không push)
+      DCP: docker compose -f app/deploy/compose.prod.yaml
+      GHCR_OWNER: ci-local
+      TRIVY_IMAGE: aquasec/trivy:0.69.3
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
@@ -145,15 +160,19 @@ jobs:
       - name: Sinh bundle thử + CT mẫu (DICOM zip, NIfTI, MHD)
         run: uv run --project app/backend python app/frontend/tests/e2e/serve_backend.py --prepare-only app/deploy/.e2e
 
-      - name: Kiểm cú pháp Caddyfile và compose.yaml
+      - name: Kiểm cú pháp Caddyfile, compose.yaml và compose.prod.yaml
         run: |
           docker run --rm -v "$PWD/app/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10-alpine \
             caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           $DC config --quiet
+          APP_TAG="$APP_VERSION" $DCP config --quiet
+          # compose.prod.yaml phải từ chối chạy khi thiếu APP_TAG (không có tag trôi / latest)
+          if APP_TAG='' $DCP config --quiet 2>/dev/null; then echo "::error::compose.prod.yaml chạy được khi thiếu APP_TAG"; exit 1; fi
+          if grep -n -E 'image:.*:latest' app/deploy/compose.prod.yaml; then echo "::error::compose.prod.yaml dùng tag latest"; exit 1; fi
 
       - name: Build image backend + frontend (không push)
         run: |
-          export BUILD_CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          BUILD_CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; export BUILD_CREATED
           $DC build --pull
 
       - name: Kiểm image — nhãn OCI, user không phải root, không chứa trọng số mô hình
@@ -191,6 +210,17 @@ jobs:
           # mọi container chạy user khác root
           for svc in backend frontend proxy; do
             uid="$($DC exec -T "$svc" id -u | tr -d '\r')"; echo "$svc uid=$uid"; test "$uid" != 0
+          done
+          # header bảo mật của proxy (SPECS §13.5 chặng B) trên trang frontend lẫn API; không lộ header Server
+          for path in / /api/v1/info /readyz; do
+            curl -fsS -D headers.txt -o /dev/null "$BASE_URL$path"
+            echo "== $path"; tr -d '\r' < headers.txt | grep -i -E '^(content-security-policy|x-frame-options|x-content-type-options|referrer-policy|server):' || true
+            grep -qi '^x-content-type-options: nosniff' headers.txt
+            grep -qi '^x-frame-options: deny' headers.txt
+            grep -qi '^referrer-policy: no-referrer' headers.txt
+            grep -qi "^content-security-policy: default-src 'self';.*frame-ancestors 'none'" headers.txt
+            if grep -qi "^content-security-policy:.*unsafe-eval" headers.txt; then echo "::error::CSP có unsafe-eval"; exit 1; fi
+            if grep -qi '^server:' headers.txt; then echo "::error::proxy lộ header Server"; exit 1; fi
           done
           # thư mục phiên là volume trên đĩa, không tmpfs (Y13)
           fstype="$($DC exec -T backend python -c "print(next(l.split()[2] for l in open('/proc/mounts') if l.split()[1] == '/sessions'))" | tr -d '\r')"
@@ -245,12 +275,97 @@ jobs:
             echo "::error::log compose chứa ghi chú hoặc tên tệp gốc"; exit 1
           fi
 
+      # lỗi Trivy không chặn các bước kiểm compose.prod phía sau; bước cuối job mới đánh đỏ (Trivy: kết quả)
+      - name: Trivy — chặn HIGH/CRITICAL chưa có ngoại lệ + SBOM CycloneDX (SPECS §13.5 chặng B)
+        id: trivy
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          rc=0
+          for svc in backend frontend; do
+            bash app/deploy/trivy_scan.sh "caafseg-$svc:$APP_VERSION" scan || rc=1
+          done
+          ls -la scan
+          exit $rc
+
       - name: Thu log compose
         if: always()
         run: |
           mkdir -p app/frontend/playwright-report
           $DC ps -a > app/frontend/playwright-report/compose-ps.txt 2>&1 || true
           $DC logs --no-color --timestamps > app/frontend/playwright-report/compose.log 2>&1 || true
+      - name: docker compose down
+        if: always()
+        run: $DC down -v --remove-orphans
+
+      # ------------------------------------------------------------ chặng B: compose.prod.yaml (PLAN 13.4–13.5)
+      - name: compose.prod.yaml — dựng từ 2 image vừa build (tag kiểu GHCR, không pull)
+        run: |
+          set -euo pipefail
+          # runner riêng tư chỉ có 2 vCPU: không xin quá số CPU của máy (mặc định compose.prod = 4, máy tham chiếu §13.6)
+          echo "BACKEND_CPUS=$(( $(nproc) < 4 ? $(nproc) : 4 ))" >> "$GITHUB_ENV"
+          export BACKEND_CPUS="$(( $(nproc) < 4 ? $(nproc) : 4 ))"
+          for svc in backend frontend; do
+            docker tag "caafseg-$svc:$APP_VERSION" "ghcr.io/$GHCR_OWNER/mv-caafnet-$svc:$APP_VERSION"
+          done
+          APP_TAG="$APP_VERSION" $DCP up -d --pull never --wait --wait-timeout 300
+
+      - name: compose.prod.yaml — filesystem chỉ đọc, tmpfs / volume, giới hạn tài nguyên, log xoay vòng
+        env:
+          APP_TAG: ${{ env.APP_VERSION }}
+        run: |
+          set -euo pipefail
+          curl -fsS "$BASE_URL/readyz"; echo
+          curl -fsS -D headers.txt -o /dev/null "$BASE_URL/"
+          grep -qi "^content-security-policy: default-src 'self'" headers.txt
+          for svc in backend frontend proxy; do
+            cid="$($DCP ps -q "$svc")"
+            ro="$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$cid")"
+            mem="$(docker inspect -f '{{.HostConfig.Memory}}' "$cid")"
+            cpu="$(docker inspect -f '{{.HostConfig.NanoCpus}}' "$cid")"
+            nnp="$(docker inspect -f '{{json .HostConfig.SecurityOpt}}' "$cid")"
+            capdrop="$(docker inspect -f '{{json .HostConfig.CapDrop}}' "$cid")"
+            logcfg="$(docker inspect -f '{{.HostConfig.LogConfig.Type}} {{index .HostConfig.LogConfig.Config "max-size"}} {{index .HostConfig.LogConfig.Config "max-file"}}' "$cid")"
+            echo "$svc: read_only=$ro mem=$mem nano_cpus=$cpu secopt=$nnp cap_drop=$capdrop log=$logcfg"
+            test "$ro" = true; test "$mem" -gt 0; test "$cpu" -gt 0
+            grep -q no-new-privileges <<< "$nnp"; grep -q ALL <<< "$capdrop"
+            test "$logcfg" = "json-file 10m 5"
+            uid="$($DCP exec -T "$svc" id -u | tr -d '\r')"; test "$uid" != 0
+            # ghi vào filesystem gốc phải thất bại; /tmp (tmpfs) ghi được
+            if $DCP exec -T "$svc" sh -c 'echo x > /probe_ro' 2>/dev/null; then echo "::error::$svc ghi được vào /"; exit 1; fi
+            $DCP exec -T "$svc" sh -c 'echo x > /tmp/probe && rm /tmp/probe'
+          done
+          test "$(docker inspect -f '{{.HostConfig.Memory}}' "$($DCP ps -q backend)")" = 3221225472
+          # /sessions và /spool (TMPDIR tải lên) là volume trên đĩa, /tmp là tmpfs nhỏ
+          $DCP exec -T backend python - <<'PY'
+          import os, tempfile
+          mounts = {l.split()[1]: l.split()[2] for l in open("/proc/mounts")}
+          print({k: mounts.get(k) for k in ("/", "/tmp", "/sessions", "/spool")})
+          assert mounts["/tmp"] == "tmpfs", mounts.get("/tmp")
+          for d in ("/sessions", "/spool"):
+              assert mounts.get(d) not in (None, "tmpfs"), (d, mounts.get(d))
+          assert tempfile.gettempdir() == "/spool", tempfile.gettempdir()
+          PY
+
+      - name: compose.prod.yaml — Playwright e2e lại qua bản prod (chỉ đọc + CSP)
+        working-directory: app/frontend
+        env:
+          E2E_BASE_URL: ${{ env.BASE_URL }}
+          E2E_CT_FIXTURE: ${{ github.workspace }}/app/deploy/.e2e/ct_sample.nii.gz
+          E2E_CT_DICOM_ZIP: ${{ github.workspace }}/app/deploy/.e2e/ct_sample_dicom.zip
+          E2E_CT_MHD: ${{ github.workspace }}/app/deploy/.e2e/ct_sample.mhd
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/prod
+          PLAYWRIGHT_HTML_REPORT: playwright-report/prod
+        run: pnpm exec playwright test --output test-results-prod
+
+      - name: Thu log compose.prod
+        if: always()
+        env:
+          APP_TAG: ${{ env.APP_VERSION }}
+        run: |
+          mkdir -p app/frontend/playwright-report
+          $DCP ps -a > app/frontend/playwright-report/compose-prod-ps.txt 2>&1 || true
+          $DCP logs --no-color --timestamps > app/frontend/playwright-report/compose-prod.log 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -258,8 +373,23 @@ jobs:
           path: |
             app/frontend/playwright-report/
             app/frontend/test-results/
+            app/frontend/test-results-prod/
           retention-days: 14
           if-no-files-found: ignore
-      - name: docker compose down
+      - uses: actions/upload-artifact@v4
         if: always()
-        run: $DC down -v --remove-orphans
+        with:
+          name: trivy-sbom
+          path: scan/
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: docker compose.prod down
+        if: always()
+        env:
+          APP_TAG: ${{ env.APP_VERSION }}
+        run: $DCP down -v --remove-orphans
+      - name: Trivy — kết quả
+        if: always() && steps.trivy.outcome == 'failure'
+        run: |
+          echo "::error::Trivy còn lỗ hổng HIGH/CRITICAL chưa có ngoại lệ — xem bước Trivy và artifact trivy-sbom"
+          exit 1
