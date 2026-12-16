@@ -35,7 +35,7 @@ import pandas as pd
 import yaml
 
 from src.detect import froc
-from src.detect.coords_3d import PREPROC_VERSION, coord_maps, extract_window, uint8_to_unit
+from src.detect.coords_3d import PREPROC_VERSION, coord_maps, extract_window, npz_path_map, uint8_to_unit
 from src.detect.det_config import in_channels, level_strides
 from src.export_bundle import ID_RE, SEMVER_RE, config_stem, sha256_file, write_sha256sums
 from src.utils import REPO_ROOT, RESOLVED_CONFIG_NAME, load_config
@@ -85,7 +85,11 @@ def parity_windows(data_dir: str | Path | None, n: int, patch: int, coord: bool,
     n = int(n)
     C = 4 if coord else 1
     data_dir = Path(data_dir) if data_dir else None
-    scans = sorted(p.stem for p in data_dir.glob("*.npz")) if data_dir and data_dir.is_dir() else []
+    paths: dict[str, Path] = {}
+    if data_dir and data_dir.is_dir():   # `scans.csv::npz_rel_path` (nhánh lidc tái dùng .npz LUNA16) + `*.npz` tại chỗ
+        paths = {p.stem: p for p in data_dir.glob("*.npz")}
+        paths.update({s: p for s, p in npz_path_map(data_dir).items() if p.is_file()})
+    scans = sorted(paths)
     if not scans:
         x = rng.random((n, C, patch, patch, patch), dtype=np.float32)
         return x, [{"source": "random"} for _ in range(n)]
@@ -102,7 +106,7 @@ def parity_windows(data_dir: str | Path | None, n: int, patch: int, coord: bool,
     cache: dict[str, np.ndarray] = {}
     for sid, ctr in picks:
         if sid not in cache:
-            with np.load(data_dir / f"{sid}.npz") as z:
+            with np.load(paths[sid]) as z:
                 cache[sid] = np.asarray(z["vol_u8"])
         vol = cache[sid]
         if ctr is not None:

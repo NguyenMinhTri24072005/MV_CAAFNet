@@ -19,7 +19,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from src.detect.coords_3d import coord_maps, extract_window, uint8_to_unit
+from src.detect.coords_3d import coord_maps, extract_window, npz_path_map, resolve_npz, uint8_to_unit
 from src.detect.det_config import in_channels, level_strides
 from src.detect.losses import assign_targets
 
@@ -96,6 +96,7 @@ class DetectionDataset:
         ig = ignored if ignored is not None else read_table(self.data_dir / "ignored.csv")
         self.nodules = group_spheres(tg)
         self.ignored = group_spheres(ig)
+        self.npz_paths = npz_path_map(self.data_dir)   # `scans.csv::npz_rel_path` (nhánh lidc tái dùng .npz LUNA16)
 
     def __len__(self) -> int:
         return len(self.scan_ids)
@@ -107,7 +108,7 @@ class DetectionDataset:
         return np.random.default_rng([self.seed, self.epoch, int(index)])
 
     def load_volume(self, scan_id: str) -> np.ndarray:
-        with np.load(self.data_dir / f"{scan_id}.npz") as z:
+        with np.load(resolve_npz(self.data_dir, scan_id, self.npz_paths)) as z:
             return np.asarray(z["vol_u8"])
 
     def sample_start(self, shape, nodules: np.ndarray, rng: np.random.Generator) -> tuple[np.ndarray, int]:

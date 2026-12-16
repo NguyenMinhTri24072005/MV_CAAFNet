@@ -309,6 +309,22 @@ def test_detect_scripts_torch_is_lazy(module):
     assert not any(str(x).startswith(("torch", "onnx", "src.models", "src.detect.model")) for x in names)
 
 
+def test_preprocess_3d_lidc_branch_contract():
+    """Nhánh `lidc` (2026-12-16): `preprocess_3d` có cờ thứ 8 `--reuse-dir` và nhận `--dataset lidc`; notebook 14 có biến
+    `DATASET` và khi `lidc` thì chép kèm `luna16` (888 `.npz` tái dùng qua `scans.csv::npz_rel_path`)."""
+    actions = parser_actions("src.detect.preprocess_3d")
+    assert "--reuse-dir" in ALL_FLAGS["src.detect.preprocess_3d"] and len(actions) == 8
+    assert appendix_a()["src.detect.preprocess_3d"] == (ALL_FLAGS["src.detect.preprocess_3d"], 8)
+    src = (ROOT / SCRIPTS["src.detect.preprocess_3d"]).read_text(encoding="utf-8")
+    assert 'DATASETS = ("luna16", "lidc", "nsclc")' in src
+    nb = json.loads((ROOT / "notebooks" / "14_colab_train_detect.ipynb").read_text(encoding="utf-8"))
+    cell1 = "".join(nb["cells"][0]["source"])
+    code = "\n".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    assert re.search(r'^DATASET = "luna16"', cell1, re.M)
+    assert 'f"{LOCAL_DATA_ROOT}/{DATASET}"' in cell1 and "detect_{DATASET}.json" in cell1
+    assert 'needed.add("luna16")' in code and '"dataset={DATASET}"' in code
+
+
 def test_backend_has_no_torch_imports():
     """SPECS §12.1: app/backend không import torch / src.models / src.losses (kiểm cả ở pytest gốc)."""
     pat = re.compile(r"^\s*(import\s+torch|from\s+torch|import\s+src\.(models|losses)|from\s+src\.(models|losses)"

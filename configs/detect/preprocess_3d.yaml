@@ -1,6 +1,6 @@
 # Tiền xử lý thể tích 3D cho Detector SCPM-Net — SPECS §15.1, OPEN_ISSUES Z2, Z3, Z4, Z8
 # Đọc bởi `src.detect.preprocess_3d` (KHÔNG phải config huấn luyện). Đường dẫn tương đối tính theo thư mục repo,
-# riêng các khóa `*_csv` của luna16/nsclc tính theo `--raw-dir`.
+# riêng các khóa `*_csv` của luna16/nsclc tính theo `--raw-dir` (của lidc tính theo thư mục repo).
 # Nhãn: [P] theo bài báo SCPM-Net / giao thức LUNA16, [A] giả định của nhóm, [F] sửa lỗi bài báo.
 geometry:
   spacing_mm: 1.0                 # [P] resample đẳng hướng 1×1×1 mm³ (SCPM-Net §3.5)
@@ -20,8 +20,17 @@ luna16:
   excluded_default_diameter_mm: 10.0                # [P] noduleCADEvaluationLUNA16.py: diameter < 0 → 10 mm
   expected_scans: 888
   expected_nodules: 1186
+lidc:                                               # nhánh mở rộng (quyết định chủ dự án 2026-12-16)
+  reuse_luna16_dir: data/detect_3d/luna16           # [A] tái dùng .npz của 888 scan trùng LUNA16 (0 GB nhân đôi)
+  ct_scans_csv: data/index/ct_scans.csv             # Phase 1: 1.018 scan LIDC-IDRI (ct_rel_dir theo --raw-dir)
+  seg_index_csv: data/index/seg_index.csv           # Phase 1: 6.949 tệp DICOM-SEG (seg_rel_path theo --raw-dir)
+  exclude_label_anomaly: true                       # [F] P1-BUG1: loại 90 tệp SEG QIN CT challenge
+  clevel: 0.5                                       # [A] đồng thuận >= ceil(0.5 · số bác sĩ trong cụm) (như configs/data.yaml)
+  min_readers: 3                                    # [P] giao thức LUNA16: cụm >= 3 bác sĩ → nhãn dương; 1–2 → ignored
+  nonuniform_rel_tol: 0.1                           # [A] lát không đều: max|Δz − median| > 10% median → errors.csv
+  expected_scans: 1018
 nsclc:
-  selected_csv: nsclc_selected.csv                  # 66 ca đã niêm phong (SPECS §10.1, theo --raw-dir)
+  selected_csv: nsclc_selected.csv                 # 66 ca đã niêm phong (SPECS §10.1, theo --raw-dir)
   expected_cases: 66
 splits:
   seed: 42                                          # [A] Z2: chia phần BN còn lại (scan âm tính) theo patient_id

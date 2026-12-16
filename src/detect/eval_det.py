@@ -25,12 +25,12 @@ import numpy as np
 import pandas as pd
 
 from src.detect import froc
-from src.detect.coords_3d import Geometry3D
+from src.detect.coords_3d import Geometry3D, npz_path_map, resolve_npz
 from src.detect.dataset_3d import group_spheres, read_table
 from src.detect.det_config import in_channels, level_strides, load_det_config
 from src.utils import RESOLVED_CONFIG_NAME, progress_iter, save_json
 
-SPLITS_EVAL = {"luna16": ("val", "test"), "nsclc": ("test",)}
+SPLITS_EVAL = {"luna16": ("val", "test"), "lidc": ("val", "test"), "nsclc": ("test",)}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -38,7 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--run-dir", required=True, help="Thư mục run (config_resolved.yaml, best.pt / last.pt)")
     p.add_argument("--data-dir", default=None, help="Thư mục .npz + targets.csv (mặc định data/detect_3d/<dataset>)")
     p.add_argument("--splits", default=None, help="Tệp split (mặc định data/splits/detect_<dataset>.json)")
-    p.add_argument("--dataset", default=None, choices=["luna16", "nsclc"], help="Tập chấm (mặc định = tập huấn luyện)")
+    p.add_argument("--dataset", default=None, choices=list(SPLITS_EVAL), help="Tập chấm (mặc định = tập huấn luyện)")
     p.add_argument("--ckpt", default="best", choices=["best", "last"], help="Checkpoint (mặc định best theo val_cpm)")
     p.add_argument("--stride", type=int, default=None, help="Bước cửa sổ trượt (mặc định eval.sw_stride của config)")
     p.add_argument("--score-thresh", type=float, default=None, help="Ngưỡng điểm ứng viên (mặc định eval.score_thresh)")
@@ -73,11 +73,12 @@ def evaluate_split(model_fn: Callable, data_dir: str | Path, scan_ids: list[str]
         sc = pd.read_csv(scans_csv, dtype={"scan_id": str, "patient_id": str})
         pid.update(dict(zip(sc["scan_id"], sc["patient_id"])))
     ids = list(scan_ids)[: max_scans] if max_scans else list(scan_ids)
+    npz_paths = npz_path_map(data_dir)      # `scans.csv::npz_rel_path`, fallback `<data_dir>/<scan_id>.npz`
     strides = level_strides(cfg)
     per_scan: dict[str, dict] = {}
     t0 = time.time()
     for sid in progress_iter(ids, desc="eval_det", unit="scan", enabled=progress, leave=False, mininterval=2.0):
-        with np.load(data_dir / f"{sid}.npz") as z:
+        with np.load(resolve_npz(data_dir, sid, npz_paths)) as z:
             vol = np.asarray(z["vol_u8"])
             geom = Geometry3D.from_npz(z)
         cands = froc.infer_volume(model_fn, vol, strides, batch=batch, **params)

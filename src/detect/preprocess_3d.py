@@ -11,6 +11,13 @@ tọa độ (`src.detect.coords_3d`). `scan_id` = `series_uid` (LUNA16) hoặc `
   `train` của `luna16.json` thuộc `val`/`test` của `lidc.json` bị đưa sang đúng `val`/`test` đó (0 trùng với CAAF-ResUNet
   LIDC); BN `val`/`test` của `lidc.json` chưa gán → giữ nguyên; phần còn lại (scan âm tính) chia theo `patient_id`
   (seed 42, tỷ lệ BN của `luna16.json`). Danh sách được khóa bằng `content_sha256` + `manifest.json`.
+- `lidc` (1.018 scan, quyết định chủ dự án 2026-12-16): 888 scan trùng LUNA16 **tái dùng** `<reuse-dir>/<series_uid>.npz`
+  (không ghi bản sao — `scans.csv` có cột `npz_rel_path`, ví dụ `../luna16/<uid>.npz`; chỉ đọc header DICOM + SEG để
+  lấy nhãn) + ~130 scan bổ sung (chủ yếu lát dày `> 2,5 mm`) đọc DICOM gốc bằng hàm đã đóng băng của `preprocess_lidc`
+  (kể cả ca nằm sấp `P1-BUG2`) rồi ghi `<series_uid>.npz`; scan lát không đều → `errors.csv` (`nonuniform_slices`).
+  Nhãn: gom SEG hợp lệ (loại `label_anomaly`, `P1-BUG1`) theo `nodule_key`, mặt nạ đồng thuận `≥ 50%` bác sĩ; cụm
+  `≥ 3` bác sĩ → `targets.csv`, cụm `1–2` bác sĩ → `ignored.csv`; tâm = trọng tâm mặt nạ (tọa độ thế giới), `r* = d_2D/2`.
+  Split `detect_lidc.json` (`Z2`): khóa 100% BN `val`/`test` của `lidc.json` và `luna16.json` khỏi `train`.
 - `nsclc` (66 ca, chỉ `test`): CT DICOM + SEG khối u người vẽ (gọi lại hàm đọc đã đóng băng của `preprocess_lidc`, như
   `preprocess_nsclc`); tâm 3D = trọng tâm mặt nạ, `r* = d_2D / 2` (đường kính hình tròn cùng diện tích lát lớn nhất).
 
@@ -20,6 +27,8 @@ tọa độ (`src.detect.coords_3d`). `scan_id` = `series_uid` (LUNA16) hoặc `
 
     uv run python -m src.detect.preprocess_3d --dataset luna16 --raw-dir D:/.../LUNA16 --out-dir data/detect_3d/luna16 \
         [--splits data/splits/detect_luna16.json] [--config configs/detect/preprocess_3d.yaml] [--workers 2] [--limit 3]
+    uv run python -m src.detect.preprocess_3d --dataset lidc --raw-dir D:/.../LIDC-IDRI --out-dir data/detect_3d/lidc \
+        [--reuse-dir data/detect_3d/luna16]
     uv run python -m src.detect.preprocess_3d --dataset nsclc --raw-dir data/NSCLC-Radiogenomics --out-dir data/detect_3d/nsclc
 """
 from __future__ import annotations
@@ -41,25 +50,26 @@ from scipy import ndimage
 from src.detect import coords_3d as c3
 from src.utils import load_config
 
-DATASETS = ("luna16", "nsclc")
+DATASETS = ("luna16", "lidc", "nsclc")
 DEFAULT_CONFIG = "configs/detect/preprocess_3d.yaml"
 META_DIR = "meta"
 SPLITS = ("train", "val", "test")
 TARGET_COLUMNS = [
     "dataset", "scan_id", "patient_id", "split", "nodule_idx", "z", "y", "x", "r_mm", "diameter_mm",
     "world_x", "world_y", "world_z", "orig_z", "orig_y", "orig_x", "dist_box_mm", "dist_box_all_mm", "margin_ok",
-    "roundtrip_err_mm", "world_err_mm", "shell_soft_frac",
+    "roundtrip_err_mm", "world_err_mm", "shell_soft_frac", "n_readers", "nodule_key",
 ]
 IGNORED_COLUMNS = ["dataset", "scan_id", "patient_id", "split", "z", "y", "x", "r_mm", "diameter_mm",
-                   "world_x", "world_y", "world_z"]
+                   "world_x", "world_y", "world_z", "n_readers", "nodule_key", "reason"]
 SCAN_COLUMNS = [
     "dataset", "scan_id", "patient_id", "split", "orientation_in", "lung_crop_fallback", "air_liters",
     "z0", "z1", "y0", "y1", "x0", "x1", "crop_d", "crop_h", "crop_w", "orig_d", "orig_h", "orig_w",
-    "spacing_z", "spacing_y", "spacing_x", "n_targets", "n_ignored", "npz_mb", "seconds",
+    "spacing_z", "spacing_y", "spacing_x", "n_targets", "n_ignored", "npz_mb", "seconds", "npz_rel_path", "reused",
 ]
 ID_DTYPES = {"scan_id": str, "patient_id": str, "split": str, "dataset": str}
 SHELL_INNER_MM, SHELL_OUTER_MM = 2.0, 6.0     # vỏ cầu quanh nốt để ước lượng "dính thành ngực" cho QC
 SOFT_TISSUE_HU = -500.0
+THICK_SLICE_MM = 2.5                           # QC: luôn có ca lát dày (130 scan LIDC bổ sung)
 
 
 # ---------------------------------------------------------------------------
@@ -116,6 +126,23 @@ def _target_row(dataset, scan_id, patient_id, k, crop, r, diam, world, orig, geo
     }
 
 
+def scan_fields(scan_id: str, geom: c3.Geometry3D, npz: Path, out_dir: Path, reused: bool) -> dict[str, Any]:
+    """Các cột hình học của `scans.csv` + `npz_rel_path` (đường dẫn `.npz` tương đối theo `out_dir`, dấu `/`)."""
+    import os
+
+    z0, z1, y0, y1, x0, x1 = geom.crop_zyx
+    od, oh, ow = geom.orig_shape_zyx
+    sz, sy, sx = geom.orig_spacing_zyx
+    try:
+        rel = Path(os.path.relpath(Path(npz).resolve(), Path(out_dir).resolve())).as_posix()
+    except ValueError:      # khác ổ đĩa (Windows) → đường dẫn tuyệt đối
+        rel = Path(npz).resolve().as_posix()
+    return {"scan_id": scan_id, "z0": z0, "z1": z1, "y0": y0, "y1": y1, "x0": x0, "x1": x1,
+            "crop_d": z1 - z0, "crop_h": y1 - y0, "crop_w": x1 - x0, "orig_d": od, "orig_h": oh, "orig_w": ow,
+            "spacing_z": sz, "spacing_y": sy, "spacing_x": sx, "npz_mb": round(Path(npz).stat().st_size / 2 ** 20, 3),
+            "npz_rel_path": rel, "reused": bool(reused)}
+
+
 def save_scan(out_dir: Path, scan_id: str, pre: c3.Preprocessed3D, meta: dict) -> dict:
     """Ghi `<scan_id>.npz` (atomic, nén) rồi `meta/<scan_id>.json` (tệp đánh dấu xong cho resume)."""
     from src.data.ct_utils import save_json_atomic, save_npz_atomic
@@ -123,13 +150,8 @@ def save_scan(out_dir: Path, scan_id: str, pre: c3.Preprocessed3D, meta: dict) -
     npz = out_dir / f"{scan_id}.npz"
     save_npz_atomic(npz, compress=True, vol_u8=pre.vol_u8, **pre.geometry.to_npz_fields(),
                     lung_crop_fallback=np.asarray(pre.lung_box.fallback))
-    z0, z1, y0, y1, x0, x1 = pre.geometry.crop_zyx
-    od, oh, ow = pre.geometry.orig_shape_zyx
-    sz, sy, sx = pre.geometry.orig_spacing_zyx
-    scan = {"scan_id": scan_id, "orientation_in": pre.orientation_in, "lung_crop_fallback": bool(pre.lung_box.fallback),
-            "air_liters": round(pre.lung_box.air_liters, 4), "z0": z0, "z1": z1, "y0": y0, "y1": y1, "x0": x0, "x1": x1,
-            "crop_d": z1 - z0, "crop_h": y1 - y0, "crop_w": x1 - x0, "orig_d": od, "orig_h": oh, "orig_w": ow,
-            "spacing_z": sz, "spacing_y": sy, "spacing_x": sx, "npz_mb": round(npz.stat().st_size / 2 ** 20, 3)}
+    scan = {**scan_fields(scan_id, pre.geometry, npz, out_dir, reused=False), "orientation_in": pre.orientation_in,
+            "lung_crop_fallback": bool(pre.lung_box.fallback), "air_liters": round(pre.lung_box.air_liters, 4)}
     meta = {**meta, "scan": {**meta.get("scan", {}), **scan}}
     save_json_atomic(out_dir / META_DIR / f"{scan_id}.json", meta)
     return meta
@@ -182,7 +204,7 @@ def process_luna16_scan(job: dict) -> dict:
         ignored.append({"dataset": "luna16", "scan_id": job["scan_id"], "patient_id": job["patient_id"], "split": "",
                         "z": float(crop[0]), "y": float(crop[1]), "x": float(crop[2]), "r_mm": d / 2.0,
                         "diameter_mm": float(a["diameter_mm"]), "world_x": float(world[0]),
-                        "world_y": float(world[1]), "world_z": float(world[2])})
+                        "world_y": float(world[1]), "world_z": float(world[2]), "reason": "luna16_excluded"})
     meta = {"dataset": "luna16", "scan_id": job["scan_id"], "patient_id": job["patient_id"], "targets": targets,
             "ignored": ignored, "scan": {"seconds": round(time.time() - t0, 2)}}
     return save_scan(out_dir, job["scan_id"], pre, meta)
@@ -191,23 +213,10 @@ def process_luna16_scan(job: dict) -> dict:
 # ---------------------------------------------------------------------------
 # NSCLC
 # ---------------------------------------------------------------------------
-def ct_volume_to_sitk(vol_zyx: np.ndarray, spacing_zyx, z_pos, ipp_xy, iop) -> sitk.Image:
-    """Dựng ảnh SimpleITK từ `preprocess_lidc.CTVolume` (lát sắp theo z tăng dần): origin = IPP lát đầu, direction =
-    `[cosin hàng, cosin cột, hướng chồng lát]`, spacing z = khoảng cách IPP đầu–cuối / (N − 1)."""
-    img = sitk.GetImageFromArray(np.ascontiguousarray(vol_zyx))
-    iop = np.asarray(iop, np.float64)
-    row, col = iop[:3], iop[3:]
-    first = np.array([ipp_xy[0][0], ipp_xy[0][1], z_pos[0]], np.float64)
-    if len(z_pos) > 1:
-        last = np.array([ipp_xy[-1][0], ipp_xy[-1][1], z_pos[-1]], np.float64)
-        normal = (last - first) / np.linalg.norm(last - first)
-        sz = float(np.linalg.norm(last - first)) / (len(z_pos) - 1)
-    else:
-        normal, sz = np.cross(row, col), float(spacing_zyx[0])
-    img.SetSpacing((float(spacing_zyx[2]), float(spacing_zyx[1]), sz))
-    img.SetOrigin(tuple(first))
-    img.SetDirection(tuple(np.stack([row, col, normal], axis=1).ravel()))
-    return img
+# Hình học DICOM → ITK nằm ở `coords_3d` (dùng chung với app); giữ tên cũ để tương thích.
+dicom_geometry = c3.dicom_geometry
+dicom_index_to_world = c3.dicom_index_to_world
+ct_volume_to_sitk = c3.ct_volume_to_sitk
 
 
 def process_nsclc_case(job: dict) -> dict:
@@ -250,6 +259,179 @@ def process_nsclc_case(job: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# LIDC-IDRI (1.018 scan: tái dùng `.npz` LUNA16 + scan bổ sung đọc từ DICOM)
+# ---------------------------------------------------------------------------
+def parse_iop(value) -> np.ndarray:
+    """Cột `iop` của `ct_scans.csv` (`"1 0 0 0 1 0"`) → mảng (6,)."""
+    if isinstance(value, str):
+        return np.array([float(v) for v in value.replace(",", " ").split()], np.float64)
+    return np.asarray(value, np.float64).ravel()
+
+
+def effective_seg_iop(seg_iop, ct_iop) -> np.ndarray:
+    """IOP dùng để đặt frame SEG vào không gian thế giới: IOP của CT nếu SEG khớp CT, hoặc nếu rơi đúng ca lỗi dcmqi của
+    scan nằm sấp `P1-BUG2` (SEG ghi `1 0 0 0 1 0` cho CT `-1 0 0 0 -1 0`, điểm ảnh vẫn trên lưới CT — như
+    `preprocess_lidc.lidc_reader_slices`); khác thì `StageError("seg_geometry")`."""
+    from src.data.ct_utils import StageError
+    from src.data.preprocess_lidc import PRONE_CT_IOP, PRONE_SEG_IOP
+
+    seg_iop, ct_iop = np.asarray(seg_iop, np.float64), np.asarray(ct_iop, np.float64)
+    prone_bug = np.allclose(seg_iop, PRONE_SEG_IOP, atol=1e-3) and np.allclose(ct_iop, PRONE_CT_IOP, atol=1e-3)
+    if not np.allclose(seg_iop, ct_iop, atol=1e-3) and not prone_bug:
+        raise StageError("seg_geometry", f"IOP SEG {seg_iop.tolist()} khác CT {ct_iop.tolist()}")
+    return ct_iop
+
+
+def seg_world_clusters(seg_rows: list[dict], segs: dict, ct_iop, ct_pixel_spacing=None, clevel: float = 0.5,
+                       min_readers: int = 3) -> list[dict]:
+    """Nhãn LIDC chỉ từ các tệp SEG (không cần điểm ảnh CT): gom theo `nodule_key` (`preprocess_lidc.group_clusters`),
+    mỗi bác sĩ tối đa 1 phiếu/voxel trên từng lát (khóa = `z` của `ImagePositionPatient`, các frame cùng lát được OR),
+    mặt nạ đồng thuận `votes ≥ consensus_threshold(R, clevel)` (`≥ 50%`). Tâm = trung bình tọa độ thế giới các voxel
+    đồng thuận (= trọng tâm mặt nạ trên lưới đều), `d_2D` = đường kính hình tròn cùng diện tích lát lớn nhất.
+
+    `segs[seg_rel_path]` = `SegFrames`. Trả mỗi cụm: `nodule_idx, nodule_key, n_readers, consensus_thresh, n_voxels,
+    world (x, y, z), diameter_2d_mm, status` với `status ∈ {target, few_readers, empty_consensus}` (cụm `≥ min_readers`
+    có đồng thuận rỗng → lấy hợp các bác sĩ làm vùng bỏ qua)."""
+    from src.data.ct_utils import StageError
+    from src.data.preprocess_lidc import consensus_threshold, group_clusters
+
+    ct_iop = parse_iop(ct_iop)
+    out = []
+    for cl in group_clusters(seg_rows):
+        readers: list[dict[str, np.ndarray]] = []
+        planes: dict[str, tuple] = {}
+        for r in cl["rows"]:
+            seg = segs[r["seg_rel_path"]]
+            iop = effective_seg_iop(seg.iop, ct_iop)
+            ps = tuple(float(v) for v in seg.pixel_spacing)
+            if ct_pixel_spacing is not None and not np.allclose(ps, ct_pixel_spacing, rtol=1e-3, atol=1e-4):
+                raise StageError("seg_geometry", f"PixelSpacing SEG {ps} khác CT {tuple(ct_pixel_spacing)}")
+            slices: dict[str, np.ndarray] = {}
+            for i, frame in enumerate(seg.arr):
+                if not frame.any():
+                    continue
+                if np.isnan(seg.ipps[i]).any():
+                    raise StageError("seg_map", f"{r['seg_rel_path']}: frame {i} thiếu ImagePositionPatient")
+                key = f"z{seg.ipps[i, 2]:.2f}"
+                slices[key] = slices[key] | frame if key in slices else frame.copy()
+                planes.setdefault(key, (np.asarray(seg.ipps[i], np.float64), ps, iop))
+            readers.append(slices)
+        n = len(readers)
+
+        def consensus(thresh: int):
+            pts, max_area, n_vox = [], 0.0, 0
+            for key in sorted(planes):
+                votes = sum(rd[key].astype(np.uint8) for rd in readers if key in rd)
+                m = np.asarray(votes) >= thresh
+                if not m.any():
+                    continue
+                ipp, ps_, iop_ = planes[key]
+                rr, cc = np.nonzero(m)
+                pts.append(ipp[None, :] + np.outer(cc * ps_[1], iop_[:3]) + np.outer(rr * ps_[0], iop_[3:]))
+                max_area = max(max_area, float(m.sum()) * ps_[0] * ps_[1])
+                n_vox += int(m.sum())
+            return pts, max_area, n_vox
+
+        thresh = consensus_threshold(n, clevel)
+        pts, max_area, n_vox = consensus(thresh)
+        status = "target" if n >= int(min_readers) else "few_readers"
+        if not pts:
+            if not planes:
+                raise StageError("seg_map", f"cụm {cl['nodule_key']}: mọi tệp SEG đều rỗng")
+            status = "empty_consensus"
+            pts, max_area, n_vox = consensus(1)
+        world = np.concatenate(pts).mean(axis=0)
+        out.append({"nodule_idx": int(cl["nodule_idx"]), "nodule_key": str(cl["nodule_key"]), "n_readers": n,
+                    "consensus_thresh": int(thresh), "n_voxels": int(n_vox), "world": world,
+                    "diameter_2d_mm": 2.0 * math.sqrt(max_area / math.pi), "status": status})
+    return out
+
+
+def _lidc_label_rows(job: dict, clusters: list[dict], geom: c3.Geometry3D, vol_u8, can) -> tuple[list, list]:
+    """Cụm → dòng `targets` / `ignored` (`crop_1mm`). `can` = ảnh gốc đã LPS (đường ITK độc lập cho kiểm tra khứ hồi)
+    hoặc None khi tái dùng `.npz` (khứ hồi qua `Geometry3D`)."""
+    sp = np.asarray(geom.orig_spacing_zyx)
+    targets, ignored = [], []
+    for cl in clusters:
+        world = np.asarray(cl["world"], np.float64)
+        d = float(cl["diameter_2d_mm"])
+        if cl["status"] == "target":
+            if can is not None:
+                orig = np.asarray(can.TransformPhysicalPointToContinuousIndex(tuple(world)))[::-1]
+                crop = geom.orig_to_crop(orig)
+            else:
+                crop = geom.world_to_crop(world)
+                orig = geom.crop_to_orig(crop)
+            rt_err = float(np.abs((geom.crop_to_orig(geom.orig_to_crop(orig)) - orig) * sp).max())
+            w_err = max(float(np.abs(geom.world_to_crop(world) - crop).max() * geom.spacing_1mm),
+                        float(np.abs(geom.crop_to_world(crop) - world).max()))
+            row = _target_row("lidc", job["scan_id"], job["patient_id"], cl["nodule_idx"], crop, d / 2.0, d, world,
+                              orig, geom, vol_u8, job["min_margin_mm"], rt_err, w_err)
+            targets.append({**row, "n_readers": int(cl["n_readers"]), "nodule_key": cl["nodule_key"]})
+        else:
+            crop = geom.world_to_crop(world)
+            ignored.append({"dataset": "lidc", "scan_id": job["scan_id"], "patient_id": job["patient_id"], "split": "",
+                            "z": float(crop[0]), "y": float(crop[1]), "x": float(crop[2]), "r_mm": d / 2.0,
+                            "diameter_mm": d, "world_x": float(world[0]), "world_y": float(world[1]),
+                            "world_z": float(world[2]), "n_readers": int(cl["n_readers"]),
+                            "nodule_key": cl["nodule_key"], "reason": cl["status"]})
+    return targets, ignored
+
+
+def process_lidc_scan(job: dict) -> dict:
+    """Một scan LIDC: nhãn từ SEG (đồng thuận `≥ 50%`, `≥ 3` bác sĩ → dương, `1–2` → bỏ qua) + thể tích:
+    tái dùng `<reuse_dir>/<series_uid>.npz` nếu có (không ghi bản sao), ngược lại đọc DICOM bằng hàm đã đóng băng của
+    `preprocess_lidc` (kiểm hình học SEG ↔ CT kể cả `P1-BUG2`), loại scan lát không đều, rồi `preprocess_ct_3d`."""
+    from src.data.ct_utils import StageError
+    from src.data.preprocess_lidc import lidc_reader_slices, read_ct_series, read_seg_frames
+
+    t0 = time.time()
+    raw, out_dir = Path(job["raw_dir"]), Path(job["out_dir"])
+    segs = {r["seg_rel_path"]: read_seg_frames(raw / r["seg_rel_path"]) for r in job["seg_rows"]}
+    clusters = seg_world_clusters(job["seg_rows"], segs, job["ct_iop"], job["ct_pixel_spacing"], job["clevel"],
+                                  job["min_readers"])
+    has_target = any(c["status"] == "target" for c in clusters)
+    meta: dict[str, Any] = {"dataset": "lidc", "scan_id": job["scan_id"], "patient_id": job["patient_id"],
+                            "series_uid": job["series_uid"],
+                            "clusters": [{k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in c.items()}
+                                         for c in clusters]}
+    reuse = job.get("reuse_npz")
+    if reuse:
+        reuse = Path(reuse)
+        with np.load(reuse) as z:
+            geom = c3.Geometry3D.from_npz(z)
+            vol_u8 = z["vol_u8"] if has_target else None
+            fallback = bool(z["lung_crop_fallback"]) if "lung_crop_fallback" in z.files else False
+        if tuple(geom.orig_shape_zyx[1:]) != (int(job["rows"]), int(job["cols"])):
+            raise StageError("reuse_mismatch", f"lưới .npz {geom.orig_shape_zyx} khác DICOM {job['rows']}×{job['cols']}")
+        src_meta = Path(job["reuse_meta"])
+        src_scan = json.loads(src_meta.read_text(encoding="utf-8")).get("scan", {}) if src_meta.is_file() else {}
+        targets, ignored = _lidc_label_rows(job, clusters, geom, vol_u8, None)
+        scan = {**scan_fields(job["scan_id"], geom, reuse, out_dir, reused=True),
+                "orientation_in": src_scan.get("orientation_in", ""), "lung_crop_fallback": fallback,
+                "air_liters": src_scan.get("air_liters", float("nan")), "seconds": round(time.time() - t0, 2)}
+        meta.update(targets=targets, ignored=ignored, scan=scan)
+        from src.data.ct_utils import save_json_atomic
+
+        save_json_atomic(out_dir / META_DIR / f"{job['scan_id']}.json", meta)
+        return meta
+    ct = read_ct_series(raw / job["ct_rel_dir"])
+    ok, dev = c3.slice_uniformity(ct.z_pos, float(job["nonuniform_rel_tol"]))
+    if not ok:
+        raise StageError("nonuniform_slices", f"lát không đều: lệch tối đa {dev:.3f} mm so với Δz trung vị "
+                                              f"{float(np.median(np.diff(ct.z_pos))):.3f} mm")
+    for seg in segs.values():   # kiểm hình học SEG ↔ CT bằng hàm đã đóng băng (kích thước, PixelSpacing, IOP, góc lát)
+        lidc_reader_slices(seg, ct)
+    img = c3.ct_volume_to_sitk(ct.vol_zyx, ct.spacing_zyx, ct.z_pos, ct.ipp_xy, ct.iop)
+    del ct
+    pre = c3.preprocess_ct_3d(img, **job["geom_kwargs"])
+    can, _ = c3.canonicalize_lps(img)
+    targets, ignored = _lidc_label_rows(job, clusters, pre.geometry, pre.vol_u8, can)
+    meta.update(targets=targets, ignored=ignored, scan={"seconds": round(time.time() - t0, 2)})
+    return save_scan(out_dir, job["scan_id"], pre, meta)
+
+
+# ---------------------------------------------------------------------------
 # Chia tập (Z2) & kiểm tra rò rỉ
 # ---------------------------------------------------------------------------
 def _patient_of(patch_id: str) -> str:
@@ -273,33 +455,41 @@ def split_series(split: dict, patches_csv: str | Path | None) -> dict[str, set[s
     return {k: {m[p] for p in split.get(k, []) if p in m} for k in SPLITS}
 
 
-def build_detect_splits(scans: pd.DataFrame, luna_split: dict, lidc_split: dict | None, seed: int = 42) -> dict:
+def build_detect_splits(scans: pd.DataFrame, luna_split: dict, lidc_split: dict | None, seed: int = 42,
+                        primary: str = "luna16") -> dict:
     """Split của Detector theo `patient_id` (Z2). `scans` cần cột `series_uid`, `patient_id`, `n_annotations`.
 
-    Thứ tự ưu tiên: (1) BN `val`/`test` của `luna16.json` giữ nguyên; (2) BN `train` của `luna16.json` → `train`, trừ BN
-    thuộc `val`/`test` của `lidc.json` (đưa sang đúng tập đó); (3) BN `val`/`test` của `lidc.json` còn lại → giữ nguyên;
-    (4) phần còn lại (scan âm tính / BN ngoài Phase 5) chia ngẫu nhiên seed `seed` theo tỷ lệ BN của `luna16.json`.
+    `primary` = bộ dữ liệu của Detector (`luna16` → `detect_luna16.json`, `lidc` → `detect_lidc.json`), `guard` = bộ còn
+    lại. Thứ tự ưu tiên: (1) BN `val`/`test` của split Phase 5 của `primary` giữ nguyên; (2) BN `train` của `primary` →
+    `train`, trừ BN thuộc `val`/`test` của `guard` (đưa sang đúng tập đó); (3) BN `val`/`test` của `guard` còn lại → giữ
+    nguyên; (4) phần còn lại (scan âm tính / BN ngoài Phase 5) chia ngẫu nhiên seed `seed` theo tỷ lệ BN của `primary`.
+    Như vậy 100% BN `val`/`test` của cả `luna16.json` lẫn `lidc.json` nằm ngoài `train`.
     """
-    luna = split_patients(luna_split)
-    lidc = split_patients(lidc_split) if lidc_split else {k: set() for k in SPLITS}
+    if primary not in ("luna16", "lidc"):
+        raise ValueError(f"primary phải là luna16 | lidc, nhận {primary!r}")
+    empty = {k: set() for k in SPLITS}
+    luna = split_patients(luna_split) if luna_split else empty
+    lidc = split_patients(lidc_split) if lidc_split else empty
+    prim, guard = (luna, lidc) if primary == "luna16" else (lidc, luna)
+    gname = "lidc" if primary == "luna16" else "luna16"
     patients = sorted(set(scans["patient_id"].astype(str)))
     reason: dict[str, str] = {}
     assign: dict[str, str] = {}
     for p in patients:
-        if p in luna["val"] or p in luna["test"]:
-            s = "val" if p in luna["val"] else "test"
-            assign[p], reason[p] = s, f"luna16_{s}"
-        elif p in luna["train"]:
-            if p in lidc["val"] or p in lidc["test"]:
-                s = "val" if p in lidc["val"] else "test"
-                assign[p], reason[p] = s, f"lidc_{s}_guard"
+        if p in prim["val"] or p in prim["test"]:
+            s = "val" if p in prim["val"] else "test"
+            assign[p], reason[p] = s, f"{primary}_{s}"
+        elif p in prim["train"]:
+            if p in guard["val"] or p in guard["test"]:
+                s = "val" if p in guard["val"] else "test"
+                assign[p], reason[p] = s, f"{gname}_{s}_guard"
             else:
-                assign[p], reason[p] = "train", "luna16_train"
-        elif p in lidc["val"] or p in lidc["test"]:
-            s = "val" if p in lidc["val"] else "test"
-            assign[p], reason[p] = s, f"lidc_{s}"
+                assign[p], reason[p] = "train", f"{primary}_train"
+        elif p in guard["val"] or p in guard["test"]:
+            s = "val" if p in guard["val"] else "test"
+            assign[p], reason[p] = s, f"{gname}_{s}"
     rest = [p for p in patients if p not in assign]
-    n_ref = {k: len(luna[k]) for k in SPLITS}
+    n_ref = {k: len(prim[k]) for k in SPLITS}
     tot = max(sum(n_ref.values()), 1)
     rng = np.random.default_rng(int(seed))
     order = list(rng.permutation(len(rest)))
@@ -321,7 +511,7 @@ def build_detect_splits(scans: pd.DataFrame, luna_split: dict, lidc_split: dict 
     patients_by = {k: sorted(p for p, s in assign.items() if s == k) for k in SPLITS}
     reasons = {r: int(sum(1 for v in reason.values() if v == r)) for r in sorted(set(reason.values()))}
     return {**out, "patients": patients_by, "assignment": dict(sorted(reason.items())), "stats": stats,
-            "assignment_counts": reasons, "seed": int(seed)}
+            "assignment_counts": reasons, "seed": int(seed), "primary": primary}
 
 
 def content_sha256(split: dict) -> str:
@@ -401,8 +591,9 @@ def merge_outputs(out_dir: str | Path, scan_ids: list[str], split_of: dict[str, 
             continue
         meta = json.loads(mp.read_text(encoding="utf-8"))
         split = split_of.get(sid, "")
+        scan = {"npz_rel_path": f"{sid}.npz", "reused": False, **meta["scan"]}   # meta cũ (trước nhánh lidc)
         scans.append({"dataset": meta["dataset"], "patient_id": meta["patient_id"], "split": split,
-                      "n_targets": len(meta["targets"]), "n_ignored": len(meta["ignored"]), **meta["scan"]})
+                      "n_targets": len(meta["targets"]), "n_ignored": len(meta["ignored"]), **scan})
         targets += [{**t, "split": split} for t in meta["targets"]]
         ignored += [{**t, "split": split} for t in meta["ignored"]]
     frames = {"scans": pd.DataFrame(scans, columns=SCAN_COLUMNS),
@@ -416,16 +607,26 @@ def merge_outputs(out_dir: str | Path, scan_ids: list[str], split_of: dict[str, 
     return frames
 
 
+NONUNIFORM_STAGE = "nonuniform_slices"
+
+
 def run_checks(frames: dict[str, pd.DataFrame], errors: pd.DataFrame, expected: dict[str, int], leakage: dict,
                min_margin_mm: float, tol_mm: float) -> dict[str, Any]:
-    """4 kiểm tra bắt buộc §15.1 (mỗi mục có `ok`)."""
+    """4 kiểm tra bắt buộc §15.1 (mỗi mục có `ok`). Scan lát không đều (`errors.csv` bước `nonuniform_slices`, chỉ nhánh
+    `lidc`) được ghi rõ và không tính là lỗi: kiểm tra 1 đạt khi `n_scans + n_skipped_nonuniform = expected_scans`
+    (`expected_targets` đã trừ nốt của các scan đó) và không còn lỗi nào khác."""
     sc, tg = frames["scans"], frames["targets"]
+    stage = errors["stage"].astype(str) if len(errors) and "stage" in errors.columns else pd.Series(dtype=str)
+    nonu = errors[stage == NONUNIFORM_STAGE] if len(stage) else errors
     c1 = {"n_scans": int(len(sc)), "expected_scans": int(expected["scans"]), "n_targets": int(len(tg)),
-          "expected_targets": int(expected["targets"]), "n_errors": int(len(errors)),
+          "expected_targets": int(expected["targets"]), "n_errors": int(len(errors) - len(nonu)),
+          "n_skipped_nonuniform": int(len(nonu)),
+          "skipped_nonuniform": nonu.to_dict("records") if len(nonu) else [],
+          "n_reused_npz": int(sc["reused"].astype(str).str.lower().eq("true").sum()) if len(sc) else 0,
           "n_lung_crop_fallback": int(sc["lung_crop_fallback"].astype(bool).sum()) if len(sc) else 0,
           "fallback_scans": sc.loc[sc["lung_crop_fallback"].astype(bool), "scan_id"].tolist() if len(sc) else []}
-    c1["ok"] = (c1["n_scans"] == c1["expected_scans"] and c1["n_targets"] == c1["expected_targets"]
-                and c1["n_errors"] == 0)
+    c1["ok"] = (c1["n_scans"] + c1["n_skipped_nonuniform"] == c1["expected_scans"]
+                and c1["n_targets"] == c1["expected_targets"] and c1["n_errors"] == 0)
     bad = tg[~tg["margin_ok"].astype(bool)] if len(tg) else tg
     slack = (tg["dist_box_mm"] - tg["r_mm"]) if len(tg) else pd.Series(dtype=float)
     slack_all = (tg["dist_box_all_mm"] - tg["r_mm"]) if len(tg) else pd.Series(dtype=float)
@@ -467,6 +668,9 @@ def pick_qc_targets(targets: pd.DataFrame, scans: pd.DataFrame, n: int = 12) -> 
     add([(t["dist_box_mm"] - t["r_mm"]).idxmin()])
     fb = set(scans.loc[scans["lung_crop_fallback"].astype(bool), "scan_id"])
     add(t.index[t["scan_id"].isin(fb)][:1])
+    if "spacing_z" in scans.columns:     # ca lát dày > 2,5 mm (nhánh lidc)
+        thick = set(scans.loc[pd.to_numeric(scans["spacing_z"], errors="coerce") > THICK_SLICE_MM, "scan_id"])
+        add(t.index[t["scan_id"].isin(thick)][:2])
     order = t.sort_values(["r_mm", "scan_id"]).index.to_numpy()
     add(order[np.linspace(0, len(order) - 1, num=min(n, len(order))).round().astype(int)])
     return picks
@@ -487,9 +691,12 @@ def save_qc_figures(out_dir: str | Path, frames: dict[str, pd.DataFrame], qc_dir
     tg, sc, ig = frames["targets"].reset_index(drop=True), frames["scans"], frames["ignored"]
     paths = []
     rows = []
+    rel = {str(s): out_dir / r for s, r in zip(sc["scan_id"], sc["npz_rel_path"]) if isinstance(r, str) and r} \
+        if "npz_rel_path" in sc.columns else {}
     for i in pick_qc_targets(tg, sc, n):
         t = tg.loc[i]
-        vol = np.load(out_dir / f"{t['scan_id']}.npz")["vol_u8"]
+        with np.load(c3.resolve_npz(out_dir, t["scan_id"], rel)) as z:
+            vol = z["vol_u8"]
         c = np.clip(np.rint([t["z"], t["y"], t["x"]]).astype(int), 0, np.asarray(vol.shape) - 1)
         same = tg[tg["scan_id"] == t["scan_id"]]
         ign = ig[ig["scan_id"] == t["scan_id"]] if len(ig) else ig
@@ -509,10 +716,12 @@ def save_qc_figures(out_dir: str | Path, frames: dict[str, pd.DataFrame], qc_dir
             ax.set_title(name, fontsize=10)
             ax.set_xticks([])
             ax.set_yticks([])
-        orient = sc.loc[sc["scan_id"] == t["scan_id"], "orientation_in"]
+        srow = sc.loc[sc["scan_id"] == t["scan_id"]]
+        orient = srow["orientation_in"].iloc[0] if len(srow) else "?"
+        sz = float(srow["spacing_z"].iloc[0]) if len(srow) else float("nan")
         fig.suptitle(f"{dataset} {t['scan_id'][-24:]} | nốt {int(t['nodule_idx'])}: d = {2 * t['r_mm']:.1f} mm, "
                      f"lề hộp {t['dist_box_mm'] - t['r_mm']:.1f} mm, mô mềm vỏ {t['shell_soft_frac']:.2f}, "
-                     f"hướng gốc {orient.iloc[0] if len(orient) else '?'}", fontsize=10)
+                     f"hướng gốc {orient}, lát {sz:.2f} mm", fontsize=10)
         fig.tight_layout()
         p = qc_dir / f"{dataset}_{str(t['scan_id'])[-20:]}_n{int(t['nodule_idx'])}.png"
         fig.savefig(p, dpi=90)
@@ -520,13 +729,15 @@ def save_qc_figures(out_dir: str | Path, frames: dict[str, pd.DataFrame], qc_dir
         paths.append(p)
         rows.append({"png": p.name, "scan_id": t["scan_id"], "nodule_idx": int(t["nodule_idx"]),
                      "diameter_mm": round(2 * float(t["r_mm"]), 3), "slack_mm": round(float(t["dist_box_mm"] - t["r_mm"]), 3),
-                     "shell_soft_frac": t["shell_soft_frac"]})
+                     "shell_soft_frac": t["shell_soft_frac"], "spacing_z": sz, "orientation_in": orient})
     if rows:
         pd.DataFrame(rows).to_csv(qc_dir / f"{dataset}_qc_index.csv", index=False)
     return paths
 
 
-def write_manifest(out_dir: str | Path, split_path: str | Path | None) -> dict[str, Any]:
+def write_manifest(out_dir: str | Path, split_path: str | Path | None, reuse_dir: str | Path | None = None) -> dict[str, Any]:
+    """SHA-256 các `.npz` của chính `out_dir` + 3 CSV. `.npz` tái dùng (nhánh `lidc`) không băm lại: ghi `reused_from` =
+    thư mục nguồn + SHA-256 `manifest.json` của nó (danh sách tệp tái dùng nằm trong `scans.csv::npz_rel_path`)."""
     from src.data.ct_utils import save_json_atomic
 
     out_dir = Path(out_dir)
@@ -536,6 +747,12 @@ def write_manifest(out_dir: str | Path, split_path: str | Path | None) -> dict[s
             files[name] = sha256_file(out_dir / name)
     man = {"created": dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), "preproc_version": c3.PREPROC_VERSION,
            "files": files}
+    if reuse_dir is not None:
+        rm = Path(reuse_dir) / "manifest.json"
+        sc = out_dir / "scans.csv"
+        n_reused = int(pd.read_csv(sc)["reused"].astype(str).str.lower().eq("true").sum()) if sc.is_file() else 0
+        man["reused_from"] = {"dir": Path(reuse_dir).as_posix(), "n_reused": n_reused,
+                              "manifest_sha256": sha256_file(rm) if rm.is_file() else None}
     if split_path is not None and Path(split_path).is_file():
         js = json.loads(Path(split_path).read_text(encoding="utf-8"))
         man["split"] = {"path": Path(split_path).as_posix(), "sha256": sha256_file(split_path),
@@ -556,13 +773,17 @@ def verify_manifest(out_dir: str | Path) -> list[str]:
 # ---------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Tiền xử lý thể tích 3D cho Detector SCPM-Net (SPECS §15.1)")
-    p.add_argument("--dataset", required=True, choices=list(DATASETS), help="luna16 (888 scan) | nsclc (66 ca)")
-    p.add_argument("--raw-dir", required=True, help="Thư mục dữ liệu thô (LUNA16 gốc / data/NSCLC-Radiogenomics)")
+    p.add_argument("--dataset", required=True, choices=list(DATASETS),
+                   help="luna16 (888 scan) | lidc (1.018 scan, tái dùng .npz LUNA16) | nsclc (66 ca)")
+    p.add_argument("--raw-dir", required=True,
+                   help="Thư mục dữ liệu thô (LUNA16 gốc / LIDC-IDRI gốc / data/NSCLC-Radiogenomics)")
     p.add_argument("--out-dir", default=None, help="Mặc định data/detect_3d/<dataset>")
     p.add_argument("--splits", default=None, help="Tệp split Detector (mặc định data/splits/detect_<dataset>.json)")
     p.add_argument("--config", default=DEFAULT_CONFIG, help=f"Config tiền xử lý (mặc định {DEFAULT_CONFIG})")
     p.add_argument("--workers", type=int, default=2, help="Số tiến trình song song (mặc định 2, HDD)")
     p.add_argument("--limit", type=int, default=None, help="Chỉ xử lý N scan đầu (ưu tiên scan dương tính) để gỡ lỗi")
+    p.add_argument("--reuse-dir", default=None,
+                   help="Chỉ --dataset lidc: thư mục .npz LUNA16 để tái dùng (mặc định lidc.reuse_luna16_dir của config)")
     return p
 
 
@@ -587,6 +808,56 @@ def build_luna_jobs(raw_dir: Path, cfg: dict, out_dir: Path, gk: dict) -> tuple[
     return jobs, index, int(len(ann))
 
 
+def build_lidc_jobs(raw_dir: Path, cfg: dict, out_dir: Path, gk: dict,
+                    reuse_dir: Path | None) -> tuple[list[dict], pd.DataFrame, dict[str, Any]]:
+    """1.018 scan của `ct_scans.csv` + SEG hợp lệ của `seg_index.csv` (loại `label_anomaly`, P1-BUG1). Scan có
+    `<reuse_dir>/<series_uid>.npz` → tái dùng; còn lại → đọc DICOM. Thứ tự: scan dương tính trước, xen kẽ tái dùng /
+    đọc mới (để `--limit 2` chạy qua cả hai đường), rồi scan âm tính."""
+    lc = cfg["lidc"]
+    ct = pd.read_csv(lc["ct_scans_csv"], dtype={"patient_id": str, "series_uid": str, "ct_rel_dir": str, "iop": str})
+    seg = pd.read_csv(lc["seg_index_csv"], dtype={"patient_id": str, "ref_series_uid": str, "seg_rel_path": str,
+                                                  "nodule_key": str})
+    anomaly = seg["label_anomaly"].astype(str).str.lower().eq("true")
+    info: dict[str, Any] = {"n_seg_files": int(len(seg)), "n_label_anomaly": int(anomaly.sum())}
+    if bool(lc.get("exclude_label_anomaly", True)):
+        seg = seg[~anomaly]
+    min_readers = int(lc["min_readers"])
+    by_scan = {uid: g[["seg_rel_path", "nodule_key", "nodule_num"]].to_dict("records")
+               for uid, g in seg.groupby("ref_series_uid")}
+    readers = seg.groupby(["ref_series_uid", "nodule_key"]).size()
+    n_pos = (readers >= min_readers).groupby(level=0).sum()
+    n_ign = (readers < min_readers).groupby(level=0).sum()
+    index = ct.assign(n_annotations=ct["series_uid"].map(n_pos).fillna(0).astype(int),
+                      n_ignored_expected=ct["series_uid"].map(n_ign).fillna(0).astype(int))
+    info.update(n_seg_used=int(len(seg)), n_clusters=int(len(readers)),
+                n_target_clusters=int((readers >= min_readers).sum()), n_ignored_clusters=int((readers < min_readers).sum()))
+    jobs_reuse, jobs_new, jobs_neg = [], [], []
+    for r in index.sort_values(["n_annotations", "series_uid"], ascending=[False, True]).to_dict("records"):
+        sid = str(r["series_uid"])
+        npz = reuse_dir / f"{sid}.npz" if reuse_dir is not None else None
+        reuse = npz is not None and npz.is_file()
+        job = {"series_uid": sid, "scan_id": sid, "patient_id": str(r["patient_id"]), "ct_rel_dir": str(r["ct_rel_dir"]),
+               "seg_rows": by_scan.get(sid, []), "ct_iop": parse_iop(r["iop"]).tolist(),
+               "ct_pixel_spacing": (float(r["pixel_spacing_y"]), float(r["pixel_spacing_x"])),
+               "rows": int(r["rows"]), "cols": int(r["cols"]), "in_luna16": str(r.get("in_luna16")).lower() == "true",
+               "reuse_npz": str(npz) if reuse else None,
+               "reuse_meta": str(reuse_dir / META_DIR / f"{sid}.json") if reuse else None,
+               "n_annotations": int(r["n_annotations"]), "raw_dir": str(raw_dir), "out_dir": str(out_dir),
+               "done_marker": str(out_dir / META_DIR / f"{sid}.json"), "geom_kwargs": gk,
+               "clevel": float(lc["clevel"]), "min_readers": min_readers,
+               "nonuniform_rel_tol": float(lc["nonuniform_rel_tol"]),
+               "min_margin_mm": float(cfg["checks"]["min_box_margin_mm"])}
+        (jobs_neg if not r["n_annotations"] else jobs_reuse if reuse else jobs_new).append(job)
+    jobs_new.sort(key=lambda j: j["in_luna16"])   # ổn định: scan ngoài LUNA16 (lát dày, ~130 scan) trước
+    pos = [j for pair in zip(jobs_reuse, jobs_new) for j in pair]
+    k = min(len(jobs_reuse), len(jobs_new))
+    pos += jobs_reuse[k:] + jobs_new[k:]
+    jobs = pos + jobs_neg
+    info.update(n_scans=len(jobs), n_reuse_available=sum(1 for j in jobs if j["reuse_npz"]),
+                n_in_luna16=sum(1 for j in jobs if j["in_luna16"]))
+    return jobs, index, info
+
+
 def build_nsclc_jobs(raw_dir: Path, cfg: dict, out_dir: Path, gk: dict) -> tuple[list[dict], pd.DataFrame]:
     from src.data.preprocess_nsclc import load_selected
 
@@ -596,6 +867,21 @@ def build_nsclc_jobs(raw_dir: Path, cfg: dict, out_dir: Path, gk: dict) -> tuple
              "done_marker": str(out_dir / META_DIR / f"{r['patient_id']}.json"), "geom_kwargs": gk,
              "min_margin_mm": float(cfg["checks"]["min_box_margin_mm"])} for r in selected.to_dict("records")]
     return jobs, selected
+
+
+def lidc_expected_adjustment(out_dir: Path, jobs: list[dict], errors: pd.DataFrame) -> int:
+    """Số nốt dương kỳ vọng phải trừ: nốt của scan bị loại vì lát không đều + cụm `≥ 3` bác sĩ có đồng thuận rỗng
+    (chuyển sang `ignored`, `reason = empty_consensus`)."""
+    n = 0
+    if len(errors) and "stage" in errors.columns:
+        skipped = set(errors.loc[errors["stage"].astype(str) == NONUNIFORM_STAGE, "series_uid"].astype(str))
+        n += sum(j["n_annotations"] for j in jobs if j["series_uid"] in skipped)
+    for j in jobs:
+        mp = out_dir / META_DIR / f"{j['scan_id']}.json"
+        if mp.is_file():
+            meta = json.loads(mp.read_text(encoding="utf-8"))
+            n += sum(1 for c in meta.get("clusters", []) if c.get("status") == "empty_consensus")
+    return n
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -611,7 +897,26 @@ def main(argv: list[str] | None = None) -> int:
     gk = geometry_kwargs(cfg)
     heldout = load_heldout_sources(cfg)
     sources = {k: {"path": v["path"], "sha256": v["sha256"]} for k, v in heldout.items()}
-    if args.dataset == "luna16":
+    reuse_dir = None
+    lidc_info: dict[str, Any] = {}
+    if args.reuse_dir and args.dataset != "lidc":
+        raise SystemExit("--reuse-dir chỉ dùng với --dataset lidc")
+    if args.dataset == "lidc":
+        reuse_dir = Path(args.reuse_dir or cfg["lidc"]["reuse_luna16_dir"])
+        if reuse_dir.resolve() == out_dir.resolve():
+            raise SystemExit("--reuse-dir phải khác --out-dir (không ghi đè .npz LUNA16)")
+        jobs, index, lidc_info = build_lidc_jobs(raw_dir, cfg, out_dir, gk, reuse_dir)
+        for name in ("luna16", "lidc"):
+            if name not in heldout:
+                raise FileNotFoundError(f"thiếu {cfg['splits'][name + '_json']} (split Phase 5 cần để khóa val/test, Z2)")
+        luna_js = json.loads(Path(cfg["splits"]["luna16_json"]).read_text(encoding="utf-8"))
+        lidc_js = json.loads(Path(cfg["splits"]["lidc_json"]).read_text(encoding="utf-8"))
+        split = build_detect_splits(index, luna_js, lidc_js, int(cfg["splits"]["seed"]), primary="lidc")
+        note = ("Z2: khóa 100% BN val/test của lidc.json; BN train của lidc.json thuộc val/test của luna16.json → "
+                "đúng tập đó; BN val/test còn lại của luna16.json giữ nguyên; phần còn lại chia theo patient_id")
+        expected = {"scans": int(cfg["lidc"]["expected_scans"]), "targets": int(index["n_annotations"].sum())}
+        series_of = dict(zip(index["series_uid"].astype(str), index["patient_id"].astype(str)))
+    elif args.dataset == "luna16":
         jobs, index, n_ann = build_luna_jobs(raw_dir, cfg, out_dir, gk)
         if "luna16" not in heldout:
             raise FileNotFoundError(f"thiếu {cfg['splits']['luna16_json']} (split Phase 5 cần để khóa val/test, Z2)")
@@ -633,7 +938,7 @@ def main(argv: list[str] | None = None) -> int:
         expected = {"scans": int(cfg["nsclc"]["expected_cases"]), "targets": int(cfg["nsclc"]["expected_cases"])}
         series_of = dict(zip(selected["ref_ct_uid"].astype(str), selected["patient_id"].astype(str)))
     split_payload = write_split_file(split_path, split, args.dataset, sources, note)
-    if args.dataset == "luna16":
+    if args.dataset in ("luna16", "lidc"):
         leakage = leakage_report(split_payload, series_of, heldout)
     else:
         from src.data.preprocess_nsclc import find_ct_index, independence_check
@@ -644,19 +949,22 @@ def main(argv: list[str] | None = None) -> int:
         jobs = jobs[: int(args.limit)]
     print(f"[preprocess_3d] {args.dataset}: {len(jobs)} scan → {out_dir} | split {split_path} "
           f"({', '.join(f'{k}={len(split_payload[k])}' for k in SPLITS)})", flush=True)
-    fn = process_luna16_scan if args.dataset == "luna16" else process_nsclc_case
+    fn = {"luna16": process_luna16_scan, "lidc": process_lidc_scan, "nsclc": process_nsclc_case}[args.dataset]
     run = run_parallel(fn, jobs, int(args.workers), out_dir / "errors.csv", desc=f"preprocess_3d {args.dataset}")
     split_of = {sid: k for k in SPLITS for sid in split_payload[k]}     # scan_id → split
     frames = merge_outputs(out_dir, [j["scan_id"] for j in jobs], split_of)
     err_p = out_dir / "errors.csv"
     errors = pd.read_csv(err_p) if err_p.is_file() and err_p.stat().st_size else pd.DataFrame()
     if args.limit:   # chạy gỡ lỗi: kỳ vọng theo đúng các scan đã chọn
-        n_t = sum(len(j["annotations"]) for j in jobs) if args.dataset == "luna16" else len(jobs)
+        n_t = (sum(len(j["annotations"]) for j in jobs) if args.dataset == "luna16"
+               else sum(j["n_annotations"] for j in jobs) if args.dataset == "lidc" else len(jobs))
         expected = {"scans": len(jobs), "targets": int(n_t)}
+    if args.dataset == "lidc":
+        expected["targets"] -= lidc_expected_adjustment(out_dir, jobs, errors)
     checks = run_checks(frames, errors, expected, leakage, float(cfg["checks"]["min_box_margin_mm"]),
                         float(cfg["checks"]["roundtrip_tol_mm"]))
     qc = save_qc_figures(out_dir, frames, cfg["qc"]["dir"], args.dataset, int(cfg["qc"]["n_cases"]))
-    man = write_manifest(out_dir, split_path)
+    man = write_manifest(out_dir, split_path, reuse_dir)
     summary = {
         "dataset": args.dataset, "created": dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
         "raw_dir": raw_dir.as_posix(), "out_dir": out_dir.as_posix(), "config": Path(args.config).as_posix(),
@@ -665,6 +973,12 @@ def main(argv: list[str] | None = None) -> int:
         "split": {"path": split_path.as_posix(), "content_sha256": split_payload["content_sha256"],
                   "stats": split_payload.get("stats"), "assignment_counts": split_payload.get("assignment_counts")},
         "checks": checks, "qc_figures": [p.as_posix() for p in qc], "n_manifest_files": len(man["files"]),
+        "n_skipped_nonuniform": checks["1_counts_errors"]["n_skipped_nonuniform"],
+        "lidc": ({**lidc_info, "reuse_dir": reuse_dir.as_posix(),
+                  "n_reused": checks["1_counts_errors"]["n_reused_npz"],
+                  "n_new_npz": int(len(frames["scans"]) - checks["1_counts_errors"]["n_reused_npz"]),
+                  "n_empty_consensus": int((frames["ignored"]["reason"] == "empty_consensus").sum())}
+                 if args.dataset == "lidc" else None),
         "seconds": round(time.time() - t0, 1),
     }
     save_json_atomic(out_dir / "preprocess_3d_summary.json", summary)

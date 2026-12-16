@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -409,3 +410,89 @@ def image_edge_faces(crop_zyx, resampled_shape_zyx) -> list[bool]:
     z0, z1, y0, y1, x0, x1 = (int(v) for v in crop_zyx)
     nz, ny, nx = (int(v) for v in resampled_shape_zyx)
     return [z0 == 0, z1 == nz, y0 == 0, y1 == ny, x0 == 0, x1 == nx]
+
+
+# ---------------------------------------------------------------------------
+# CT DICOM (lưới `preprocess_lidc.CTVolume`) → SimpleITK, và đường vào chung `preprocess_ct_3d`
+# ---------------------------------------------------------------------------
+def dicom_geometry(spacing_zyx, z_pos, ipp_xy, iop) -> tuple[tuple, tuple, tuple]:
+    """`(spacing_xyz, origin_xyz, direction)` ITK của lưới CT DICOM (lát sắp theo z tăng dần): origin = IPP lát đầu,
+    direction = `[cosin hàng, cosin cột, hướng chồng lát]`, spacing z = khoảng cách IPP đầu–cuối / (N − 1)."""
+    iop = np.asarray(iop, np.float64)
+    row, col = iop[:3], iop[3:]
+    first = np.array([ipp_xy[0][0], ipp_xy[0][1], z_pos[0]], np.float64)
+    if len(z_pos) > 1:
+        last = np.array([ipp_xy[-1][0], ipp_xy[-1][1], z_pos[-1]], np.float64)
+        normal = (last - first) / np.linalg.norm(last - first)
+        sz = float(np.linalg.norm(last - first)) / (len(z_pos) - 1)
+    else:
+        normal, sz = np.cross(row, col), float(spacing_zyx[0])
+    spacing = (float(spacing_zyx[2]), float(spacing_zyx[1]), sz)
+    return spacing, tuple(float(v) for v in first), tuple(float(v) for v in np.stack([row, col, normal], axis=1).ravel())
+
+
+def dicom_index_to_world(zyx, spacing_xyz, origin_xyz, direction) -> np.ndarray:
+    """Chỉ số liên tục `(z, y, x)` trên lưới DICOM → tọa độ thế giới `(x, y, z)` mm (công thức ITK `O + D·(S ⊙ i)`)."""
+    p = np.asarray(zyx, np.float64)
+    idx = p.reshape(-1, 3)[:, ::-1]
+    D = np.asarray(direction, np.float64).reshape(3, 3)
+    w = np.asarray(origin_xyz, np.float64) + (idx * np.asarray(spacing_xyz, np.float64)) @ D.T
+    return w.reshape(p.shape)
+
+
+def ct_volume_to_sitk(vol_zyx: np.ndarray, spacing_zyx, z_pos, ipp_xy, iop) -> sitk.Image:
+    """Dựng ảnh SimpleITK từ `preprocess_lidc.CTVolume` theo `dicom_geometry` (giả định lát đều — kiểm tra trước)."""
+    img = sitk.GetImageFromArray(np.ascontiguousarray(vol_zyx))
+    spacing, origin, direction = dicom_geometry(spacing_zyx, z_pos, ipp_xy, iop)
+    img.SetSpacing(spacing)
+    img.SetOrigin(origin)
+    img.SetDirection(direction)
+    return img
+
+
+def slice_uniformity(z_pos, rel_tol: float = 0.1) -> tuple[bool, float]:
+    """Lát có đều không: `max |Δz − median(Δz)| ≤ rel_tol · median(Δz)`; trả `(ok, độ lệch tối đa mm)`."""
+    dz = np.diff(np.asarray(z_pos, np.float64))
+    if len(dz) == 0:
+        return True, 0.0
+    dev = float(np.abs(dz - np.median(dz)).max())
+    return bool(dev <= float(rel_tol) * float(np.median(dz))), dev
+
+
+def preprocess_ct_3d(ct: Any, **kwargs) -> Preprocessed3D:
+    """Đường vào chung của §15.1 cho một CT: nhận `SimpleITK.Image` (LUNA16 `.mhd`, app) hoặc đối tượng kiểu
+    `preprocess_lidc.CTVolume` (có `vol_zyx`, `spacing_zyx`, `z_pos`, `ipp_xy`, `iop` — LIDC / NSCLC DICOM)."""
+    if not isinstance(ct, sitk.Image):
+        ct = ct_volume_to_sitk(ct.vol_zyx, ct.spacing_zyx, ct.z_pos, ct.ipp_xy, ct.iop)
+    return preprocess_sitk_image(ct, **kwargs)
+
+
+# ---------------------------------------------------------------------------
+# Định vị `.npz` (tái dùng `.npz` giữa các bộ dữ liệu qua cột `npz_rel_path` của `scans.csv`)
+# ---------------------------------------------------------------------------
+def npz_path_map(data_dir) -> dict[str, Path]:
+    """`{scan_id: đường dẫn .npz}` theo cột `npz_rel_path` của `<data_dir>/scans.csv` (tương đối theo `data_dir`, ví dụ
+    `../luna16/<uid>.npz` khi nhánh `lidc` tái dùng `.npz` của LUNA16). Thiếu tệp / thiếu cột / ô rỗng → không có khóa
+    (người gọi fallback về `<data_dir>/<scan_id>.npz`)."""
+    import pandas as pd
+
+    data_dir = Path(data_dir)
+    p = data_dir / "scans.csv"
+    if not p.is_file():
+        return {}
+    df = pd.read_csv(p, dtype={"scan_id": str, "npz_rel_path": str})
+    if "npz_rel_path" not in df.columns:
+        return {}
+    out = {}
+    for sid, rel in zip(df["scan_id"].astype(str), df["npz_rel_path"]):
+        if isinstance(rel, str) and rel.strip():
+            out[sid] = data_dir / rel.strip()
+    return out
+
+
+def resolve_npz(data_dir, scan_id: str, path_map: dict | None = None) -> Path:
+    """Đường dẫn `.npz` của một scan: ưu tiên `npz_rel_path` (qua `path_map` = `npz_path_map(data_dir)`), fallback
+    `<data_dir>/<scan_id>.npz`."""
+    if path_map is None:
+        path_map = npz_path_map(data_dir)
+    return Path(path_map.get(str(scan_id), Path(data_dir) / f"{scan_id}.npz"))

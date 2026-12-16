@@ -33,6 +33,8 @@ REQUIRED = {
              "n_boot", "boot_seed"),
 }
 
+DET_DATASETS = ("luna16", "lidc")   # tập huấn luyện Detector (nsclc chỉ để chấm ngoại viện)
+
 
 def validate_det_config(cfg: dict) -> dict:
     """Kiểm tra khóa bắt buộc và giá trị hợp lệ; trả lại `cfg` (ValueError/KeyError khi sai)."""
@@ -42,6 +44,8 @@ def validate_det_config(cfg: dict) -> dict:
         miss = [k for k in keys if k not in cfg[sec]]
         if miss:
             raise KeyError(f"config detect thiếu khóa {sec}.{miss}")
+    if str(cfg.get("dataset", "luna16")) not in DET_DATASETS:
+        raise ValueError(f"dataset phải thuộc {DET_DATASETS} (tập huấn luyện Detector), nhận {cfg.get('dataset')!r}")
     m, d, lo, tr = cfg["model"], cfg["data"], cfg["loss"], cfg["train"]
     ch = list(m["channels"])
     if len(ch) != 4 or any(int(c) <= 0 for c in ch):
@@ -121,6 +125,8 @@ def make_det_run_name(config_path: str | Path, base_cfg: dict, final_cfg: dict, 
         old, new = _get(base_cfg, key), _get(final_cfg, key)
         if old != new:
             tokens.append(("amp" if new else "noamp") if tok is None else f"{tok}{_fmt(new)}")
+    # `dataset=...` đã nằm trong đường dẫn run `<out-dir>/<dataset>/` → không tính vào băm `set-<sha6>`
+    set_items = [s for s in (set_items or []) if not str(s).split("=", 1)[0].strip() == "dataset"]
     if set_items:
         digest = hashlib.sha1(json.dumps(sorted(set_items)).encode("utf-8")).hexdigest()[:6]
         tokens.append(f"set-{digest}")
