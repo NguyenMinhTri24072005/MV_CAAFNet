@@ -28,14 +28,13 @@ import platform
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
 from caafseg import _ctutils  # noqa: F401 — đưa gốc repo vào sys.path để import src.*
 from caafseg.bundle import Bundle, load_model
 from caafseg.io import read_volume
-from caafseg.measure import measure
 from caafseg.segment import SegmentError, SegmentOptions, segment
 
 METRICS = ["dice_3d", "iou_3d", "rel_volume_err", "abs_rel_volume_err", "diam_2d_err_mm", "abs_diam_2d_err_mm",
@@ -166,7 +165,7 @@ def render_md(summary: dict, meta: dict) -> str:
     ]
     for label, m in rows:
         lines.append(f"| {label} | " + " | ".join(_fmt(summary[j], m) for j in js) + " |")
-    lines.append(f"| Giây / ca p95 | " + " | ".join(
+    lines.append("| Giây / ca p95 | " + " | ".join(
         f"{summary[j]['seconds_p95']:.2f}" if summary[j]["seconds_p95"] is not None else "—" for j in js) + " |")
     ref = meta.get("phase10")
     lines += ["", "## So với Phase 10 (patch-level, tâm thật)", ""]
@@ -238,7 +237,7 @@ def run_click_eval(raw_dir: str | Path, selected: str | Path | None = None, mode
                        "gt_click_zyx": list(base), **compare_masks(pred, gt, vol.spacing_zyx), "seconds": sec,
                        "flags": ";".join(flags), "error": err}
                 runs.append(rec)
-        dj0 = next((x["dice_3d"] for x in runs if x["patient_id"] == pid and x["jitter_px"] == min(jitter_px)), float("nan"))
+        dj0 = cast(float, next((x["dice_3d"] for x in runs if x["patient_id"] == pid and x["jitter_px"] == min(jitter_px)), float("nan")))
         print(f"[{ci + 1}/{len(sel)}] {pid}: Dice3D(j={min(jitter_px)}) = {dj0 * 100:.1f}%", flush=True)
     if not runs:
         raise RuntimeError(f"không chạy được ca nào: {errors[:3]}")

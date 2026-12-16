@@ -1,0 +1,99 @@
+# Reverse proxy caafseg (SPECS §13.1 chặng A; OPEN_ISSUES Y13). Chặng A chạy HTTP nội bộ: compose chỉ mở cổng trên
+# 127.0.0.1 theo mặc định. TLS tự động thuộc M4 (chặng C); header bảo mật (CSP) và filesystem chỉ đọc thuộc chặng B.
+#
+# Định tuyến: /api/*, /healthz, /readyz → backend (uvicorn 1 tiến trình); còn lại → frontend (Next.js standalone).
+# /metrics KHÔNG mở qua proxy: Prometheus (M2) đọc thẳng backend:8000/metrics trong mạng nội bộ của compose.
+#
+# Timeout khai báo rõ, đổi được qua biến môi trường (compose truyền từ .env):
+#   SEGMENT_TIMEOUT  (mặc định 120s) — POST/GET .../segmentations*: segment AI, lưu chỉnh sửa, nạp mặt nạ rời.
+#   TRANSFER_TIMEOUT (mặc định 300s) — tệp lớn: POST /api/v1/studies (CT hoặc gói), POST /api/v1/studies/import-package,
+#                                      GET .../export-package (gói ~100 MB qua 5 Mbps ≈ 3 phút, Y13).
+#   API_TIMEOUT      (mặc định 60s)  — mọi đường /api khác (lát PNG / HU, thông tin ca, ...).
+# Các giá trị này là thời gian chờ backend trả header SAU khi đã gửi xong thân request (response_header_timeout);
+# thời gian client gửi thân request bị chặn bởi `read_body` = TRANSFER_TIMEOUT. Không đặt `write` timeout ở máy chủ
+# để không cắt giữa chừng một gói lớn đang stream về client.
+#
+# Không buffer: request body và response đều stream (không bật request_buffers / response_buffers; flush_interval -1
+# để gửi ngay từng đoạn gói kết quả). Giới hạn thân request = PROXY_MAX_BODY_MB (= MAX_UPLOAD_MB của backend + 1 MiB
+# phần đầu multipart, khớp BodySizeLimit của backend).
+
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		timeouts {
+			read_header 30s
+			read_body {$TRANSFER_TIMEOUT:300s}
+			idle 2m
+		}
+	}
+}
+
+(backend) {
+	reverse_proxy {$BACKEND_UPSTREAM:backend:8000} {
+		# nối log proxy ↔ log JSON của backend (backend chấp nhận X-Request-ID khớp ^[A-Za-z0-9-]{1,64}$)
+		header_up X-Request-ID {http.request.uuid}
+		flush_interval -1
+		transport http {
+			dial_timeout 5s
+			response_header_timeout {args[0]}
+			# nhỏ hơn --timeout-keep-alive 75 của uvicorn
+			keepalive 60s
+		}
+	}
+}
+
+:{$PROXY_PORT:8080} {
+	log {
+		output stdout
+		format json
+	}
+
+	request_body {
+		max_size {$PROXY_MAX_BODY_MB:1025}MiB
+	}
+
+	@metrics path /metrics /metrics/*
+	@upload {
+		method POST
+		path /api/v1/studies /api/v1/studies/import-package
+	}
+	@export_package {
+		method GET
+		path_regexp ^/api/v1/studies/[^/]+/export-package$
+	}
+	@segmentations path_regexp ^/api/v1/studies/[^/]+/segmentations(/.*)?$
+	@backend path /api/* /healthz /readyz
+
+	# Thứ tự khối handle được giữ nguyên (mọi khối dùng matcher có tên) và chỉ khối khớp đầu tiên chạy.
+	handle @metrics {
+		respond "Not Found" 404
+	}
+	handle @upload {
+		import backend {$TRANSFER_TIMEOUT:300s}
+	}
+	handle @export_package {
+		import backend {$TRANSFER_TIMEOUT:300s}
+	}
+	handle @segmentations {
+		import backend {$SEGMENT_TIMEOUT:120s}
+	}
+	handle @backend {
+		import backend {$API_TIMEOUT:60s}
+	}
+	handle {
+		reverse_proxy {$FRONTEND_UPSTREAM:frontend:3000} {
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 60s
+			}
+		}
+	}
+
+	# 413 do proxy chặn (vượt PROXY_MAX_BODY_MB): trả cùng dạng thân lỗi với backend (SPECS §12.2)
+	handle_errors 413 {
+		header Content-Type "application/json; charset=utf-8"
+		respond `{"error": {"code": "payload_too_large", "message": "dữ liệu tải lên vượt giới hạn dung lượng của máy chủ"}, "request_id": "{http.request.uuid}"}` 413
+	}
+}

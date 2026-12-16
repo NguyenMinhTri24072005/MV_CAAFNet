@@ -1,0 +1,13 @@
+# Context của Dockerfile.backend là GỐC repo (BuildKit đọc tệp <Dockerfile>.dockerignore cạnh Dockerfile).
+# Danh sách CHO PHÉP: chặn mặc định mọi thứ (data/ ~233 GB raw, experiments/, models/ trọng số, .env, .venv, ...),
+# chỉ mở đúng những gì image backend cần (SPECS §12.1, §13.1).
+*
+!app/backend/pyproject.toml
+!app/backend/uv.lock
+!app/backend/caafseg/
+!app/backend/caafseg_api/
+!src/__init__.py
+!src/data/__init__.py
+!src/data/ct_utils.py
+**/__pycache__
+**/*.pyc

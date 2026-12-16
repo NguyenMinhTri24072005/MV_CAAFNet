@@ -139,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[{i}/{len(sel)}] {pid}: LỖI {type(exc).__name__}: {exc}", flush=True)
             continue
         ai = ("không chạy" if bundle is None else f"lỗi AI: {r.ai_error}" if r.ai_error
-              else f"AI {r.ai_volume_mm3:.0f} mm³, Dice 3D {r.dice_3d * 100:.1f}%")
+              else f"AI {r.ai_volume_mm3:.0f} mm³, Dice 3D {(r.dice_3d or 0.0) * 100:.1f}%")
         mb = r.path.stat().st_size / 2**20
         print(f"[{i}/{len(sel)}] {pid}: {r.path.name} ({mb:.1f} MB, {r.n_slices_ct} lát) — GT {r.gt_volume_mm3:.0f} mm³, "
               f"{ai}", flush=True)

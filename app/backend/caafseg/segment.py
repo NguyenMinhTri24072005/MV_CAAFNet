@@ -101,7 +101,7 @@ def _propagate(pr: _Predictor, z0: int, cy: int, cx: int, opts: SegmentOptions) 
         k, n_empty = 1, 0
         while True:
             # khối các lát kế tiếp theo hướng này, trong giới hạn
-            cand = []
+            cand: list[int] = []
             kk = k
             while len(cand) < pr.max_batch:
                 z = z0 + step * kk

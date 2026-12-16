@@ -39,7 +39,7 @@ import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import numpy as np
 import SimpleITK as sitk
@@ -491,7 +491,7 @@ def read_package(zip_path: str | Path, workdir: str | Path, limits: PackageLimit
             if compare_measurements(s.measurements, meas, s.measure_version):
                 warnings.append(f"measurement_mismatch:{s.sid}")
                 flags.append("measurement_mismatch")
-            ave = ai_vs_edited(raw, mask) if raw is not None else s.ai_vs_edited
+            ave = ai_vs_edited(raw, mask) if raw is not None else cast("dict[str, float] | None", s.ai_vs_edited)
             try:
                 rec = SegRecord(sid=s.sid, origin=s.origin, source=s.source, model=s.model,
                                 click_zyx=s.click_zyx, z_range=meas["z_range"] if s.origin != "ai" else s.z_range,

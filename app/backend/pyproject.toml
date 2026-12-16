@@ -37,6 +37,8 @@ dev = [
     "tqdm>=4.66",
     "httpx>=0.27",
     "nibabel>=5.2",
+    "ruff>=0.17.7",
+    "mypy>=2.4.1",
 ]
 
 [build-system]
@@ -53,3 +55,18 @@ testpaths = ["tests"]
 pythonpath = [".", "../.."]
 addopts = "-p no:cacheprovider"
 filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+
+# Lint & kiểm kiểu cho CI (SPECS §13.3): `uv run ruff check .` và `uv run mypy` — phiên bản ghim trong uv.lock.
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+# Khai báo rõ bộ luật (lỗi thật: cú pháp, tên chưa định nghĩa, import thừa…) để kết quả không đổi theo mặc định
+# của phiên bản ruff; không bật isort / pyupgrade để giữ kiểu import xuống dòng hiện có.
+select = ["E4", "E7", "E9", "F"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["caafseg", "caafseg_api"]
+ignore_missing_imports = true

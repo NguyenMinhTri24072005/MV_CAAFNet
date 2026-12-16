@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import gzip
 import hashlib
-import io
 import json
 import stat
 import struct
@@ -134,7 +133,7 @@ def test_nifti_geometry_with_nibabel(tmp_path, package):
 
 
 def test_no_identifying_strings(tmp_path, package):
-    nib = pytest.importorskip("nibabel")
+    pytest.importorskip("nibabel")
     path, _, _ = package
     with zipfile.ZipFile(path) as zf:
         blobs = {n: zf.read(n) for n in zf.namelist()}

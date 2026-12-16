@@ -6,7 +6,6 @@ import io
 import json
 import zipfile
 
-import numpy as np
 
 from conftest import API, sphere_volume, upload, write_ct_nifti, write_dicom_series, zip_dir
 

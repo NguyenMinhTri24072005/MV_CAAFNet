@@ -1,0 +1,85 @@
+# syntax=docker/dockerfile:1.7
+# Image backend caafseg (SPECS §13.1 chặng A): FastAPI + ONNX Runtime CPU, KHÔNG torch, KHÔNG trọng số mô hình.
+#
+#   docker build -f app/deploy/Dockerfile.backend -t caafseg-backend:dev .        # chạy từ GỐC repo (context = repo)
+#
+# Context là gốc repo vì backend import `src.data.ct_utils` (đóng băng, chỉ import — SPECS §12.1): image chỉ chép
+# đúng 3 tệp `src/__init__.py`, `src/data/__init__.py`, `src/data/ct_utils.py`. Danh sách tệp được gửi vào context nằm ở
+# `Dockerfile.backend.dockerignore` (danh sách cho phép: không data/, experiments/, models/, .env).
+# Mô hình nạp lúc chạy từ volume `/models` (chỉ đọc) theo `registry.yaml` (SPECS §11.1, §14): đổi mô hình không
+# cần build lại image.
+
+ARG PYTHON_VERSION=3.12
+ARG UV_VERSION=0.13.12
+
+FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
+
+# ---------------------------------------------------------------- build: cài phụ thuộc đã ghim (uv.lock) vào /opt/venv
+FROM python:${PYTHON_VERSION}-slim AS build
+COPY --from=uv /uv /bin/uv
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/opt/venv
+WORKDIR /src/app/backend
+# Lớp phụ thuộc tách riêng để cache khi chỉ sửa mã
+COPY app/backend/pyproject.toml app/backend/uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
+COPY app/backend/caafseg ./caafseg
+COPY app/backend/caafseg_api ./caafseg_api
+# --no-editable: cài caafseg / caafseg_api thành gói thường trong venv, image chạy không cần mã nguồn ở /src
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-editable
+
+# ---------------------------------------------------------------- runtime
+FROM python:${PYTHON_VERSION}-slim AS runtime
+ARG VERSION=0.0.0-dev
+ARG REVISION=unknown
+ARG CREATED=unknown
+ARG SOURCE=https://github.com/NguyenMinhTri24072005/MV_CAAFNet
+LABEL org.opencontainers.image.title="caafseg-backend" \
+      org.opencontainers.image.description="caafseg: FastAPI + ONNX Runtime CPU, click → mặt nạ 3D nốt phổi. Công cụ nghiên cứu, không dùng cho chẩn đoán." \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.created="${CREATED}" \
+      org.opencontainers.image.source="${SOURCE}"
+
+# User không phải root (uid/gid cố định 10001). /sessions là điểm gắn volume phiên TRÊN ĐĨA (không tmpfs, Y13):
+# tạo sẵn và chown để named volume rỗng nhận đúng chủ sở hữu ở lần gắn đầu tiên.
+RUN groupadd --system --gid 10001 caafseg \
+ && useradd --system --uid 10001 --gid caafseg --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin caafseg \
+ && mkdir -p /sessions /models /config \
+ && chown caafseg:caafseg /sessions \
+ && chmod 0750 /sessions
+
+COPY --from=build /opt/venv /opt/venv
+# Một nguồn sự thật cho tiền xử lý: chỉ 3 tệp của src/ (không src.models, không torch — SPECS §12.1)
+COPY src/__init__.py /srv/repo/src/__init__.py
+COPY src/data/__init__.py /srv/repo/src/data/__init__.py
+COPY src/data/ct_utils.py /srv/repo/src/data/ct_utils.py
+
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/srv/repo \
+    CAAFSEG_REPO_ROOT=/srv/repo \
+    MODEL_STORE=/models \
+    SESSION_DIR=/sessions
+
+USER caafseg:caafseg
+WORKDIR /srv
+EXPOSE 8000
+
+# /readyz chỉ 200 khi bundle production đã nạp, khớp SHA-256 và tự kiểm 1 patch (SPECS §12.2).
+# start-period đủ cho nạp ONNX + tự kiểm trên CPU yếu.
+HEALTHCHECK --interval=15s --timeout=5s --start-period=120s --retries=4 \
+  CMD ["python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=4).status == 200 else 1)"]
+
+# ĐÚNG 1 tiến trình (SPECS §13.1): reload-registry chỉ đổi mô hình trong tiến trình nhận request; mỗi worker nạp riêng
+# một phiên ONNX Runtime; phiên tạm nằm trong bộ nhớ tiến trình. Song song hóa nằm trong ORT (`ORT_NUM_THREADS`).
+# timeout-keep-alive > keepalive của Caddy (60 s) để proxy không dùng lại kết nối uvicorn vừa đóng (502 ngẫu nhiên).
+# --no-access-log: log truy cập dạng văn bản của uvicorn chứa đường dẫn thô + query; backend đã tự ghi log JSON mỗi
+# request theo route mẫu, có request_id (SPECS §13.6), nên tắt để log chỉ có một định dạng.
+CMD ["uvicorn", "--factory", "caafseg_api.main:create_app", "--host", "0.0.0.0", "--port", "8000", \
+     "--workers", "1", "--timeout-keep-alive", "75", "--no-access-log", "--no-server-header"]

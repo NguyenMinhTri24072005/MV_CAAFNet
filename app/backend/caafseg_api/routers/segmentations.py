@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import secrets
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse
@@ -24,7 +24,7 @@ from caafseg_api.schemas import (ErrorResponse, ManualRequest, PatchRequest, Seg
 from caafseg_api.services.uploads import copy_capped
 
 router = APIRouter(prefix=f"{API_PREFIX}/studies/{{study_id}}/segmentations", tags=["segmentations"])
-ERR = {c: {"model": ErrorResponse} for c in (400, 404, 409, 413, 415, 422, 503)}
+ERR: dict[int | str, dict[str, Any]] = {c: {"model": ErrorResponse} for c in (400, 404, 409, 413, 415, 422, 503)}
 
 
 @router.post("", response_model=SegmentationDetail, status_code=201, responses=ERR,

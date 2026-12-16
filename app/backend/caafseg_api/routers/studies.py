@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import io
 import secrets
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import numpy as np
 from fastapi import APIRouter, File, Query, Request, Response, UploadFile
@@ -19,7 +19,7 @@ from caafseg_api.routers.common import create_from_upload, get_study, metrics_of
 from caafseg_api.schemas import ErrorResponse, StudyCreated, StudyInfo
 
 router = APIRouter(prefix=API_PREFIX, tags=["studies"])
-ERR = {c: {"model": ErrorResponse} for c in (400, 404, 413, 415, 422, 503)}
+ERR: dict[int | str, dict[str, Any]] = {c: {"model": ErrorResponse} for c in (400, 404, 413, 415, 422, 503)}
 
 
 @router.post("/studies", response_model=StudyCreated, status_code=201, responses=ERR,

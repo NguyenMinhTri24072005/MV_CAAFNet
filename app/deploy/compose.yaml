@@ -1,0 +1,101 @@
+# caafseg — chạy cục bộ / trong CI bằng docker compose (SPECS §13.2 chặng A). Bản triển khai từ GHCR
+# (compose.prod.yaml: tag cố định, giới hạn CPU/RAM, xoay vòng log) thuộc chặng B — chưa có ở đây.
+#
+#   cd app/deploy
+#   cp .env.example .env          # rồi sửa nếu cần (KHÔNG commit .env)
+#   docker compose up -d --build --wait
+#   → http://127.0.0.1:8080       (Công cụ nghiên cứu, không dùng cho chẩn đoán)
+#   docker compose down           # giữ volume phiên; `down -v` xóa luôn phiên tạm
+#
+# Mô hình KHÔNG nằm trong image: thư mục bundle (MODEL_STORE_HOST, mặc định <repo>/models do src.export_bundle /
+# notebook 13 xuất ra) gắn chỉ đọc vào /models, registry (REGISTRY_FILE_HOST, mặc định app/models/registry.yaml theo dõi
+# bằng git) gắn vào /config/registry.yaml. Đổi mô hình = đổi bundle / stage trong registry rồi khởi động lại backend
+# (`docker compose restart backend`), không build lại image (SPECS §11.1, §14).
+# Đường dẫn tương đối tính từ thư mục chứa tệp này (app/deploy/).
+
+name: caafseg
+
+x-oci-args: &oci-args
+  VERSION: ${APP_VERSION:-0.1.0-dev}
+  REVISION: ${GIT_REVISION:-unknown}
+  CREATED: ${BUILD_CREATED:-unknown}
+
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: app/deploy/Dockerfile.backend
+      args: *oci-args
+    image: caafseg-backend:${APP_VERSION:-0.1.0-dev}
+    environment:
+      MODEL_STORE: /models
+      REGISTRY_PATH: /config/registry.yaml
+      # Phiên tạm TRÊN ĐĨA: named volume `tmp-sessions` (không tmpfs — tmpfs tính vào RAM, một CT 300 lát ~150 MiB, Y13)
+      SESSION_DIR: /sessions
+      MODEL_OVERRIDE: ${MODEL_OVERRIDE:-}
+      ORT_NUM_THREADS: ${ORT_NUM_THREADS:-}
+      MAX_BATCH: ${MAX_BATCH:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-1024}
+      SESSION_TTL_MIN: ${SESSION_TTL_MIN:-60}
+      MAX_SESSIONS: ${MAX_SESSIONS:-8}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - type: bind
+        source: ${MODEL_STORE_HOST:-../../models}
+        target: /models
+        read_only: true
+      - type: bind
+        source: ${REGISTRY_FILE_HOST:-../models/registry.yaml}
+        target: /config/registry.yaml
+        read_only: true
+      - type: volume
+        source: tmp-sessions
+        target: /sessions
+    expose:
+      - "8000"
+    # healthcheck (/readyz) khai báo trong Dockerfile.backend
+    stop_grace_period: 20s
+    restart: "no"
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: app/deploy/Dockerfile.frontend
+      args: *oci-args
+    image: caafseg-frontend:${APP_VERSION:-0.1.0-dev}
+    expose:
+      - "3000"
+    restart: "no"
+
+  proxy:
+    image: caddy:${CADDY_VERSION:-2.10-alpine}
+    # Caddy không cần root: nghe cổng 8080 trong container, dữ liệu / cấu hình tạm ở /tmp (không có TLS ở chặng A)
+    user: "65534:65534"
+    environment:
+      XDG_DATA_HOME: /tmp/caddy/data
+      XDG_CONFIG_HOME: /tmp/caddy/config
+      PROXY_PORT: "8080"
+      SEGMENT_TIMEOUT: ${SEGMENT_TIMEOUT:-120s}
+      TRANSFER_TIMEOUT: ${TRANSFER_TIMEOUT:-300s}
+      API_TIMEOUT: ${API_TIMEOUT:-60s}
+      PROXY_MAX_BODY_MB: ${PROXY_MAX_BODY_MB:-1025}
+    volumes:
+      - type: bind
+        source: ./Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+    ports:
+      # Mặc định chỉ mở trên máy này (127.0.0.1); mở ra mạng nội bộ bằng HTTP_BIND=0.0.0.0 kèm Basic Auth (chặng B)
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  # Thư mục phiên trên đĩa của Docker (không tmpfs). Backend xóa mọi phiên còn sót khi khởi động và theo TTL.
+  tmp-sessions: {}

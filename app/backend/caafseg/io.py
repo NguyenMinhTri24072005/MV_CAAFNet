@@ -148,8 +148,9 @@ def volume_from_sitk(img: sitk.Image, fmt: str, meta: dict[str, Any] | None = No
     if float(np.percentile(sample, 1)) > AIR_HU_MAX_P1:
         raise VolumeError("ảnh không giống CT theo HU (không có vùng khí < -500 HU)")
     sx, sy, sz = (float(v) for v in out.GetSpacing())
+    ox, oy, oz = (float(v) for v in out.GetOrigin())
     info = {"format": fmt, "original_orientation": code, "n_slices": int(hu.shape[0]), **(meta or {})}
-    return Volume(hu=hu, spacing_zyx=(sz, sy, sx), origin_xyz=tuple(float(v) for v in out.GetOrigin()),
+    return Volume(hu=hu, spacing_zyx=(sz, sy, sx), origin_xyz=(ox, oy, oz),
                   direction=tuple(float(v) for v in out.GetDirection()), meta=info)
 
 

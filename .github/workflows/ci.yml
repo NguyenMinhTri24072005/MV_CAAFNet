@@ -1,0 +1,254 @@
+# CI chặng A (SPECS §13.3, PLAN 13.2): mỗi push lên main / mỗi PR.
+#   1. research  — `uv run pytest -q` phía nghiên cứu (không torch: test torch tự skip).
+#   2. backend   — ruff, mypy, kiểm openapi.json khớp mã, pytest (golden test cần dữ liệu thật tự skip).
+#   3. frontend  — eslint, tsc, vitest, kiểm client OpenAPI (schema.d.ts khớp openapi.json), next build.
+#   4. compose-e2e — build 2 image (KHÔNG push), dựng docker compose với bundle thử, kiểm vận hành (healthcheck,
+#      1 tiến trình backend, không root, phiên trên đĩa, /metrics không qua proxy) rồi Playwright e2e 2 kịch bản
+#      qua proxy: (1) DICOM zip / NIfTI / MHD → click → mặt nạ → xuất NIfTI; (2) vòng đời chỉnh sửa → gói →
+#      xóa phiên → mở lại gói, khớp 100%. Cuối cùng soát log không chứa ghi chú / tên tệp gốc.
+# Chặng B (release.yml → GHCR, Trivy, SBOM) KHÔNG nằm ở đây. Workflow không dùng bí mật nào; token chỉ đọc.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12.10"
+  UV_VERSION: "0.13.12"
+  NODE_VERSION: "26"
+  PYTHONUTF8: "1"
+  FORCE_COLOR: "1"
+
+jobs:
+  research:
+    name: nghiên cứu — pytest (không torch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # đủ lịch sử + tag để test đóng băng so với v3.3-phase8-freeze
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: requirements-local.txt
+      - name: Môi trường uv (Python 3.12.10, requirements-local.txt, không torch)
+        run: |
+          uv venv --python "$PYTHON_VERSION"
+          uv pip install -r requirements-local.txt
+      - name: pytest
+        run: uv run pytest -q
+
+  backend:
+    name: backend — ruff, mypy, OpenAPI, pytest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app/backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: app/backend/uv.lock
+      - name: uv sync (đúng uv.lock)
+        run: uv sync --frozen --python "$PYTHON_VERSION"
+      - name: ruff
+        run: uv run ruff check .
+      - name: mypy
+        run: uv run mypy
+      - name: openapi.json khớp mã FastAPI
+        run: uv run python -m caafseg_api.openapi_export --check
+      - name: pytest
+        run: uv run pytest -q
+
+  frontend:
+    name: frontend — eslint, tsc, vitest, client OpenAPI, next build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app/frontend
+    steps:
+      - uses: actions/checkout@v5
+      # phiên bản pnpm lấy từ trường packageManager của package.json
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: app/frontend/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: app/frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: eslint
+        run: pnpm lint
+      - name: tsc
+        run: pnpm typecheck
+      - name: vitest
+        run: pnpm test
+      - name: client OpenAPI khớp app/backend/openapi.json
+        run: pnpm check:api
+      - name: next build
+        run: pnpm build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  compose-e2e:
+    name: image + docker compose + Playwright e2e
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DC: docker compose -f app/deploy/compose.yaml
+      APP_VERSION: 0.1.0-ci.${{ github.run_number }}
+      GIT_REVISION: ${{ github.sha }}
+      # bundle thử + registry do serve_backend.py --prepare-only sinh ra (tương đối theo app/deploy/)
+      MODEL_STORE_HOST: ./.e2e/models
+      REGISTRY_FILE_HOST: ./.e2e/models/registry.yaml
+      HTTP_BIND: 127.0.0.1
+      HTTP_PORT: "8080"
+      BASE_URL: http://127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: app/backend/uv.lock
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: app/frontend/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: app/frontend/pnpm-lock.yaml
+
+      - name: Sinh bundle thử + CT mẫu (DICOM zip, NIfTI, MHD)
+        run: uv run --project app/backend python app/frontend/tests/e2e/serve_backend.py --prepare-only app/deploy/.e2e
+
+      - name: Kiểm cú pháp Caddyfile và compose.yaml
+        run: |
+          docker run --rm -v "$PWD/app/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10-alpine \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          $DC config --quiet
+
+      - name: Build image backend + frontend (không push)
+        run: |
+          export BUILD_CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          $DC build --pull
+
+      - name: Kiểm image — nhãn OCI, user không phải root, không chứa trọng số mô hình
+        run: |
+          set -euo pipefail
+          for svc in backend frontend; do
+            img="caafseg-$svc:$APP_VERSION"
+            user="$(docker image inspect -f '{{.Config.User}}' "$img")"
+            echo "$img user=$user"
+            test -n "$user"; test "${user%%:*}" != root; test "${user%%:*}" != 0
+            for key in revision version source created; do
+              val="$(docker image inspect -f "{{index .Config.Labels \"org.opencontainers.image.$key\"}}" "$img")"
+              echo "  org.opencontainers.image.$key=$val"; test -n "$val"
+            done
+            test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$img")" = "$GIT_REVISION"
+          done
+          docker image inspect -f '{{json .Config.Cmd}}' "caafseg-backend:$APP_VERSION" | grep -F '"--workers","1"'
+          # image backend không chứa bundle (model.onnx / weights.pt / bundle.yaml): mô hình chỉ đến từ volume /models
+          # (không dò *.onnx chung chung: onnxruntime tự kèm vài mô hình ví dụ nhỏ trong onnxruntime/datasets/)
+          docker run --rm --entrypoint sh "caafseg-backend:$APP_VERSION" -c \
+            'found="$(find / -xdev \( -name model.onnx -o -name weights.pt -o -name bundle.yaml \) 2>/dev/null)"; [ -z "$found" ] || { echo "$found"; exit 1; }'
+
+      - name: docker compose up (đợi healthcheck)
+        run: $DC up -d --no-build --wait --wait-timeout 300
+
+      - name: Kiểm vận hành qua compose
+        run: |
+          set -euo pipefail
+          curl -fsS "$BASE_URL/healthz"; echo
+          curl -fsS "$BASE_URL/readyz"; echo
+          curl -fsS "$BASE_URL/api/v1/info" | head -c 600; echo
+          # /metrics chỉ trong mạng nội bộ: proxy trả 404, backend vẫn phục vụ trong container
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/metrics")" = 404
+          $DC exec -T backend python -c "import urllib.request as u; assert u.urlopen('http://127.0.0.1:8000/metrics').status == 200"
+          # mọi container chạy user khác root
+          for svc in backend frontend proxy; do
+            uid="$($DC exec -T "$svc" id -u | tr -d '\r')"; echo "$svc uid=$uid"; test "$uid" != 0
+          done
+          # thư mục phiên là volume trên đĩa, không tmpfs (Y13)
+          fstype="$($DC exec -T backend python -c "print(next(l.split()[2] for l in open('/proc/mounts') if l.split()[1] == '/sessions'))" | tr -d '\r')"
+          echo "/sessions fstype=$fstype"; test -n "$fstype"; test "$fstype" != tmpfs
+          # backend đúng 1 tiến trình phục vụ (uvicorn --workers 1, không tiến trình worker con)
+          $DC exec -T backend python - <<'PY'
+          import os
+          procs = {}
+          for p in filter(str.isdigit, os.listdir("/proc")):
+              try:
+                  cmd = open(f"/proc/{p}/cmdline", "rb").read().replace(b"\0", b" ").decode(errors="replace")
+                  ppid = int(open(f"/proc/{p}/stat").read().rsplit(")", 1)[1].split()[1])
+              except OSError:
+                  continue
+              procs[int(p)] = (ppid, cmd)
+          servers = [p for p, (_, c) in procs.items() if "create_app" in c and p != os.getpid()]
+          children = [p for p, (pp, c) in procs.items() if pp in servers and "python" in c]
+          print("tiến trình phục vụ:", servers, "tiến trình con:", children)
+          assert len(servers) == 1 and not children, "backend phải chạy đúng 1 tiến trình"
+          PY
+
+      - name: Cài frontend + Chromium cho Playwright
+        working-directory: app/frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Playwright e2e — 2 kịch bản SPECS §13.3 qua proxy compose
+        working-directory: app/frontend
+        env:
+          E2E_BASE_URL: ${{ env.BASE_URL }}
+          E2E_CT_FIXTURE: ${{ github.workspace }}/app/deploy/.e2e/ct_sample.nii.gz
+          E2E_CT_DICOM_ZIP: ${{ github.workspace }}/app/deploy/.e2e/ct_sample_dicom.zip
+          E2E_CT_MHD: ${{ github.workspace }}/app/deploy/.e2e/ct_sample.mhd
+        run: pnpm exec playwright test
+
+      - name: Log không chứa ghi chú / tên tệp gốc (SPECS §13.5)
+        run: |
+          set -euo pipefail
+          $DC logs --no-color > compose.log
+          wc -l compose.log
+          if grep -n -i -e "tổn thương thùy trên phải" -e "ct_sample" compose.log; then
+            echo "::error::log compose chứa ghi chú hoặc tên tệp gốc"; exit 1
+          fi
+
+      - name: Thu log compose
+        if: always()
+        run: |
+          mkdir -p app/frontend/playwright-report
+          $DC ps -a > app/frontend/playwright-report/compose-ps.txt 2>&1 || true
+          $DC logs --no-color --timestamps > app/frontend/playwright-report/compose.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-compose
+          path: |
+            app/frontend/playwright-report/
+            app/frontend/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: docker compose down
+        if: always()
+        run: $DC down -v --remove-orphans

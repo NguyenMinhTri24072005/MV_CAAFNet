@@ -1,0 +1,66 @@
+# syntax=docker/dockerfile:1.7
+# Image frontend caafseg (SPECS §13.1 chặng A): Next.js `output: "standalone"`, multi-stage, user không phải root.
+#
+#   docker build -f app/deploy/Dockerfile.frontend -t caafseg-frontend:dev .       # chạy từ GỐC repo (context = repo)
+#
+# Context là gốc repo để `prebuild` (scripts/sync-model-cards.mjs) chép được app/models/MODEL_CARD_v*.md vào
+# public/model-cards/. Danh sách tệp gửi vào context: `Dockerfile.frontend.dockerignore`.
+# Trong compose, Caddy định tuyến /api, /healthz, /readyz thẳng tới backend; rewrite /api của Next (BACKEND_URL,
+# chốt lúc build) chỉ dùng khi gọi thẳng container frontend.
+
+ARG NODE_VERSION=26
+ARG PNPM_VERSION=12.28.0
+
+# ---------------------------------------------------------------- deps: cài đúng pnpm-lock.yaml
+FROM node:${NODE_VERSION}-alpine AS deps
+ARG PNPM_VERSION
+ENV PNPM_HOME=/pnpm \
+    npm_config_store_dir=/pnpm/store \
+    NEXT_TELEMETRY_DISABLED=1
+# Node ≥ 25 không còn kèm corepack → cài pnpm đúng phiên bản `packageManager` của package.json
+RUN npm install -g "pnpm@${PNPM_VERSION}" && pnpm --version
+WORKDIR /src/app/frontend
+COPY app/frontend/package.json app/frontend/pnpm-lock.yaml ./
+RUN --mount=type=cache,id=caafseg-pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile
+
+# ---------------------------------------------------------------- build
+FROM deps AS build
+ARG BACKEND_URL=http://backend:8000
+ENV BACKEND_URL=${BACKEND_URL} \
+    NODE_ENV=production
+COPY app/frontend/ ./
+COPY app/models/ /src/app/models/
+RUN pnpm build
+
+# ---------------------------------------------------------------- runtime
+FROM node:${NODE_VERSION}-alpine AS runtime
+ARG VERSION=0.0.0-dev
+ARG REVISION=unknown
+ARG CREATED=unknown
+ARG SOURCE=https://github.com/NguyenMinhTri24072005/MV_CAAFNet
+LABEL org.opencontainers.image.title="caafseg-frontend" \
+      org.opencontainers.image.description="caafseg: giao diện Next.js (trình xem CT, phân đoạn bằng click, chỉnh sửa mặt nạ). Công cụ nghiên cứu, không dùng cho chẩn đoán." \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.created="${CREATED}" \
+      org.opencontainers.image.source="${SOURCE}"
+
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000
+WORKDIR /srv/frontend
+# user `node` (uid 1000) có sẵn trong image chính thức; tệp thuộc root, chỉ đọc với tiến trình chạy
+COPY --from=build /src/app/frontend/.next/standalone ./
+COPY --from=build /src/app/frontend/.next/static ./.next/static
+COPY --from=build /src/app/frontend/public ./public
+# chỉ .next/cache ghi được (bộ đệm của Next lúc chạy); mã và tài nguyên tĩnh giữ quyền chỉ đọc
+RUN mkdir -p .next/cache && chown node:node .next/cache
+USER node
+EXPOSE 3000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=4 \
+  CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+
+CMD ["node", "server.js"]

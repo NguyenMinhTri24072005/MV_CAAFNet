@@ -1,0 +1,4 @@
+# Bí mật & cấu hình máy: tạo từ .env.example, KHÔNG commit (SPECS §13.3)
+.env
+# Bundle thử + CT mẫu do CI / e2e sinh ra (serve_backend.py --prepare-only .e2e)
+.e2e/
