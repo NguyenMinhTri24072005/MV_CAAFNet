@@ -181,6 +181,15 @@ jobs:
           VERSION: ${{ needs.meta.outputs.version }}
         run: |
           set -euo pipefail
+          # download-artifact giữ thư mục con scan/ (đường dẫn upload là scan/*):
+          # dời phẳng ra dist/ để sha256sum và `gh release create dist/*` chỉ gặp tệp
+          if [[ -d dist/scan ]]; then
+            mv -n -- dist/scan/* dist/
+            rmdir dist/scan   # lỗi nếu còn sót tệp (trùng tên) → dừng thay vì mất tệp
+          fi
+          if [[ -n "$(find dist -mindepth 1 -type d -print -quit)" ]]; then
+            echo "::error::dist/ còn thư mục con:" >&2; find dist -mindepth 1 -type d >&2; exit 1
+          fi
           cp app/deploy/compose.prod.yaml app/deploy/Caddyfile dist/
           # .env.example kèm sẵn APP_TAG của bản phát hành này
           sed "s/^APP_TAG=.*/APP_TAG=$VERSION/" app/deploy/.env.example > dist/env.example
