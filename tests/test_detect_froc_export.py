@@ -188,6 +188,37 @@ def test_export_det_bundle_parser_and_lazy_torch():
     assert edb.default_bundle_id("luna16", "scpm_baseline") == "caafdet-luna16-scpm_baseline"
 
 
+def test_detect_checkpoints_load_on_cpu():
+    """Mọi `load_checkpoint` trong `src/detect/` nạp lên CPU (`map_location="cpu"`): nạp thẳng lên `cuda:0` đẩy cả trạng
+    thái RNG lên GPU → `--resume` của `train_det` báo `RNG state must be a torch.ByteTensor` (lỗi trên Colab L4)."""
+    calls = []
+    for path in sorted((ROOT / "src" / "detect").glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "load_checkpoint":
+                kw = {k.arg: k.value for k in node.keywords}
+                ml = kw.get("map_location")
+                calls.append((path.name, isinstance(ml, ast.Constant) and ml.value == "cpu"))
+    assert {n for n, _ in calls} >= {"train_det.py", "eval_det.py", "export_det_bundle.py"}
+    assert all(ok for _, ok in calls), calls
+    src = (ROOT / "src" / "detect" / "train_det.py").read_text(encoding="utf-8")
+    assert 'to(dtype=torch.uint8, device="cpu")' in src and "restore_rng_state(st[\"rng\"])" in src
+
+
+def test_restore_rng_state_accepts_non_cpu_byte_tensor():
+    torch = pytest.importorskip("torch")
+    from src.detect.train_det import restore_rng_state
+
+    torch.manual_seed(7)
+    np.random.seed(7)
+    rng = {"torch": torch.get_rng_state().to(torch.int64), "numpy": np.random.get_state()}   # sai kiểu như sau map GPU
+    want_t, want_n = torch.rand(3), np.random.rand(3)
+    restore_rng_state(rng)
+    assert torch.equal(torch.rand(3), want_t) and np.array_equal(np.random.rand(3), want_n)
+    if torch.cuda.is_available():   # Colab L4: trạng thái RNG nằm trên cuda:0 như khi map_location=device
+        restore_rng_state({"torch": rng["torch"].to(torch.uint8).cuda(), "numpy": rng["numpy"]})
+        assert torch.equal(torch.rand(3), want_t)
+
+
 def _levels(rng, B=3, G=24):
     prob = rng.uniform(0, 0.04, (B, 1, G, G, G)).astype(np.float32)
     for b in range(B):

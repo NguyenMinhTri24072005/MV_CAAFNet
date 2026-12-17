@@ -212,6 +212,15 @@ def validate_cpm(model, cfg: dict, data_dir: Path, scan_ids: list[str], device, 
     return summ
 
 
+def restore_rng_state(rng: dict) -> None:
+    """Khôi phục RNG torch (CPU) + numpy từ `last.pt`. `torch.set_rng_state` chỉ nhận CPU `ByteTensor` (`uint8`), nên
+    ép kiểu / thiết bị phòng khi checkpoint được nạp với `map_location` là GPU."""
+    import torch
+
+    torch.set_rng_state(torch.as_tensor(rng["torch"]).to(dtype=torch.uint8, device="cpu"))
+    np.random.set_state(rng["numpy"])
+
+
 def env_info(torch_module, device, n_params: int) -> dict[str, Any]:
     info = {"python": platform.python_version(), "torch": torch_module.__version__, "device": str(device),
             "cuda": torch_module.version.cuda, "n_params": n_params, "platform": platform.platform()}
@@ -293,14 +302,16 @@ def main(argv: list[str] | None = None) -> int:
     start_epoch, best = 0, -1.0
     log_csv = run_dir / "train_log.csv"
     if args.resume:
-        st = load_checkpoint(run_dir / "last.pt", map_location=device)
+        # nạp lên CPU (như src/train.py, eval_det, export_det_bundle): map_location=device đẩy cả trạng thái RNG lên
+        # cuda:0 → torch.set_rng_state báo "RNG state must be a torch.ByteTensor". Trọng số / optimizer được
+        # load_state_dict tự chép sang thiết bị của tham số.
+        st = load_checkpoint(run_dir / "last.pt", map_location="cpu")
         model.load_state_dict(st["model"])
         opt.load_state_dict(st["optimizer"])
         scaler.load_state_dict(st["scaler"])
         start_epoch, best = int(st["epoch"]) + 1, float(st.get("best_val_cpm", -1.0))
         if "rng" in st:
-            torch.set_rng_state(st["rng"]["torch"])
-            np.random.set_state(st["rng"]["numpy"])
+            restore_rng_state(st["rng"])
         truncate_log(log_csv, start_epoch)          # cột epoch đếm từ 1 = số epoch đã xong
         log.info(f"tiếp tục từ epoch {start_epoch + 1} (best val_cpm {best:.4f})")
     elif log_csv.is_file():
