@@ -15,8 +15,9 @@ mọi `.npz` của nó — không tham chiếu chéo).
   LIDC); BN `val`/`test` của `lidc.json` chưa gán → giữ nguyên; phần còn lại (scan âm tính) chia theo `patient_id`
   (seed 42, tỷ lệ BN của `luna16.json`). Danh sách được khóa bằng `content_sha256` + `manifest.json`.
 - `lidc` (1.018 scan): đọc DICOM gốc qua `data/index/ct_scans.csv` bằng hàm đã đóng băng của `preprocess_lidc` (kể cả ca
-  nằm sấp `P1-BUG2`); scan lát không đều → `errors.csv` (`nonuniform_slices`). Nhãn: gom SEG hợp lệ của `seg_index.csv`
-  (loại `label_anomaly`, `P1-BUG1`) theo `nodule_key`, mặt nạ đồng thuận `≥ 50%` bác sĩ; cụm `≥ 3` bác sĩ → `targets.csv`,
+  nằm sấp `P1-BUG2`); scan lát không đều → `errors.csv` (`nonuniform_slices`), scan có lát trùng tọa độ z bị hàm đóng
+  băng chặn → `errors.csv` (`read_ct`); cả hai là lỗi DICOM gốc, được loại khỏi split (`excluded_raw_defects`). Nhãn:
+  gom SEG hợp lệ của `seg_index.csv` (loại `label_anomaly`, `P1-BUG1`) theo `nodule_key`, mặt nạ đồng thuận `≥ 50%` bác sĩ; cụm `≥ 3` bác sĩ → `targets.csv`,
   cụm `1–2` bác sĩ → `ignored.csv`; tâm = trọng tâm mặt nạ (tọa độ thế giới), `r* = d_2D/2`. Split `detect_lidc.json`
   (`Z2`): khóa 100% BN `val`/`test` của `lidc.json` và `luna16.json` khỏi `train`.
 - `nsclc` (66 ca, chỉ `test`): CT DICOM + SEG khối u người vẽ (gọi lại hàm đọc đã đóng băng của `preprocess_lidc`, như
@@ -537,6 +538,58 @@ def leakage_report(detect_split: dict, detect_series_of: dict[str, str], others:
     return rep
 
 
+def restrict_split_to_scans(split: dict, index: pd.DataFrame, kept_scan_ids, errors: pd.DataFrame) -> dict | None:
+    """Bỏ khỏi split các `scan_id` không có `.npz` (scan bị loại khi tiền xử lý), để `train_det` / `eval_det` không gặp
+    `FileNotFoundError`. Trả `None` nếu không có gì để bỏ; ngược lại trả split mới (chỉ phần nội dung, không `created` /
+    `rule` / `sources` / `content_sha256`) với `patients`, `assignment`, `stats`, `assignment_counts` tính lại và:
+    `excluded_raw_defects` = scan bị loại vì lỗi DICOM gốc (lát không đều, lát trùng tọa độ z), `excluded_other` = scan
+    bị loại vì lỗi khác (khi đó kiểm tra 1 đã trượt). Thứ tự gán BN của các scan còn lại giữ nguyên (gán trên toàn bộ
+    chỉ mục trước khi chạy), nên lọc lại không làm đổi split của scan nào khác."""
+    kept = {str(s) for s in kept_scan_ids}
+    drop = sorted({str(s) for k in SPLITS for s in split[k]} - kept)
+    if not drop:
+        return None
+    idx = index.assign(series_uid=index["series_uid"].astype(str), patient_id=index["patient_id"].astype(str))
+    idx = idx.drop_duplicates("series_uid").set_index("series_uid")
+    is_nonu, is_dup = raw_defect_masks(errors)
+    err_of: dict[str, dict] = {}
+    if len(errors) and "series_uid" in errors.columns:
+        for i, r in errors.assign(series_uid=errors["series_uid"].astype(str)).iterrows():
+            err_of[r["series_uid"]] = {"stage": str(r.get("stage", "")), "error": str(r.get("error", "")),
+                                       "raw_defect": ("nonuniform_slices" if bool(is_nonu.loc[i]) else
+                                                      "duplicate_z" if bool(is_dup.loc[i]) else None)}
+    split_of_scan = {s: k for k in SPLITS for s in split[k]}
+    new: dict[str, Any] = {k: v for k, v in split.items()
+                           if k not in ("dataset", "created", "rule", "sources", "content_sha256",
+                                        "excluded_raw_defects", "excluded_other")}
+    for k in SPLITS:
+        new[k] = [s for s in split[k] if s in kept]
+    pats = {k: set(idx.loc[new[k], "patient_id"]) for k in SPLITS}
+    new["patients"] = {k: [p for p in split["patients"][k] if p in pats[k]] for k in SPLITS}
+    keep_p = set().union(*pats.values())
+    assignment = {p: r for p, r in split.get("assignment", {}).items() if p in keep_p}
+    new["assignment"] = assignment
+    new["assignment_counts"] = {r: sum(1 for v in assignment.values() if v == r) for r in sorted(set(assignment.values()))}
+    stats: dict[str, Any] = {}
+    for k in SPLITS:
+        sub_ = idx.loc[new[k]]
+        n_ann = sub_["n_annotations"] if "n_annotations" in sub_.columns else pd.Series(0, index=sub_.index)
+        stats[k] = {"n_patients": int(sub_["patient_id"].nunique()), "n_scans": int(len(sub_)),
+                    "n_positive_scans": int((n_ann > 0).sum()), "n_nodules": int(n_ann.sum())}
+    new["stats"] = stats
+    excluded = []
+    for s in drop:
+        pid = str(idx.loc[s, "patient_id"]) if s in idx.index else ""
+        e = err_of.get(s, {"stage": "", "error": "không có meta/.npz", "raw_defect": None})
+        excluded.append({"scan_id": s, "patient_id": pid, "split": split_of_scan.get(s, ""),
+                         "assignment": split.get("assignment", {}).get(pid, ""),
+                         "n_annotations": int(idx.loc[s, "n_annotations"]) if s in idx.index
+                         and "n_annotations" in idx.columns else 0, **e})
+    new["excluded_raw_defects"] = [e for e in excluded if e["raw_defect"]]
+    new["excluded_other"] = [e for e in excluded if not e["raw_defect"]]
+    return new
+
+
 def write_split_file(path: str | Path, split: dict, dataset: str, sources: dict[str, Any], note: str) -> dict:
     from src.data.ct_utils import save_json_atomic
 
@@ -599,23 +652,43 @@ def merge_outputs(out_dir: str | Path, scan_ids: list[str], split_of: dict[str, 
 
 
 NONUNIFORM_STAGE = "nonuniform_slices"
+# Lỗi DICOM gốc của TCIA LIDC-IDRI do hàm ĐÓNG BĂNG `preprocess_lidc.read_ct_series` chặn (bước `read_ct`, thông báo
+# "có N lát trùng tọa độ z"; cùng 5 ca trong `data/interim/lidc/errors.csv` Phase 5B). Nhận diện theo cụm từ của thông
+# báo vì không được sửa hàm đóng băng để đổi tên bước.
+DUPLICATE_Z_STAGE = "read_ct"
+DUPLICATE_Z_MARK = "lát trùng tọa độ z"
+
+
+def raw_defect_masks(errors: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """`(nonuniform, duplicate_z)`: 2 mặt nạ bool trên các dòng `errors.csv` là lỗi DICOM gốc hợp lệ (không phải lỗi mã)."""
+    if not len(errors) or "stage" not in errors.columns:
+        empty = pd.Series(False, index=errors.index, dtype=bool)
+        return empty, empty.copy()
+    stage = errors["stage"].astype(str)
+    msg = errors["error"].astype(str) if "error" in errors.columns else pd.Series("", index=errors.index)
+    nonu = stage == NONUNIFORM_STAGE
+    dup = (stage == DUPLICATE_Z_STAGE) & msg.str.contains(DUPLICATE_Z_MARK, regex=False)
+    return nonu, dup
 
 
 def run_checks(frames: dict[str, pd.DataFrame], errors: pd.DataFrame, expected: dict[str, int], leakage: dict,
                min_margin_mm: float, tol_mm: float) -> dict[str, Any]:
-    """4 kiểm tra bắt buộc §15.1 (mỗi mục có `ok`). Scan lát không đều (`errors.csv` bước `nonuniform_slices`, chỉ nhánh
-    `lidc`) được ghi rõ và không tính là lỗi: kiểm tra 1 đạt khi `n_scans + n_skipped_nonuniform = expected_scans`
-    (`expected_targets` đã trừ nốt của các scan đó) và không còn lỗi nào khác."""
+    """4 kiểm tra bắt buộc §15.1 (mỗi mục có `ok`). Hai loại lỗi DICOM gốc (chỉ nhánh `lidc`) được ghi rõ và không tính
+    là lỗi: scan lát không đều (`nonuniform_slices`) và scan có lát trùng tọa độ z (`read_ct` của hàm đóng băng). Kiểm
+    tra 1 đạt khi `n_scans + n_skipped_nonuniform + n_skipped_duplicate_z = expected_scans` (`expected_targets` đã trừ
+    nốt của các scan đó) và không còn lỗi nào khác."""
     sc, tg = frames["scans"], frames["targets"]
-    stage = errors["stage"].astype(str) if len(errors) and "stage" in errors.columns else pd.Series(dtype=str)
-    nonu = errors[stage == NONUNIFORM_STAGE] if len(stage) else errors
+    is_nonu, is_dup = raw_defect_masks(errors)
+    nonu, dup = errors[is_nonu], errors[is_dup]
     c1 = {"n_scans": int(len(sc)), "expected_scans": int(expected["scans"]), "n_targets": int(len(tg)),
-          "expected_targets": int(expected["targets"]), "n_errors": int(len(errors) - len(nonu)),
+          "expected_targets": int(expected["targets"]), "n_errors": int(len(errors) - len(nonu) - len(dup)),
           "n_skipped_nonuniform": int(len(nonu)),
           "skipped_nonuniform": nonu.to_dict("records") if len(nonu) else [],
+          "n_skipped_duplicate_z": int(len(dup)),
+          "skipped_duplicate_z": dup.to_dict("records") if len(dup) else [],
           "n_lung_crop_fallback": int(sc["lung_crop_fallback"].astype(bool).sum()) if len(sc) else 0,
           "fallback_scans": sc.loc[sc["lung_crop_fallback"].astype(bool), "scan_id"].tolist() if len(sc) else []}
-    c1["ok"] = (c1["n_scans"] + c1["n_skipped_nonuniform"] == c1["expected_scans"]
+    c1["ok"] = (c1["n_scans"] + c1["n_skipped_nonuniform"] + c1["n_skipped_duplicate_z"] == c1["expected_scans"]
                 and c1["n_targets"] == c1["expected_targets"] and c1["n_errors"] == 0)
     bad = tg[~tg["margin_ok"].astype(bool)] if len(tg) else tg
     slack = (tg["dist_box_mm"] - tg["r_mm"]) if len(tg) else pd.Series(dtype=float)
@@ -845,11 +918,12 @@ def build_nsclc_jobs(raw_dir: Path, cfg: dict, out_dir: Path, gk: dict) -> tuple
 
 
 def lidc_expected_adjustment(out_dir: Path, jobs: list[dict], errors: pd.DataFrame) -> int:
-    """Số nốt dương kỳ vọng phải trừ: nốt của scan bị loại vì lát không đều + cụm `≥ 3` bác sĩ có đồng thuận rỗng
-    (chuyển sang `ignored`, `reason = empty_consensus`)."""
+    """Số nốt dương kỳ vọng phải trừ: nốt của scan bị loại vì lỗi DICOM gốc (lát không đều, lát trùng tọa độ z) + cụm
+    `≥ 3` bác sĩ có đồng thuận rỗng (chuyển sang `ignored`, `reason = empty_consensus`)."""
     n = 0
     if len(errors) and "stage" in errors.columns:
-        skipped = set(errors.loc[errors["stage"].astype(str) == NONUNIFORM_STAGE, "series_uid"].astype(str))
+        is_nonu, is_dup = raw_defect_masks(errors)
+        skipped = set(errors.loc[is_nonu | is_dup, "series_uid"].astype(str))
         n += sum(j["n_annotations"] for j in jobs if j["series_uid"] in skipped)
     for j in jobs:
         mp = out_dir / META_DIR / f"{j['scan_id']}.json"
@@ -933,6 +1007,15 @@ def main(argv: list[str] | None = None) -> int:
         expected = {"scans": len(jobs), "targets": int(n_t)}
     if args.dataset == "lidc":
         expected["targets"] -= lidc_expected_adjustment(out_dir, jobs, errors)
+    if not args.limit and args.dataset in ("luna16", "lidc"):
+        # split chỉ giữ scan thực sự có .npz (lỗi DICOM gốc → excluded_raw_defects), ghi lại TRƯỚC write_manifest
+        restricted = restrict_split_to_scans(split_payload, index, frames["scans"]["scan_id"].astype(str), errors)
+        if restricted is not None:
+            split_payload = write_split_file(split_path, restricted, args.dataset, sources, note)
+            leakage = leakage_report(split_payload, series_of, heldout)
+            print(f"[preprocess_3d] split lọc lại: bỏ {len(restricted['excluded_raw_defects'])} scan lỗi DICOM gốc"
+                  f" + {len(restricted['excluded_other'])} scan lỗi khác → "
+                  f"{', '.join(f'{k}={len(split_payload[k])}' for k in SPLITS)}", flush=True)
     checks = run_checks(frames, errors, expected, leakage, float(cfg["checks"]["min_box_margin_mm"]),
                         float(cfg["checks"]["roundtrip_tol_mm"]))
     qc_dir = Path(args.qc_dir or cfg["qc"]["dir"])
@@ -945,10 +1028,13 @@ def main(argv: list[str] | None = None) -> int:
         "geometry": {k: list(v) if isinstance(v, tuple) else v for k, v in gk.items()},
         "limit": args.limit, "run": {k: v for k, v in run.items() if k != "results"} if isinstance(run, dict) else None,
         "split": {"path": split_path.as_posix(), "content_sha256": split_payload["content_sha256"],
-                  "stats": split_payload.get("stats"), "assignment_counts": split_payload.get("assignment_counts")},
+                  "stats": split_payload.get("stats"), "assignment_counts": split_payload.get("assignment_counts"),
+                  "n_excluded_raw_defects": len(split_payload.get("excluded_raw_defects", [])),
+                  "n_excluded_other": len(split_payload.get("excluded_other", []))},
         "preproc_version": c3.PREPROC_VERSION, "storage_dtype": "int16", "qc_dir": qc_dir.as_posix(),
         "checks": checks, "qc_figures": [p.as_posix() for p in qc], "n_manifest_files": len(man["files"]),
         "n_skipped_nonuniform": checks["1_counts_errors"]["n_skipped_nonuniform"],
+        "n_skipped_duplicate_z": checks["1_counts_errors"]["n_skipped_duplicate_z"],
         "lidc": ({**lidc_info, "n_npz": int(len(frames["scans"])),
                   "n_empty_consensus": int((frames["ignored"]["reason"] == "empty_consensus").sum())}
                  if args.dataset == "lidc" else None),

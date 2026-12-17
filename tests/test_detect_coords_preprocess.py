@@ -410,8 +410,9 @@ def test_effective_seg_iop_rejects_real_mismatch():
 @pytest.fixture(scope="module")
 def lidc_env(tmp_path_factory):
     """3 scan LIDC tổng hợp: S1 (P1, trùng LUNA16 — đã có `.npz` ở thư mục `luna16/` cạnh bên nhưng KHÔNG được dùng);
-    S2 (P2, nằm sấp, đọc CT lần đầu gặp `OSError` tạm thời → retry); S3 (P3) lát không đều. Cụm 4 bác sĩ → dương, cụm 2
-    bác sĩ → ignored, cụm 3 bác sĩ `label_anomaly` → loại. Chạy `main` một lần với `--qc-dir` riêng."""
+    S2 (P2, nằm sấp, đọc CT lần đầu gặp `OSError` tạm thời → retry); S3 (P3) lát không đều; S4 (P4) có lát trùng tọa độ
+    z (hàm đóng băng `read_ct_series` chặn ở bước `read_ct`). Cụm 4 bác sĩ → dương, cụm 2 bác sĩ → ignored, cụm 3 bác sĩ
+    `label_anomaly` → loại. Chạy `main` một lần với `--qc-dir` riêng."""
     with pytest.MonkeyPatch.context() as mp:
         yield _lidc_env(tmp_path_factory.mktemp("lidc"), mp)
 
@@ -425,7 +426,7 @@ def _lidc_env(tmp_path, monkeypatch):
     luna, out, raw = tmp_path / "detect_3d" / "luna16", tmp_path / "detect_3d" / "lidc", tmp_path / "raw"
     imgs, cts, segs, ct_rows, seg_rows = {}, {}, {}, [], []
     spec = {"S1": ("P1", None, None, True), "S2": ("P2", PRONE_DIR, PRONE_SEG_IOP, False),
-            "S3": ("P3", None, None, False)}
+            "S3": ("P3", None, None, False), "S4": ("P4", None, None, False)}
     for sid, (pid, direction, seg_iop, in_luna) in spec.items():
         img, world = synthetic_chest(LIDC_SIZE_XYZ, LIDC_SPACING_XYZ, direction=direction)
         ct = _ct_volume(img)
@@ -460,13 +461,13 @@ def _lidc_env(tmp_path, monkeypatch):
     (sp / "luna16.json").write_text(json.dumps({"train": [], "val": [], "test": [],
                                                 "patients": {"train": ["P1"], "val": [], "test": ["P3"]}}))
     (sp / "lidc.json").write_text(json.dumps({"train": [], "val": [], "test": [],
-                                              "patients": {"train": ["P1", "P3"], "val": ["P2"], "test": []}}))
+                                              "patients": {"train": ["P1", "P3", "P4"], "val": ["P2"], "test": []}}))
     pd.DataFrame({"patient_id": ["R01-001"], "ref_ct_uid": ["X"]}).to_csv(sp / "nsclc_selected.csv", index=False)
     from src.utils import load_config
 
     cfg = load_config(ROOT / pp.DEFAULT_CONFIG)
     cfg["lidc"].update(ct_scans_csv=str(idx / "ct_scans.csv"), seg_index_csv=str(idx / "seg_index.csv"),
-                       expected_scans=3)
+                       expected_scans=4)
     cfg["splits"].update(luna16_json=str(sp / "luna16.json"), lidc_json=str(sp / "lidc.json"),
                          nsclc_selected=str(sp / "nsclc_selected.csv"))
     cfg["qc"].update(dir=str(tmp_path / "qc_cfg"), n_cases=4)   # bị --qc-dir ghi đè
@@ -475,8 +476,12 @@ def _lidc_env(tmp_path, monkeypatch):
     monkeypatch.setattr(pl, "read_seg_frames", lambda p: segs[Path(p).relative_to(raw).as_posix()])
     flaky = {"calls": 0}
 
+    from src.data.ct_utils import StageError
+
     def read_ct(p):
         rel = Path(p).relative_to(raw).as_posix()
+        if rel == "P4/CT_S4":     # đúng bước + thông báo của preprocess_lidc.read_ct_series (đóng băng) khi trùng z
+            raise StageError("read_ct", "có 1 lát trùng tọa độ z")
         if rel == "P2/CT_S2":
             flaky["calls"] += 1
             if flaky["calls"] == 1:
@@ -505,7 +510,7 @@ def test_lidc_branch_independent_and_labels_by_readers(lidc_env):
     for name in ("scans.csv", "targets.csv", "ignored.csv", "manifest.json", "preprocess_3d_summary.json"):
         assert "../luna16" not in (out / name).read_text(encoding="utf-8"), name
     err = pd.read_csv(out / "errors.csv")
-    assert err["stage"].tolist() == ["nonuniform_slices"] and err["series_uid"].tolist() == ["S3"]
+    assert err["stage"].tolist() == ["nonuniform_slices", "read_ct"] and err["series_uid"].tolist() == ["S3", "S4"]
     assert lidc_env["flaky"]["calls"] == 2                         # OSError tạm thời được thử lại đúng 1 lần
     # .npz v2: int16 HU nguyên bản + thống kê khối phổi
     for sid in ("S1", "S2"):
@@ -525,10 +530,10 @@ def test_lidc_branch_independent_and_labels_by_readers(lidc_env):
         assert row["shell_soft_frac"] > 0                           # vỏ quanh nốt dính thành ngực có mô mềm (HU int16)
     summ = json.loads((out / "preprocess_3d_summary.json").read_text(encoding="utf-8"))
     c1 = summ["checks"]["1_counts_errors"]
-    assert summ["checks"]["all_ok"] and summ["n_skipped_nonuniform"] == 1
+    assert summ["checks"]["all_ok"] and summ["n_skipped_nonuniform"] == 1 and summ["n_skipped_duplicate_z"] == 1
     assert summ["preproc_version"] == 2 and summ["storage_dtype"] == "int16"
     assert c1["n_scans"] == 2 and c1["expected_targets"] == 2 and "n_reused_npz" not in c1
-    assert summ["lidc"]["n_label_anomaly"] == 9 and summ["lidc"]["n_npz"] == 2 and "reuse_dir" not in summ["lidc"]
+    assert summ["lidc"]["n_label_anomaly"] == 12 and summ["lidc"]["n_npz"] == 2 and "reuse_dir" not in summ["lidc"]
     man = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
     assert {"S1.npz", "S2.npz"} <= set(man["files"]) and "reused_from" not in man
     assert man["preproc_version"] == 2 and man["storage_dtype"] == "int16"
@@ -599,12 +604,70 @@ def test_lidc_detect_split_zero_leakage(lidc_env):
     where = {p: k for k in pp.SPLITS for p in det["patients"][k]}
     assert det["primary"] == "lidc" and det["dataset"] == "lidc"
     assert where["P2"] == "val" and det["assignment"]["P2"] == "lidc_val"            # val của lidc.json giữ nguyên
-    assert where["P3"] == "test" and det["assignment"]["P3"] == "luna16_test_guard"  # train lidc nhưng test luna16
+    # P3 (train lidc nhưng test luna16 → guard) chỉ có scan S3 lát không đều: bị loại khỏi split, ghi lại nguyên gán cũ
+    exc = {e["scan_id"]: e for e in det["excluded_raw_defects"]}
+    assert exc["S3"]["split"] == "test" and exc["S3"]["assignment"] == "luna16_test_guard"
+    assert "P3" not in where and "P4" not in where
     assert where["P1"] == "train"
     summ = json.loads((lidc_env["out"] / "preprocess_3d_summary.json").read_text(encoding="utf-8"))
     leak = summ["checks"]["4_no_leakage"]
     assert leak["ok"] and all(not leak[k]["patient_overlap"] for k in ("luna16", "lidc", "nsclc"))
     assert det["content_sha256"] == pp.content_sha256(det)
+
+
+def test_lidc_duplicate_z_scan_counted_as_raw_defect(lidc_env):
+    """Ca lát trùng tọa độ z (hàm đóng băng chặn ở `read_ct`) là lỗi DICOM gốc như `nonuniform_slices`: ghi
+    `skipped_duplicate_z`, trừ nốt của nó khỏi kỳ vọng, `n_errors = 0` → kiểm tra 1 đạt."""
+    frozen = (ROOT / "src" / "data" / "preprocess_lidc.py").read_text(encoding="utf-8")
+    assert pp.DUPLICATE_Z_MARK in frozen and 'StageError("read_ct"' in frozen   # cụm từ nhận diện khớp mã đóng băng
+    summ = json.loads((lidc_env["out"] / "preprocess_3d_summary.json").read_text(encoding="utf-8"))
+    c1 = summ["checks"]["1_counts_errors"]
+    assert c1["ok"] and c1["n_errors"] == 0
+    assert c1["n_scans"] + c1["n_skipped_nonuniform"] + c1["n_skipped_duplicate_z"] == c1["expected_scans"] == 4
+    assert [r["series_uid"] for r in c1["skipped_duplicate_z"]] == ["S4"]
+    assert c1["skipped_duplicate_z"][0]["stage"] == "read_ct"
+    assert [r["series_uid"] for r in c1["skipped_nonuniform"]] == ["S3"]
+    assert c1["expected_targets"] == c1["n_targets"] == 2       # nốt 4 bác sĩ của S3, S4 đã trừ
+    assert not (lidc_env["out"] / "S4.npz").exists()
+
+
+def test_lidc_split_drops_scans_without_npz(lidc_env):
+    """`detect_lidc.json` chỉ giữ scan có `.npz` (train_det / eval_det không gặp FileNotFoundError); scan bị loại ghi ở
+    `excluded_raw_defects`; `content_sha256`, `stats`, leakage và manifest tính trên split đã lọc."""
+    out = lidc_env["out"]
+    det = json.loads(lidc_env["split"].read_text(encoding="utf-8"))
+    listed = {s for k in pp.SPLITS for s in det[k]}
+    assert listed == {p.stem for p in out.glob("*.npz")} == {"S1", "S2"}
+    assert all((out / f"{s}.npz").is_file() for s in listed)
+    exc = {e["scan_id"]: e for e in det["excluded_raw_defects"]}
+    assert set(exc) == {"S3", "S4"} and det["excluded_other"] == []
+    assert exc["S3"]["raw_defect"] == "nonuniform_slices" and exc["S4"]["raw_defect"] == "duplicate_z"
+    assert exc["S4"]["patient_id"] == "P4" and exc["S4"]["split"] == "train" and exc["S4"]["n_annotations"] == 1
+    assert {p for k in pp.SPLITS for p in det["patients"][k]} == {"P1", "P2"}
+    assert set(det["assignment"]) == {"P1", "P2"} and sum(det["assignment_counts"].values()) == 2
+    assert sum(det["stats"][k]["n_scans"] for k in pp.SPLITS) == 2
+    assert sum(det["stats"][k]["n_nodules"] for k in pp.SPLITS) == 2
+    assert det["content_sha256"] == pp.content_sha256(det)
+    summ = json.loads((out / "preprocess_3d_summary.json").read_text(encoding="utf-8"))
+    assert summ["split"]["content_sha256"] == det["content_sha256"] and summ["split"]["n_excluded_raw_defects"] == 2
+    assert summ["checks"]["4_no_leakage"]["ok"]
+    man = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert man["split"]["content_sha256"] == det["content_sha256"]
+    assert man["split"]["sha256"] == pp.sha256_file(lidc_env["split"])     # manifest ghi SAU khi lọc split
+
+
+def test_restrict_split_to_scans_noop_and_other_errors():
+    scans, luna, lidc = _toy_sources()
+    sp = pp.build_detect_splits(scans, luna, lidc, seed=42, primary="lidc")
+    all_ids = [s for k in pp.SPLITS for s in sp[k]]
+    assert pp.restrict_split_to_scans(sp, scans, all_ids, pd.DataFrame()) is None
+    gone = sp["train"][0]
+    err = pd.DataFrame([{"series_uid": gone, "patient_id": "x", "stage": "preprocess", "error": "ValueError: hỏng"}])
+    new = pp.restrict_split_to_scans(sp, scans, [s for s in all_ids if s != gone], err)
+    assert gone not in new["train"] and new["excluded_raw_defects"] == []
+    assert [e["scan_id"] for e in new["excluded_other"]] == [gone] and new["excluded_other"][0]["stage"] == "preprocess"
+    for k in pp.SPLITS:   # scan còn lại giữ nguyên split
+        assert new[k] == [s for s in sp[k] if s != gone]
 
 
 def test_build_detect_splits_lidc_primary_locks_both_heldouts():
