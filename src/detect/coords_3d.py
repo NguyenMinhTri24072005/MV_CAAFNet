@@ -29,10 +29,18 @@ tại `i`), thứ tự `(z, y, x)`:
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import math
+import os
+import shutil
+import threading
+import time
+import zipfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Iterable
 
 import numpy as np
 import SimpleITK as sitk
@@ -307,9 +315,10 @@ def sliding_window_grid(shape_zyx, patch: int = 96, stride: int = 64) -> list[tu
     return [(z, y, x) for z in zs for y in ys for x in xs]
 
 
-def extract_window(vol: np.ndarray, start_zyx, patch: int = 96, pad_value: int = PAD_HU_I16) -> np.ndarray:
+def extract_window(vol: np.ndarray, start_zyx, patch: int = 96, pad_value: float = PAD_HU_I16) -> np.ndarray:
     """Cắt cửa sổ `patch³` bắt đầu tại `start_zyx` (có thể âm / vượt biên) — phần ngoài khối đệm `pad_value`
-    (mặc định `-1000 HU`, cùng dtype với `vol`)."""
+    (mặc định `-1000 HU`; ép sang dtype của `vol`, ví dụ giá trị đã chuẩn hóa khi `vol` là `float32`). Kết quả luôn là
+    bản sao (an toàn khi `vol` là `np.memmap` sẽ đóng ngay sau đó)."""
     out = np.full((patch,) * 3, pad_value, dtype=vol.dtype)
     src, dst = [], []
     for s, n in zip((int(v) for v in start_zyx), vol.shape):
@@ -551,3 +560,192 @@ def load_scan_npz(path, with_volume: bool = True) -> ScanVolume:
         return ScanVolume(vol_hu=vol, hu_mean=float(z["hu_mean"]), hu_std=float(z["hu_std"]),
                           geometry=Geometry3D.from_npz(z),
                           lung_crop_fallback=bool(z["lung_crop_fallback"]) if "lung_crop_fallback" in z.files else False)
+
+
+# ---------------------------------------------------------------------------
+# Cache `.npy` không nén + `mmap` (tùy chọn, biến môi trường `DET_NPY_CACHE`) — tăng tốc đọc khi train / val / eval
+# ---------------------------------------------------------------------------
+# `<scan_id>.npz` nén → mỗi lần lấy 1 patch 96³ phải giải nén cả khối (~50–100 MB). Khi `DET_NPY_CACHE` trỏ tới một thư
+# mục trên đĩa local (Colab: `/content/det_npy_cache`), `vol_hu` được giải nén 1 lần thành `<scan_id>.npy` (`int16`) +
+# `<scan_id>.json` (metadata nhẹ: `hu_mean`, `hu_std`, `shape`, `geometry`) trong thư mục con riêng của từng `data_dir`
+# (`<tên>_<băm đường dẫn>` → không lẫn `luna16` / `lidc` / `nsclc`), rồi đọc bằng `np.load(mmap_mode="r")` — chỉ trang
+# đĩa chứa patch được đọc. Khóa mỗi scan = SHA-256 trong `manifest.json` của `data_dir` (+ kích thước tệp), thiếu thì
+# `(size, mtime_ns)` của `.npz`: `.npz` đổi → khóa đổi → mục cache bị coi là cũ (đọc `.npz`) và được tạo lại ở lần
+# `ensure_npy_cache` kế tiếp. Không đặt / rỗng → hành vi đọc `.npz` như cũ. Giá trị trả về trùng từng bit với `.npz`.
+NPY_CACHE_ENV = "DET_NPY_CACHE"
+NPY_CACHE_VERSION = 1
+NPY_CACHE_MIN_FREE_GB = 25.0       # [A] luôn chừa ≥ 25 GB trống sau khi giải nén, không đủ → đọc .npz như cũ
+NPY_CACHE_WORKERS = 4
+
+
+def npy_cache_root() -> Path | None:
+    """Thư mục gốc cache từ `DET_NPY_CACHE` (`None` nếu không đặt hoặc rỗng)."""
+    v = os.environ.get(NPY_CACHE_ENV, "").strip()
+    return Path(v) if v else None
+
+
+def npy_cache_dir(data_dir, root=None) -> Path | None:
+    """Thư mục con cache riêng của `data_dir`: `<root>/<tên data_dir>_<sha1(đường dẫn tuyệt đối)[:10]>`."""
+    root = npy_cache_root() if root is None else Path(root)
+    if root is None:
+        return None
+    d = Path(data_dir).resolve()
+    return root / f"{d.name}_{hashlib.sha1(d.as_posix().encode('utf-8')).hexdigest()[:10]}"
+
+
+def read_manifest_files(data_dir) -> dict[str, str] | None:
+    """`{tên tệp: sha256}` từ `<data_dir>/manifest.json` (`None` nếu thiếu / hỏng)."""
+    p = Path(data_dir) / "manifest.json"
+    if not p.is_file():
+        return None
+    try:
+        files = json.loads(p.read_text(encoding="utf-8")).get("files") or {}
+    except (OSError, ValueError):
+        return None
+    return {str(k): str(v) for k, v in files.items()}
+
+
+def npz_cache_key(npz_path, manifest_files: dict[str, str] | None = None) -> str:
+    """Khóa cache 1 scan: `sha256:<SHA-256 trong manifest>:<size>` hoặc `stat:<size>:<mtime_ns>` khi manifest thiếu."""
+    p = Path(npz_path)
+    st = p.stat()
+    h = (manifest_files or {}).get(p.name)
+    return f"sha256:{h}:{st.st_size}" if h else f"stat:{st.st_size}:{st.st_mtime_ns}"
+
+
+def _cache_paths(cache_dir: Path, scan_id: str) -> tuple[Path, Path]:
+    return Path(cache_dir) / f"{scan_id}.npy", Path(cache_dir) / f"{scan_id}.json"
+
+
+def read_cache_meta(cache_dir, scan_id: str, key: str) -> dict[str, Any] | None:
+    """Metadata của mục cache nếu hợp lệ với `key` (và tệp `.npy` tồn tại), ngược lại `None`."""
+    npy, meta = _cache_paths(Path(cache_dir), scan_id)
+    try:
+        m = json.loads(meta.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if m.get("version") != NPY_CACHE_VERSION or m.get("key") != key or not npy.is_file():
+        return None
+    return m
+
+
+def _atomic_write(path: Path, write: Callable[[Any], None]) -> None:
+    """Ghi vào `<path>.<pid>.<thread>.tmp` rồi `os.replace` (không bao giờ để lại tệp ghi dở dưới tên thật)."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        with open(tmp, "wb") as fh:
+            write(fh)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def build_npy_cache_entry(npz_path, cache_dir, key: str) -> dict[str, Any]:
+    """Giải nén `vol_hu` của 1 `.npz` → `<scan_id>.npy` + `<scan_id>.json` (metadata ghi sau cùng = dấu "xong")."""
+    npz = Path(npz_path)
+    sid = npz.stem
+    sc = load_scan_npz(npz)
+    vol = np.ascontiguousarray(sc.vol_hu)
+    g = sc.geometry
+    meta = {"version": NPY_CACHE_VERSION, "key": key, "scan_id": sid, "shape": [int(v) for v in vol.shape],
+            "dtype": str(vol.dtype), "hu_mean": float(sc.hu_mean), "hu_std": float(sc.hu_std),
+            "lung_crop_fallback": bool(sc.lung_crop_fallback),
+            "geometry": {"orig_shape_zyx": list(g.orig_shape_zyx), "orig_spacing_zyx": list(g.orig_spacing_zyx),
+                         "origin_xyz": list(g.origin_xyz), "direction": list(g.direction),
+                         "resampled_shape_zyx": list(g.resampled_shape_zyx), "crop_zyx": list(g.crop_zyx),
+                         "spacing_1mm": float(g.spacing_1mm)}}
+    npy, meta_path = _cache_paths(Path(cache_dir), sid)
+    _atomic_write(npy, lambda fh: np.save(fh, vol, allow_pickle=False))
+    _atomic_write(meta_path, lambda fh: fh.write(json.dumps(meta, ensure_ascii=False).encode("utf-8")))
+    return meta
+
+
+def _npz_volume_bytes(npz: Path) -> int:
+    """Kích thước `vol_hu.npy` sau giải nén (đọc thư mục zip, không giải nén); lỗi → ước lượng thô 4 × tệp nén."""
+    try:
+        with zipfile.ZipFile(npz) as zf:
+            return int(zf.getinfo("vol_hu.npy").file_size)
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return 4 * npz.stat().st_size
+
+
+def ensure_npy_cache(data_dir, scan_ids: Iterable[str], *, root=None, workers: int = NPY_CACHE_WORKERS,
+                     min_free_gb: float = NPY_CACHE_MIN_FREE_GB, log: Callable[[str], None] = print) -> Path | None:
+    """Bảo đảm mọi scan trong `scan_ids` có mục cache hợp lệ; trả thư mục cache, hoặc `None` (= đọc `.npz`) khi
+    `DET_NPY_CACHE` không đặt, không tạo được thư mục, hoặc đĩa trống `< cần thêm + min_free_gb`. Scan lỗi khi giải nén
+    chỉ bị cảnh báo (đường đọc tự rơi về `.npz` cho scan đó). Giải nén song song `workers` luồng, ghi atomic."""
+    cache_dir = npy_cache_dir(data_dir, root)
+    if cache_dir is None:
+        return None
+    data_dir = Path(data_dir)
+    man = read_manifest_files(data_dir)
+    todo, need = [], 0
+    for sid in dict.fromkeys(str(s) for s in scan_ids):
+        npz = data_dir / f"{sid}.npz"
+        if not npz.is_file():
+            continue                                # để đường đọc .npz báo lỗi thiếu tệp như cũ
+        key = npz_cache_key(npz, man)
+        if read_cache_meta(cache_dir, sid, key) is None:
+            todo.append((npz, key))
+            need += _npz_volume_bytes(npz)
+    if not todo:
+        return cache_dir
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        free = shutil.disk_usage(cache_dir).free
+    except OSError as e:
+        log(f"⚠ [npy_cache] không dùng được {cache_dir} ({e}) → đọc .npz như cũ")
+        return None
+    gib = 2 ** 30
+    if free < need + float(min_free_gb) * gib:
+        log(f"⚠ [npy_cache] đĩa còn {free / gib:.1f} GB < cần {need / gib:.1f} GB + {float(min_free_gb):.0f} GB dự "
+            f"phòng ({cache_dir}) → đọc .npz như cũ")
+        return None
+    log(f"[npy_cache] giải nén {len(todo)} scan ({need / gib:.1f} GB, {int(workers)} luồng) → {cache_dir}")
+    t0, done, failed = time.time(), 0, []
+    step = max(1, len(todo) // 10)
+    with ThreadPoolExecutor(max_workers=max(1, int(workers))) as ex:
+        futs = {ex.submit(build_npy_cache_entry, npz, cache_dir, key): npz.stem for npz, key in todo}
+        for f in as_completed(futs):
+            try:
+                f.result()
+            except Exception as e:                  # noqa: BLE001 — scan lỗi vẫn đọc được qua .npz
+                failed.append(futs[f])
+                log(f"⚠ [npy_cache] {futs[f]}: {type(e).__name__}: {e} → scan này đọc .npz")
+            done += 1
+            if done % step == 0 or done == len(todo):
+                log(f"[npy_cache] {done}/{len(todo)} scan ({time.time() - t0:.0f}s)")
+    if failed:
+        log(f"⚠ [npy_cache] {len(failed)} scan không tạo được cache")
+    return cache_dir
+
+
+def load_scan_cached(npz_path, cache_dir, manifest_files: dict[str, str] | None = None) -> ScanVolume | None:
+    """`ScanVolume` từ cache (`vol_hu` là `np.memmap` chỉ đọc) nếu mục cache khớp khóa hiện tại của `.npz`, ngược lại
+    `None`. Người gọi cắt / chuẩn hóa xong thì bỏ tham chiếu để đóng mmap (không giữ qua `fork`)."""
+    npz = Path(npz_path)
+    try:
+        key = npz_cache_key(npz, manifest_files)
+    except OSError:
+        return None
+    m = read_cache_meta(cache_dir, npz.stem, key)
+    if m is None:
+        return None
+    try:
+        vol = np.load(_cache_paths(Path(cache_dir), npz.stem)[0], mmap_mode="r", allow_pickle=False)
+    except (OSError, ValueError):
+        return None
+    if list(vol.shape) != list(m["shape"]) or str(vol.dtype) != m["dtype"]:
+        return None
+    return ScanVolume(vol_hu=vol, hu_mean=float(m["hu_mean"]), hu_std=float(m["hu_std"]),
+                      geometry=Geometry3D.from_npz(m["geometry"]), lung_crop_fallback=bool(m["lung_crop_fallback"]))
+
+
+def load_scan_volume(npz_path, cache_dir=None, manifest_files: dict[str, str] | None = None) -> ScanVolume:
+    """Đọc 1 scan: cache `.npy` mmap nếu `cache_dir` có mục hợp lệ, ngược lại `load_scan_npz` (hành vi cũ)."""
+    if cache_dir is not None:
+        sc = load_scan_cached(npz_path, cache_dir, manifest_files)
+        if sc is not None:
+            return sc
+    return load_scan_npz(npz_path)

@@ -139,6 +139,147 @@ def test_sphere_nms_merges_duplicates():
     assert keep[:, 4].tolist() == [0.9, 0.7]
 
 
+def _sphere_nms_bruteforce(cands, siou_thresh=0.2, min_dist_mm=3.0, max_keep=None):
+    """Bản đối chứng = `froc.sphere_nms` trước tối ưu: tính `SIoU` với mọi cầu còn sống."""
+    from src.detect import sphere
+
+    c = np.asarray(cands, np.float64).reshape(-1, 5)
+    if not len(c):
+        return c
+    c = c[np.argsort(-c[:, 4], kind="stable")]
+    alive = np.ones(len(c), bool)
+    keep = []
+    for i in range(len(c)):
+        if not alive[i]:
+            continue
+        keep.append(i)
+        if max_keep and len(keep) >= max_keep:
+            break
+        rest = np.flatnonzero(alive)
+        rest = rest[rest > i]
+        if not len(rest):
+            continue
+        d = np.sqrt(((c[rest, :3] - c[i, :3]) ** 2).sum(1))
+        s = sphere.siou(c[rest, :3], c[rest, 3], c[i, :3], c[i, 3])
+        kill = (s > siou_thresh) | (d <= np.maximum(np.maximum(c[rest, 3], c[i, 3]), min_dist_mm))
+        alive[rest[kill]] = False
+    return c[keep]
+
+
+def _nms_cases(rng):
+    """Ứng viên ngẫu nhiên: cụm dày (cắt nhau), cầu rời xa, cầu chạm nhau đúng `d = r_a + r_b`, cầu lồng nhau (cùng /
+    gần cùng tâm), điểm trùng nhau (kiểm sắp xếp ổn định)."""
+    n = int(rng.integers(5, 120))
+    ctr = rng.uniform(0, 60, (n, 3))
+    ctr[: n // 2] = rng.uniform(20, 26, (n // 2, 3))                       # cụm dày → cắt / lồng nhau
+    r = rng.uniform(0.5, 12.0, n)
+    s = np.round(rng.uniform(0.05, 1.0, n), 2)                             # có điểm trùng
+    c = np.column_stack([ctr, r, s])
+    extra = [cand(0, 0, 0, 2, .99), cand(5, 0, 0, 3, .98),                 # chạm nhau: d = 5 = 2 + 3
+             cand(0, 40, 0, 1.5, .97), cand(0, 40, 4, 2.5, .96),           # chạm nhau: d = 4
+             cand(50, 50, 50, 9, .95), cand(50, 50, 50, 2, .94),           # lồng nhau cùng tâm
+             cand(50, 50, 52, 1, .93), cand(70, 70, 70, 4, .5), cand(90, 90, 90, 4, .5)]
+    return np.concatenate([c, np.asarray(extra, np.float64)])
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_sphere_nms_prefilter_matches_bruteforce(seed):
+    rng = np.random.default_rng(seed)
+    c = _nms_cases(rng)
+    for tau in (0.0, 0.05, 0.2, 0.5, 0.99, -0.1):
+        for min_dist in (0.0, 3.0):
+            for max_keep in (None, 1, 5, 100):
+                got = froc.sphere_nms(c, tau, min_dist, max_keep)
+                want = _sphere_nms_bruteforce(c, tau, min_dist, max_keep)
+                assert got.shape == want.shape and np.array_equal(got, want), (seed, tau, min_dist, max_keep)
+    assert froc.sphere_nms(np.zeros((0, 5))).shape == (0, 5)
+
+
+def _infer_volume_per_window_ref(model_fn, vol_hu, strides, *, patch, sw_stride, coord, batch, norm_mode, hu_mean,
+                                 hu_std, hu_window, score_thresh=0.05, edge_mm=8.0, nms_siou=0.2, nms_min_dist_mm=3.0,
+                                 max_candidates=100):
+    """Bản đối chứng = `froc.infer_volume` trước tối ưu: cắt cửa sổ (đệm -1000 HU) rồi chuẩn hóa từng cửa sổ."""
+    from src.detect.coords_3d import coord_maps, extract_window, normalize_volume, sliding_window_grid
+
+    starts = sliding_window_grid(vol_hu.shape, patch, sw_stride)
+    cands = []
+    for i in range(0, len(starts), int(batch)):
+        chunk = starts[i:i + int(batch)]
+        xs = []
+        for s in chunk:
+            img = normalize_volume(extract_window(vol_hu, s, patch), norm_mode, hu_mean=hu_mean, hu_std=hu_std,
+                                   hu_window=hu_window)[None]
+            xs.append(np.concatenate([img, coord_maps(s, vol_hu.shape, patch)]) if coord else img)
+        outs = model_fn(np.stack(xs).astype(np.float32))
+        for lv, R in zip(outs, strides):
+            prob, rad, off = lv
+            for b, s in enumerate(chunk):
+                cands.append(froc.decode_window(prob[b], rad[b], off[b], int(R), s, score_thresh, vol_hu.shape, patch,
+                                                edge_mm))
+    allc = np.concatenate(cands) if cands else np.zeros((0, 5))
+    return froc.sphere_nms(allc, nms_siou, nms_min_dist_mm, max_candidates)
+
+
+@pytest.mark.parametrize("norm_mode,hu_mean,hu_std,hu_window", [
+    ("zscore", -612.37, 391.9, (-1000.0, 400.0)), ("zscore", 13.0, 0.0, (-1000.0, 400.0)),
+    ("window", None, None, (-1000.0, 400.0)), ("window", None, None, (-1350.0, 150.0))])
+@pytest.mark.parametrize("coord", [False, True])
+def test_infer_volume_whole_volume_norm_bit_identical(norm_mode, hu_mean, hu_std, hu_window, coord, tmp_path):
+    rng = np.random.default_rng(7)
+    shape = (70, 130, 101)                                        # không chia hết → cửa sổ cuối áp biên + khối nhỏ hơn
+    vol = rng.integers(-1400, 2500, shape).astype(np.int16)      # cả HU ngoài cửa sổ [-1000, 400]
+    vol[30, 60, 40] = 3000
+    patch, strides = 32, [4, 8]
+    seen_new, seen_ref = [], []
+    base = _bright_voxel_model(strides, patch)
+
+    def rec(store):
+        def fn(x):
+            store.append(x.copy())
+            return base(x)
+        return fn
+
+    kw = dict(patch=patch, sw_stride=24, coord=coord, batch=3, norm_mode=norm_mode, hu_mean=hu_mean, hu_std=hu_std,
+              hu_window=hu_window)
+    got = froc.infer_volume(rec(seen_new), vol, strides, **kw)
+    want = _infer_volume_per_window_ref(rec(seen_ref), vol, strides, **kw)
+    assert len(seen_new) == len(seen_ref) > 1
+    for a, b in zip(seen_new, seen_ref):                            # đầu vào mạng trùng từng bit (kể cả ±0.0)
+        assert a.dtype == b.dtype == np.float32 and np.array_equal(a.view(np.uint32), b.view(np.uint32))
+    assert np.array_equal(got, want)
+    # nhận cả np.memmap (đường cache .npy)
+    mm_path = tmp_path / "v.npy"
+    np.save(mm_path, vol)
+    mm = np.load(mm_path, mmap_mode="r")
+    assert np.array_equal(froc.infer_volume(base, mm, strides, **kw), got)
+    del mm
+
+
+def test_evaluate_split_same_with_and_without_npy_cache(toy_detect_data, tmp_path, monkeypatch):
+    from src.detect import coords_3d as c3
+    from src.detect.det_config import level_strides
+    from src.detect.eval_det import evaluate_split, infer_batch, infer_params
+
+    d, _ = toy_detect_data
+    cfg = load_det_config(BASELINE)
+    fn = _bright_voxel_model(level_strides(cfg), int(cfg["data"]["patch_size"]))
+    ids = ["scan4", "scan5"]
+    monkeypatch.delenv(c3.NPY_CACHE_ENV, raising=False)
+    s0, p0 = evaluate_split(fn, d, ids, cfg, infer_params(cfg), progress=False)
+    monkeypatch.setenv(c3.NPY_CACHE_ENV, str(tmp_path / "npy_cache"))
+    s1, p1 = evaluate_split(fn, d, ids, cfg, infer_params(cfg), progress=False)   # tạo cache (split test) khi cần
+    cache = c3.npy_cache_dir(d)
+    assert sorted(p.name for p in cache.glob("*.npy")) == ["scan4.npy", "scan5.npy"]
+    s2, p2 = evaluate_split(fn, d, ids, cfg, infer_params(cfg), progress=False)   # đọc lại từ cache
+    for p in (p1, p2):
+        for sid in ids:
+            assert np.array_equal(p[sid]["cands"], p0[sid]["cands"]) and len(p0[sid]["cands"])
+            assert p[sid]["geometry"] == p0[sid]["geometry"]
+    for s in (s1, s2):
+        assert s["cpm"] == s0["cpm"] and s["recall@1"] == s0["recall@1"]
+    assert infer_batch(type("D", (), {"type": "cuda"})()) == 8 and infer_batch(type("D", (), {"type": "cpu"})()) == 1
+
+
 def _bright_voxel_model(strides, patch):
     """Mô hình giả: đỉnh `M_C` tại ô lưới chứa voxel sáng nhất của cửa sổ, offset chính xác, r = 5 mm."""
     def fn(x):
@@ -356,6 +497,42 @@ def test_bundle_meta_and_sha256sums(tmp_path):
 # ---------------------------------------------------------------------------
 # Đường ống thật (torch + onnx + onnxruntime) — Colab
 # ---------------------------------------------------------------------------
+def test_train_det_npy_cache_same_losses_and_val_every_resume(toy_detect_data, tmp_path, monkeypatch):
+    """Cần torch (Colab): train_det có / không `DET_NPY_CACHE` cho cùng loss + val_cpm; DataLoader 2 worker đọc mmap;
+    `--resume` chấp nhận `train.val_every` khác run đã lưu ([A])."""
+    pytest.importorskip("torch")
+    from src.detect import coords_3d as c3
+    from src.detect import train_det
+
+    d, split = toy_detect_data
+
+    def args(out, epochs, val_every, workers):
+        sets = {"model.channels": "[8,16,16,32]", "model.blocks_per_stage": 1, "data.patch_size": 32,
+                "train.progress_bar": "false", "eval.sw_stride": 16, "train.warmup_epochs": 0,
+                "train.val_every": val_every, "data.num_workers": workers}
+        return ["--config", str(BASELINE), "--data-dir", str(d), "--splits", str(split), "--out-dir", str(out),
+                "--epochs", str(epochs), "--batch-size", "2", "--lr", "0.003", "--no-amp",
+                *[x for k, v in sets.items() for x in ("--set", f"{k}={v}")]]
+
+    logs = {}
+    for name, cache, workers in (("npz", None, 0), ("npy0", tmp_path / "c", 0), ("npy2", tmp_path / "c", 2)):
+        if cache is None:
+            monkeypatch.delenv(c3.NPY_CACHE_ENV, raising=False)
+        else:
+            monkeypatch.setenv(c3.NPY_CACHE_ENV, str(cache))
+        assert train_det.main(args(tmp_path / name, 1, 1, workers)) == 0
+        run = next((tmp_path / name / "luna16").iterdir())
+        logs[name] = pd.read_csv(run / "train_log.csv")
+    assert sorted(p.name for p in c3.npy_cache_dir(d).glob("*.npy")) == [f"scan{i}.npy" for i in range(5)]
+    for k in ("train_loss", "val_cpm"):
+        assert logs["npy0"][k].tolist() == pytest.approx(logs["npz"][k].tolist(), rel=1e-6, abs=1e-7)
+    assert np.isfinite(logs["npy2"]["train_loss"]).all()
+    # run đã lưu val_every 1 → --resume với val_every 2 được chấp nhận (chỉ đổi lịch chấm val, không đổi tên run)
+    run = next((tmp_path / "npy2" / "luna16").iterdir())
+    assert train_det.main(args(tmp_path / "npy2", 2, 2, 2) + ["--resume", "--run-name", run.name]) == 0
+    assert pd.read_csv(run / "train_log.csv")["epoch"].tolist() == [1, 2]
+
+
 def test_train_eval_export_pipeline(toy_detect_data, tmp_path, capsys):
     pytest.importorskip("torch")
     pytest.importorskip("onnx")

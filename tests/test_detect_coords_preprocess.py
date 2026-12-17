@@ -680,3 +680,173 @@ def test_build_detect_splits_lidc_primary_locks_both_heldouts():
     assert where["C"] == "val" and sp["assignment"]["C"] == "luna16_val"
     with pytest.raises(ValueError):
         pp.build_detect_splits(scans, luna, lidc, primary="nsclc")
+
+
+# ---------------------------------------------------------------------------
+# Cache `.npy` + mmap (`DET_NPY_CACHE`) — trùng từng bit với đường `.npz`, tự làm mới, thiếu đĩa → rơi về `.npz`
+# ---------------------------------------------------------------------------
+def _write_toy_npz(path: Path, vol: np.ndarray, fallback: bool = False) -> None:
+    shape = vol.shape
+    m, s = c3.hu_stats(vol)
+    geom = c3.Geometry3D(orig_shape_zyx=(shape[0] // 2, shape[1], shape[2]), orig_spacing_zyx=(2.0, 0.7, 0.7),
+                         origin_xyz=(-151.3, -170.25, -312.5), direction=(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0),
+                         resampled_shape_zyx=(shape[0] + 9, shape[1] + 20, shape[2] + 30),
+                         crop_zyx=(3, 3 + shape[0], 11, 11 + shape[1], 17, 17 + shape[2]))
+    np.savez_compressed(path, vol_hu=vol, hu_mean=m, hu_std=s, **geom.to_npz_fields(),
+                        lung_crop_fallback=np.asarray(fallback), preproc_version=np.asarray(2, np.int32))
+
+
+@pytest.fixture()
+def npy_cache_env(tmp_path, monkeypatch):
+    rng = np.random.default_rng(3)
+    d = tmp_path / "detect_3d" / "luna16"
+    d.mkdir(parents=True)
+    shapes = {"1.3.6.1.4.1.14519.5.2.1.6279.6001.100": (120, 150, 140), "S1": (70, 90, 110), "S2": (100, 100, 100)}
+    for i, (sid, shape) in enumerate(shapes.items()):
+        _write_toy_npz(d / f"{sid}.npz", rng.integers(-1200, 1800, shape).astype(np.int16), fallback=(i == 2))
+    ids = list(shapes)
+    pd.DataFrame([{"scan_id": ids[0], "patient_id": "P0", "z": 60.2, "y": 70.4, "x": 66.1, "r_mm": 6.0},
+                  {"scan_id": ids[0], "patient_id": "P0", "z": 20.0, "y": 30.0, "x": 40.0, "r_mm": 3.5},
+                  {"scan_id": "S1", "patient_id": "P1", "z": 30.0, "y": 44.0, "x": 50.0, "r_mm": 9.0}]).to_csv(
+        d / "targets.csv", index=False)
+    pd.DataFrame([{"scan_id": "S1", "patient_id": "P1", "z": 10.0, "y": 10.0, "x": 10.0, "r_mm": 4.0}]).to_csv(
+        d / "ignored.csv", index=False)
+    pp.write_manifest(d, None)
+    root = tmp_path / "npy_cache"
+    monkeypatch.setenv(c3.NPY_CACHE_ENV, str(root))
+    return d, ids, root
+
+
+def _items_equal(a: dict, b: dict) -> None:
+    assert set(a) == set(b)
+    for k in a:
+        if isinstance(a[k], np.ndarray):
+            assert a[k].dtype == b[k].dtype and np.array_equal(a[k], b[k]), k
+            if a[k].dtype == np.float32:
+                assert np.array_equal(a[k].view(np.uint32), b[k].view(np.uint32)), k
+        else:
+            assert a[k] == b[k], k
+
+
+def _release_mmaps():
+    import gc
+
+    gc.collect()                    # Windows: không thay được tệp .npy khi còn mmap mở
+
+
+@pytest.mark.parametrize("norm_mode,augment", [("zscore", True), ("window", False)])
+def test_npy_cache_dataset_bit_identical(npy_cache_env, norm_mode, augment):
+    from src.detect.dataset_3d import DetectionDataset
+    from src.detect.det_config import load_det_config
+
+    d, ids, root = npy_cache_env
+    cfg = load_det_config(ROOT / "configs" / "detect" / "scpm_baseline.yaml",
+                          [f"data.norm_mode={norm_mode}", "model.coord_maps=true"])
+    logs: list[str] = []
+    cache = c3.ensure_npy_cache(d, ids, log=logs.append)
+    assert cache is not None and cache.parent == root and cache.name.startswith("luna16_")
+    assert sorted(p.name for p in cache.glob("*.npy")) == sorted(f"{s}.npy" for s in ids)
+    assert not list(cache.glob("*.tmp")) and any("giải nén 3 scan" in m for m in logs)
+    ds0 = DetectionDataset(d, ids, cfg, augment=augment)                    # đường .npz cũ
+    ds1 = DetectionDataset(d, ids, cfg, augment=augment, npy_cache=cache)   # đường cache mmap
+    assert ds1.manifest_files and ds0.manifest_files is None
+    for sid in ids:
+        a, b = ds0.load_scan(sid), ds1.load_scan(sid)
+        assert isinstance(b.vol_hu, np.memmap) and not isinstance(a.vol_hu, np.memmap)
+        assert b.vol_hu.dtype == np.int16 and np.array_equal(a.vol_hu, b.vol_hu)
+        assert (a.hu_mean, a.hu_std, a.lung_crop_fallback) == (b.hu_mean, b.hu_std, b.lung_crop_fallback)
+        assert a.geometry == b.geometry
+        del a, b
+    for epoch in (0, 5):
+        ds0.set_epoch(epoch)
+        ds1.set_epoch(epoch)
+        for i in range(len(ids)):
+            _items_equal(ds0[i], ds1[i])
+    # lần gọi sau: mọi mục cache còn hợp lệ → không giải nén lại
+    logs.clear()
+    assert c3.ensure_npy_cache(d, ids, log=logs.append) == cache and logs == []
+
+
+def test_npy_cache_refreshes_when_npz_changes(npy_cache_env):
+    from src.detect.dataset_3d import DetectionDataset
+    from src.detect.det_config import load_det_config
+
+    d, ids, root = npy_cache_env
+    cfg = load_det_config(ROOT / "configs" / "detect" / "scpm_baseline.yaml", [])
+    cache = c3.ensure_npy_cache(d, ids, log=lambda m: None)
+    sid = ids[1]
+    old = c3.load_scan_npz(d / f"{sid}.npz")
+    # (1) có manifest: .npz đổi nội dung + manifest đổi SHA → mục cache cũ bị bỏ qua, rồi được tạo lại
+    _write_toy_npz(d / f"{sid}.npz", (old.vol_hu[:, :80, :] // 2 + 7).astype(np.int16))
+    pp.write_manifest(d, None)
+    new = c3.load_scan_npz(d / f"{sid}.npz")
+    ds = DetectionDataset(d, ids, cfg, npy_cache=cache)
+    sc = ds.load_scan(sid)
+    assert not isinstance(sc.vol_hu, np.memmap) and np.array_equal(sc.vol_hu, new.vol_hu)   # khóa lệch → .npz
+    assert sc.hu_mean == new.hu_mean != old.hu_mean
+    del sc
+    _release_mmaps()
+    logs: list[str] = []
+    c3.ensure_npy_cache(d, ids, log=logs.append)
+    assert any("giải nén 1 scan" in m for m in logs)
+    sc = ds.load_scan(sid)
+    assert isinstance(sc.vol_hu, np.memmap) and np.array_equal(sc.vol_hu, new.vol_hu)
+    assert (sc.hu_mean, sc.hu_std) == (new.hu_mean, new.hu_std)
+    del sc
+    _release_mmaps()
+    # (2) không có manifest: khóa (size, mtime_ns) → đổi tệp là tạo lại
+    (d / "manifest.json").unlink()
+    assert c3.read_manifest_files(d) is None
+    c3.ensure_npy_cache(d, ids, log=lambda m: None)                        # khóa đổi dạng sha256 → stat: tạo lại cả 3
+    ds2 = DetectionDataset(d, ids, cfg, npy_cache=cache)
+    vol3 = np.full((64, 64, 64), -321, np.int16)
+    _write_toy_npz(d / f"{sid}.npz", vol3)
+    st = (d / f"{sid}.npz").stat()
+    import os
+    os.utime(d / f"{sid}.npz", ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 9))
+    assert np.array_equal(ds2.load_scan(sid).vol_hu, vol3)                  # cache cũ không bao giờ trả dữ liệu sai
+    _release_mmaps()
+    logs.clear()
+    c3.ensure_npy_cache(d, ids, log=logs.append)
+    assert any("giải nén 1 scan" in m for m in logs)
+    sc = ds2.load_scan(sid)
+    assert isinstance(sc.vol_hu, np.memmap) and np.array_equal(sc.vol_hu, vol3)
+    del sc
+
+
+def test_npy_cache_low_disk_falls_back_to_npz(npy_cache_env, monkeypatch):
+    import collections
+
+    from src.detect.dataset_3d import DetectionDataset
+    from src.detect.det_config import load_det_config
+
+    d, ids, root = npy_cache_env
+    need = sum(c3._npz_volume_bytes(d / f"{s}.npz") for s in ids)
+    assert need == sum(int(np.prod(c3.load_scan_npz(d / f"{s}.npz").vol_hu.shape)) * 2 for s in ids) + 3 * 128
+    Usage = collections.namedtuple("Usage", "total used free")
+    margin = int(c3.NPY_CACHE_MIN_FREE_GB * 2 ** 30)
+    monkeypatch.setattr(c3.shutil, "disk_usage", lambda p: Usage(10 ** 13, 0, need + margin - 1))
+    logs: list[str] = []
+    assert c3.ensure_npy_cache(d, ids, log=logs.append) is None            # thiếu 1 byte → không crash, đọc .npz
+    assert any("đọc .npz như cũ" in m for m in logs) and not list(root.rglob("*.npy"))
+    cfg = load_det_config(ROOT / "configs" / "detect" / "scpm_baseline.yaml", [])
+    ds = DetectionDataset(d, ids, cfg, npy_cache=None)
+    assert ds[0]["image"].shape[-1] == int(cfg["data"]["patch_size"])
+    monkeypatch.setattr(c3.shutil, "disk_usage", lambda p: Usage(10 ** 13, 0, need + margin))
+    assert c3.ensure_npy_cache(d, ids, log=logs.append) is not None and len(list(root.rglob("*.npy"))) == 3
+
+
+def test_npy_cache_env_and_dir_per_data_dir(tmp_path, monkeypatch):
+    monkeypatch.delenv(c3.NPY_CACHE_ENV, raising=False)
+    assert c3.npy_cache_root() is None and c3.npy_cache_dir(tmp_path) is None
+    assert c3.ensure_npy_cache(tmp_path, ["x"]) is None
+    monkeypatch.setenv(c3.NPY_CACHE_ENV, "  ")
+    assert c3.npy_cache_root() is None
+    monkeypatch.setenv(c3.NPY_CACHE_ENV, str(tmp_path / "cache"))
+    dirs = {c3.npy_cache_dir(tmp_path / a / "detect_3d" / b) for a in ("x", "y") for b in ("luna16", "lidc", "nsclc")}
+    assert len(dirs) == 6 and all(p.parent == tmp_path / "cache" for p in dirs)
+    assert c3.npy_cache_dir(tmp_path / "x" / "detect_3d" / "lidc").name.startswith("lidc_")
+    # scan thiếu .npz: bỏ qua khi tạo cache (đường .npz báo lỗi thiếu tệp như cũ)
+    assert c3.ensure_npy_cache(tmp_path, ["không_có"]) == c3.npy_cache_dir(tmp_path)
+    with pytest.raises(FileNotFoundError):
+        c3.load_scan_volume(tmp_path / "không_có.npz", c3.npy_cache_dir(tmp_path))

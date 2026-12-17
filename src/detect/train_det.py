@@ -8,11 +8,15 @@
 Thư mục run `<out-dir>/<dataset>/<run_name>/` (`run_name = {config_stem}_s{seed}[__token…]`, tất định):
 `config_resolved.yaml`, `overrides.json`, `commit.txt`, `env.json`, `train.log`, `train_log.csv`, `last.pt` (trạng thái
 đầy đủ, ghi atomic mỗi epoch), `best.pt` (trọng số khi `val_cpm` tăng — chấm FROC/CPM trên `val` mỗi `train.val_every`
-epoch và ở epoch cuối, cùng hàm `froc.infer_volume` với `eval_det`).
+epoch và ở epoch cuối, cùng hàm `froc.infer_volume` với `eval_det`, `batch = 8` cửa sổ trên CUDA).
+Đặt biến môi trường `DET_NPY_CACHE` (thư mục đĩa local, notebook 14 dùng `/content/det_npy_cache`) → giải nén `.npz` của
+split `train` + `val` 1 lần thành `.npy` và đọc patch bằng mmap (`coords_3d.ensure_npy_cache`; đĩa trống không đủ → cảnh
+báo và đọc `.npz` như cũ). Không đổi kết quả: patch / nhãn trùng từng bit với đường `.npz`.
 
 - AMP (`train.amp`, fp16 + `GradScaler`; loss luôn fp32), `grad_accum` (`effective_bs = batch_size × grad_accum`),
   `grad_clip_norm`, lịch lr `paper_step` (khởi động `warmup_lr` → `lr`, ×`gamma` tại `milestones`) | `cosine` | `constant`.
-- `--resume`: nạp `last.pt` và tiếp tục; chỉ `train.epochs` / `train.progress_bar` được khác config đã lưu.
+- `--resume`: nạp `last.pt` và tiếp tục; chỉ `train.epochs` / `train.progress_bar` / `train.val_every` được khác config
+  đã lưu.
 - `--max-batches N`: smoke test (N batch/epoch, chấm val trên N scan).
 - `--overfit-steps N`: học thuộc 1 batch dương cố định (AdamW, `weight_decay = 0`, khởi động + cosine) rồi kiểm ứng viên
   Top-1 của từng patch lệch tâm nốt `< 1,5 mm`; thoát mã 1 nếu trượt.
@@ -32,6 +36,7 @@ from typing import Any
 import numpy as np
 
 from src.detect import froc
+from src.detect.coords_3d import ensure_npy_cache
 from src.detect.dataset_3d import DetectionDataset, load_split_scans, read_table
 from src.detect.det_config import level_strides, load_det_config, make_det_run_name, validate_det_config
 from src.utils import (OVERRIDES_NAME, RESOLVED_CONFIG_NAME, format_eta, get_logger, git_commit, load_config,
@@ -40,7 +45,9 @@ from src.utils import (OVERRIDES_NAME, RESOLVED_CONFIG_NAME, format_eta, get_log
 LOG_COLUMNS = ["epoch", "lr", "train_loss", "train_cls", "train_radius", "train_offset", "train_siou", "train_n_pos",
                "val_cpm", "val_recall@1", "val_recall@5", "val_max_sensitivity", "val_center_err_mm", "val_fp_per_scan",
                "seconds", "max_mem_gb"]
-RESUME_MUTABLE = {("train", "epochs"), ("train", "progress_bar")}
+# [A] val_every chỉ đổi epoch nào chấm val / ghi best.pt, không đổi quỹ đạo huấn luyện (val không dùng RNG) → cho phép
+# --resume run cũ đã lưu val_every: 10 sau khi mặc định đổi thành 4.
+RESUME_MUTABLE = {("train", "epochs"), ("train", "progress_bar"), ("train", "val_every")}
 OVERFIT_MAX_ERR_MM = 1.5
 
 
@@ -203,12 +210,12 @@ def truncate_log(path: Path, upto_epoch: int) -> None:
 
 
 def validate_cpm(model, cfg: dict, data_dir: Path, scan_ids: list[str], device, progress: bool) -> dict[str, Any]:
-    from src.detect.eval_det import evaluate_split, infer_params, torch_model_fn
+    from src.detect.eval_det import evaluate_split, infer_batch, infer_params, torch_model_fn
 
     model.eval()
     fn = torch_model_fn(model, device, bool(cfg["train"]["amp"]))
     summ, _ = evaluate_split(fn, data_dir, scan_ids, cfg, infer_params(cfg), n_boot=0, progress=progress,
-                             batch=2 if device.type == "cuda" else 1)
+                             batch=infer_batch(device))
     return summ
 
 
@@ -289,7 +296,11 @@ def main(argv: list[str] | None = None) -> int:
                  f"{'ĐẠT' if res['passed'] else 'TRƯỢT'} (ngưỡng < {OVERFIT_MAX_ERR_MM} mm)")
         return 0 if res["passed"] else 1
 
-    dset = DetectionDataset(data_dir, train_ids, cfg, targets, ignored)
+    val_scans = val_ids[: args.max_batches] if args.max_batches else val_ids
+    # cache .npy + mmap (DET_NPY_CACHE) cho train + val TRƯỚC khi tạo DataLoader; None → đọc .npz như cũ.
+    # Không bật persistent_workers: dset.set_epoch chạy ở tiến trình chính, worker phải được tạo lại mỗi epoch.
+    npy_cache = ensure_npy_cache(data_dir, train_ids + val_scans, log=log.info)
+    dset = DetectionDataset(data_dir, train_ids, cfg, targets, ignored, npy_cache=npy_cache)
     loader = DataLoader(dset, batch_size=int(tr["batch_size"]), shuffle=True, drop_last=True,
                         num_workers=int(cfg["data"]["num_workers"]), pin_memory=device.type == "cuda",
                         generator=torch.Generator().manual_seed(int(cfg["seed"])))
@@ -318,7 +329,6 @@ def main(argv: list[str] | None = None) -> int:
         log_csv.unlink()
 
     epochs, accum = int(tr["epochs"]), int(tr["grad_accum"])
-    val_scans = val_ids[: args.max_batches] if args.max_batches else val_ids
     t_run = time.time()
     for epoch in range(start_epoch, epochs):
         t0 = time.time()

@@ -20,7 +20,8 @@ import numpy as np
 from scipy import ndimage
 
 from src.detect import sphere
-from src.detect.coords_3d import HU_WINDOW, coord_maps, extract_window, normalize_volume, sliding_window_grid
+from src.detect.coords_3d import (HU_WINDOW, PAD_HU_I16, coord_maps, extract_window, normalize_volume,
+                                  sliding_window_grid)
 
 FROC_FPS = (0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0)
 TOPK_RECALL = (1, 3, 5, 10)
@@ -63,7 +64,12 @@ def decode_window(prob, radius, offset, stride: int, window_start=(0, 0, 0), sco
 
 def sphere_nms(cands: np.ndarray, siou_thresh: float = 0.2, min_dist_mm: float = 3.0,
                max_keep: int | None = None) -> np.ndarray:
-    """3D Sphere NMS (`Z10`): giữ cầu điểm cao, loại cầu có `SIoU > τ` hoặc tâm cách `≤ max(r_a, r_b, min_dist)`."""
+    """3D Sphere NMS (`Z10`): giữ cầu điểm cao, loại cầu có `SIoU > τ` hoặc tâm cách `≤ max(r_a, r_b, min_dist)`.
+
+    Tối ưu (kết quả trùng từng phần tử với bản tính `SIoU` cho mọi cặp): `sphere.siou` chỉ được gọi trên các cầu chưa bị
+    loại theo khoảng cách và **có thể giao nhau** — `sphere.center_distance` (cùng `ε`) `< r_a + r_b`; ngoài miền đó
+    `regime` = rời nhau nên `SIoU = 0` không thể `> τ` khi `τ ≥ 0` (`τ < 0` → tính trên mọi cầu như cũ).
+    """
     c = np.asarray(cands, np.float64).reshape(-1, 5)
     if not len(c):
         return c
@@ -76,13 +82,17 @@ def sphere_nms(cands: np.ndarray, siou_thresh: float = 0.2, min_dist_mm: float =
         keep.append(i)
         if max_keep and len(keep) >= max_keep:
             break
-        rest = np.flatnonzero(alive)
-        rest = rest[rest > i]
+        rest = np.flatnonzero(alive[i + 1:]) + (i + 1)
         if not len(rest):
             continue
         d = np.sqrt(((c[rest, :3] - c[i, :3]) ** 2).sum(1))
-        s = sphere.siou(c[rest, :3], c[rest, 3], c[i, :3], c[i, 3])
-        kill = (s > siou_thresh) | (d <= np.maximum(np.maximum(c[rest, 3], c[i, 3]), min_dist_mm))
+        kill = d <= np.maximum(np.maximum(c[rest, 3], c[i, 3]), min_dist_mm)
+        cand = ~kill
+        if siou_thresh >= 0:
+            cand &= sphere.center_distance(c[rest, :3], c[i, :3]) < c[rest, 3] + c[i, 3]
+        if cand.any():
+            sub = rest[cand]
+            kill[cand] = sphere.siou(c[sub, :3], c[sub, 3], c[i, :3], c[i, 3]) > siou_thresh
         alive[rest[kill]] = False
     return c[keep]
 
@@ -98,17 +108,21 @@ def infer_volume(model_fn: ModelFn, vol_hu: np.ndarray, strides: Sequence[int], 
     """Suy luận toàn khối bằng cửa sổ trượt `patch³` (bước `sw_stride`) → ứng viên sau Sphere NMS `(K, 5)` (crop_1mm).
 
     `model_fn(x [B, C, P, P, P] float32)` trả list theo mức (cùng thứ tự `strides`) các bộ `(prob, radius, offset)` NumPy
-    `[B, 1|3, G, G, G]` — dùng được cho cả PyTorch lẫn ONNX Runtime. `vol_hu` (`int16`) được chuẩn hóa từng cửa sổ
-    bằng `normalize_volume(norm_mode, hu_mean, hu_std, hu_window)` (đệm ngoài biên `-1000 HU` trước khi chuẩn hóa).
+    `[B, 1|3, G, G, G]` — dùng được cho cả PyTorch lẫn ONNX Runtime. `vol_hu` (`int16`, có thể là `np.memmap`) được
+    chuẩn hóa **một lần cho cả khối** bằng `normalize_volume(norm_mode, hu_mean, hu_std, hu_window)`, rồi cắt cửa sổ với
+    giá trị đệm = `normalize_volume(PAD_HU_I16)` — trùng từng bit với cắt (đệm `-1000 HU`) trước rồi chuẩn hóa từng cửa sổ
+    vì phép chuẩn hóa là phép toán từng phần tử `float32`.
     """
     starts = sliding_window_grid(vol_hu.shape, patch, sw_stride)
+    norm_kw = {"hu_mean": hu_mean, "hu_std": hu_std, "hu_window": hu_window}
+    vol_n = normalize_volume(vol_hu, norm_mode, **norm_kw)
+    pad_n = normalize_volume(np.array([PAD_HU_I16], np.int16), norm_mode, **norm_kw)[0]
     cands = []
     for i in range(0, len(starts), int(batch)):
         chunk = starts[i:i + int(batch)]
         xs = []
         for s in chunk:
-            img = normalize_volume(extract_window(vol_hu, s, patch), norm_mode, hu_mean=hu_mean, hu_std=hu_std,
-                                   hu_window=hu_window)[None]
+            img = extract_window(vol_n, s, patch, pad_value=pad_n)[None]
             xs.append(np.concatenate([img, coord_maps(s, vol_hu.shape, patch)]) if coord else img)
         outs = model_fn(np.stack(xs).astype(np.float32))
         for lv, R in zip(outs, strides):

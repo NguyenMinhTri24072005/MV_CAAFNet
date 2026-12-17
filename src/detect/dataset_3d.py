@@ -11,6 +11,10 @@ Phần ngoài khối được đệm `-1000 HU` (`int16`); cửa sổ được c
 nhưng hình cầu chạm patch và mọi vùng `ignored.csv` → vùng bỏ qua. Ngẫu nhiên tất định theo `(seed, epoch, index)`
 (gọi `set_epoch` mỗi epoch). `augment: true` (Phase 18 D3): lật 3 trục + xoay 90° trong mặt phẳng axial, biến đổi đồng bộ
 ảnh / kênh tọa độ / tâm nốt (bán kính bất biến).
+
+`npy_cache` (thư mục do `coords_3d.ensure_npy_cache` trả về khi đặt `DET_NPY_CACHE`): `__getitem__` mở `<scan_id>.npy`
+bằng `mmap_mode="r"`, cắt đúng patch rồi bỏ tham chiếu ngay (không giữ mmap trong dataset → an toàn khi `fork` worker);
+scan chưa có / cũ trong cache tự đọc `.npz`. Kết quả trùng từng bit với đường `.npz` cho cùng `(seed, epoch, index)`.
 """
 from __future__ import annotations
 
@@ -20,7 +24,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from src.detect.coords_3d import HU_WINDOW, ScanVolume, coord_maps, extract_window, load_scan_npz, normalize_volume
+from src.detect.coords_3d import (HU_WINDOW, ScanVolume, coord_maps, extract_window, load_scan_volume, normalize_volume,
+                                  read_manifest_files)
 from src.detect.det_config import in_channels, level_strides
 from src.detect.losses import assign_targets
 
@@ -78,7 +83,7 @@ def apply_augment(x: np.ndarray, spheres: list[np.ndarray], flips, k: int, patch
 class DetectionDataset:
     def __init__(self, data_dir: str | Path, scan_ids: list[str], cfg: dict, targets: pd.DataFrame | None = None,
                  ignored: pd.DataFrame | None = None, seed: int | None = None, augment: bool | None = None,
-                 pos_fraction: float | None = None):
+                 pos_fraction: float | None = None, npy_cache: str | Path | None = None):
         self.data_dir = Path(data_dir)
         self.scan_ids = [str(s) for s in scan_ids]
         self.cfg = cfg
@@ -99,6 +104,8 @@ class DetectionDataset:
         self.ignored = group_spheres(ig)
         self.norm_mode = str(d.get("norm_mode", "zscore"))
         self.hu_window = tuple(float(v) for v in d.get("hu_window", HU_WINDOW))
+        self.npy_cache = Path(npy_cache) if npy_cache else None
+        self.manifest_files = read_manifest_files(self.data_dir) if self.npy_cache else None   # dict str nhẹ, fork an toàn
 
     def __len__(self) -> int:
         return len(self.scan_ids)
@@ -110,7 +117,8 @@ class DetectionDataset:
         return np.random.default_rng([self.seed, self.epoch, int(index)])
 
     def load_scan(self, scan_id: str) -> ScanVolume:
-        return load_scan_npz(self.data_dir / f"{scan_id}.npz")
+        """Cache `.npy` mmap (nếu bật và mục cache khớp khóa `.npz`), ngược lại giải nén `.npz` như cũ."""
+        return load_scan_volume(self.data_dir / f"{scan_id}.npz", self.npy_cache, self.manifest_files)
 
     def load_volume(self, scan_id: str) -> np.ndarray:
         return self.load_scan(scan_id).vol_hu
@@ -172,4 +180,6 @@ class DetectionDataset:
         rng = self.rng(index)
         sc = self.load_scan(sid)
         start, _ = self.sample_start(sc.vol_hu.shape, self.nodules.get(sid, np.zeros((0, 4))), rng)
-        return self.make_item(sc.vol_hu, sid, start, rng, (sc.hu_mean, sc.hu_std))
+        item = self.make_item(sc.vol_hu, sid, start, rng, (sc.hu_mean, sc.hu_std))   # extract_window trả bản sao
+        del sc                                                                         # đóng mmap ngay
+        return item

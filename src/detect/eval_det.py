@@ -11,6 +11,8 @@ Chấm mọi split không phải `train` có trong tệp split (`luna16`: `val`,
 - `candidates.csv` (mỗi ứng viên sau Sphere NMS: tọa độ `crop_1mm`, voxel nguyên trên khối gốc LPS, tọa độ thế giới,
   trạng thái `TP/FP/ignored`), `per_nodule.csv`, `froc.csv`.
 Vùng `annotations_excluded` (`ignored.csv`) không tính TP/FP. Chỉ chọn checkpoint / ngưỡng trên `val` (`Z12`).
+Đặt `DET_NPY_CACHE` (thư mục đĩa local) → đọc scan qua cache `.npy` mmap dùng chung với `train_det` (scan chưa có, ví dụ
+split `test`, được giải nén khi cần; đĩa không đủ → đọc `.npz`). Suy luận `batch = 8` cửa sổ trên CUDA, `1` trên CPU.
 `torch` chỉ import khi chạy thật (`main`), phần chấm điểm dùng được với mọi `model_fn` (PyTorch hoặc ONNX Runtime).
 """
 from __future__ import annotations
@@ -25,12 +27,17 @@ import numpy as np
 import pandas as pd
 
 from src.detect import froc
-from src.detect.coords_3d import Geometry3D, load_scan_npz
+from src.detect.coords_3d import Geometry3D, ensure_npy_cache, load_scan_volume, read_manifest_files
 from src.detect.dataset_3d import group_spheres, read_table
 from src.detect.det_config import in_channels, level_strides, load_det_config
 from src.utils import RESOLVED_CONFIG_NAME, progress_iter, save_json
 
 SPLITS_EVAL = {"luna16": ("val", "test"), "lidc": ("val", "test"), "nsclc": ("test",)}
+INFER_BATCH_CUDA = 8              # [A] số cửa sổ 96³ mỗi lượt suy luận trên GPU (CPU: 1)
+
+
+def infer_batch(device) -> int:
+    return INFER_BATCH_CUDA if device.type == "cuda" else 1
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -75,13 +82,16 @@ def evaluate_split(model_fn: Callable, data_dir: str | Path, scan_ids: list[str]
         pid.update(dict(zip(sc["scan_id"], sc["patient_id"])))
     ids = list(scan_ids)[: max_scans] if max_scans else list(scan_ids)
     strides = level_strides(cfg)
+    npy_cache = ensure_npy_cache(data_dir, ids)          # None khi không đặt DET_NPY_CACHE / thiếu đĩa → .npz
+    man = read_manifest_files(data_dir) if npy_cache is not None else None
     per_scan: dict[str, dict] = {}
     t0 = time.time()
     for sid in progress_iter(ids, desc="eval_det", unit="scan", enabled=progress, leave=False, mininterval=2.0):
-        sc = load_scan_npz(data_dir / f"{sid}.npz")
+        sc = load_scan_volume(data_dir / f"{sid}.npz", npy_cache, man)
         geom = sc.geometry
         cands = froc.infer_volume(model_fn, sc.vol_hu, strides, batch=batch, hu_mean=sc.hu_mean, hu_std=sc.hu_std,
                                   **params)
+        del sc                                           # đóng mmap trước scan kế tiếp
         per_scan[sid] = {"cands": cands, "gts": gts.get(sid, np.zeros((0, 4))), "ignored": ign.get(sid, np.zeros((0, 4))),
                          "patient_id": pid.get(sid, sid), "geometry": geom}
     summ = froc.summarize(per_scan, float(cfg["eval"]["hit_min_mm"]), n_boot=int(n_boot), seed=int(seed))
@@ -165,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
         ids = [str(s) for s in js.get(split, [])]
         if not ids:
             continue
-        summ, per_scan = evaluate_split(fn, data_dir, ids, cfg, params, n_boot, seed, batch=2 if device.type == "cuda" else 1)
+        summ, per_scan = evaluate_split(fn, data_dir, ids, cfg, params, n_boot, seed, batch=infer_batch(device))
         meta = {"dataset": ds, "split": split, "ckpt": args.ckpt, "epoch": state.get("epoch"),
                 "run_dir": run_dir.as_posix(), "splits": splits.as_posix(),
                 "splits_sha256": js.get("content_sha256"), "params": params,

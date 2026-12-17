@@ -60,7 +60,7 @@ train:
   gamma: 0.1                      # [P]
   grad_clip_norm: 10.0            # [A] chặn bùng nổ gradient đầu epoch (0 = tắt)
   amp: true                       # [A] AMP fp16 trên L4 (loss luôn tính fp32)
-  val_every: 10                   # [A] chấm val_cpm mỗi 10 epoch (+ epoch cuối) → best.pt (~5 phút/lần trên L4)
+  val_every: 4                    # [A] chấm val_cpm mỗi 4 ep (+ ep cuối) → best.pt: 40 lần/160 ep, ~2 phút/lần trên L4
   progress_bar: true
 eval:
   sw_stride: 64                   # [A] Z7: chồng lấp 32 mm > nốt 30 mm (bài báo 24); eval_det --stride để đổi
