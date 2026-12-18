@@ -446,6 +446,55 @@ def test_operating_threshold_from_val_froc(tmp_path):
     assert edb.operating_threshold(tmp_path / "missing.csv") == (edb.FALLBACK_SCORE_THRESH, "fallback")
 
 
+REGISTRY_DETECT = ROOT / "app" / "models" / "registry_detect.yaml"
+MODEL_STORE = ROOT / "models"
+
+
+def _registry_detect_entries() -> list[dict]:
+    from caafseg.bundle import load_registry
+
+    assert REGISTRY_DETECT.is_file(), "thiếu app/models/registry_detect.yaml (Z9)"
+    return load_registry(REGISTRY_DETECT)
+
+
+def test_registry_detect_schema_and_single_production():
+    """`registry_detect.yaml` (Z9): cùng lược đồ `registry.yaml` + `task: detect`, tối đa 1 `production`."""
+    from caafseg.bundle import ID_RE, SEMVER_RE, validate_registry
+
+    entries = _registry_detect_entries()
+    assert entries and validate_registry(entries) == []
+    assert validate_registry(entries, require_production=True) == []          # Baseline v1.0.0 đã lên production
+    for e in entries:
+        assert set(e) == {"id", "version", "uri", "sha256", "task", "stage"}, e
+        assert e["task"] == "detect" and str(e["id"]).startswith("caafdet-") and ID_RE.match(e["id"])
+        assert SEMVER_RE.match(str(e["version"])) and e["uri"] == f"file://{e['id']}/{e['version']}"
+    assert sum(e["stage"] == "production" for e in entries) <= 1
+    # registry phân đoạn (CP-11) giữ nguyên: không có bundle detect nào lọt vào
+    seg = yaml.safe_load((ROOT / "app" / "models" / "registry.yaml").read_text(encoding="utf-8"))["bundles"]
+    assert not any(str(e["id"]).startswith("caafdet-") or e.get("task") == "detect" for e in seg)
+
+
+def test_registry_detect_matches_local_bundles():
+    """Bundle có mặt ở `models/` (Local; CI không có trọng số → skip): `sha256(SHA256SUMS)` khớp registry, mọi tệp khớp
+    `SHA256SUMS`, `bundle.yaml` đúng id / version / `task: detect`."""
+    from caafseg.bundle import bundle_digest, uri_to_path, verify_bundle
+
+    checked = 0
+    for e in _registry_detect_entries():
+        d = uri_to_path(e["uri"], MODEL_STORE)
+        if not d.is_dir():
+            continue
+        assert verify_bundle(d) == {}, e["id"]
+        assert bundle_digest(d) == e["sha256"], e["id"]
+        meta = yaml.safe_load((d / "bundle.yaml").read_text(encoding="utf-8"))
+        assert (meta["id"], str(meta["version"]), meta["task"]) == (e["id"], str(e["version"]), "detect")
+        rt = meta["runtime"]
+        assert int(rt["max_batch"]) >= 1 and int(rt["sw_stride_cpu"]) == int(meta["sw_stride_cpu"])
+        checked += 1
+    if not checked:
+        pytest.skip("models/caafdet-* không có ở máy này (bundle không theo dõi bằng git)")
+
+
 def test_bundle_meta_and_sha256sums(tmp_path):
     from caafseg.bundle import bundle_digest, verify_bundle
 

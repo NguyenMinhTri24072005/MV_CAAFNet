@@ -1,0 +1,10 @@
+# Registry Detector 3D (SPECS §15.4, §16.1, OPEN_ISSUES Z9) — theo dõi bằng git, KHÔNG chứa trọng số.
+# Tách riêng khỏi app/models/registry.yaml (bundle phân đoạn caafseg, CP-11) — tệp đó giữ nguyên 0 byte thay đổi.
+# Bundle nằm ở MODEL_STORE (Local: models/<id>/<version>/, gitignore) do src.detect.export_det_bundle / notebook 14 xuất ra.
+# Mỗi mục: {id, version, uri, sha256, task, stage}; cùng lược đồ registry.yaml + task: detect;
+# sha256 = SHA-256 của tệp SHA256SUMS trong bundle (caafseg.bundle.bundle_digest), tính lại sau khi tái niêm phong
+# bundle.yaml.runtime (benchmark CPU 4 luồng, reports/detect/cpu_benchmark_v1.0.0.md);
+# stage ∈ {candidate, staging, production, archived}; tối đa một production (Detector mặc định của Phase 16).
+bundles:
+  - {id: caafdet-luna16-scpm_baseline, version: "1.0.0", uri: "file://caafdet-luna16-scpm_baseline/1.0.0", sha256: 0a35ff28ffd86a28db172d690d6f1d8a10fe5c1d864312e2eb084a5f62d1beff, task: detect, stage: production}
+  - {id: caafdet-lidc-scpm_baseline, version: "1.0.0", uri: "file://caafdet-lidc-scpm_baseline/1.0.0", sha256: 34707106c963765010f75557f2522ab0eb663d38358efe725a757cd223bf7aa3, task: detect, stage: candidate}

@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 
 import numpy as np
+import yaml
 
 from conftest import REPO_ROOT
 
@@ -100,4 +101,7 @@ def find_bundles() -> list[Path]:
     store = model_store()
     if not store.is_dir():
         return []
-    return sorted(p.parent for p in store.glob("*/*/bundle.yaml"))
+    # Chỉ bundle phân đoạn: bundle Detector 3D (`task: detect`, Phase 15, registry_detect.yaml) dùng chung MODEL_STORE
+    # nhưng không theo lược đồ caafseg.bundle (§11.1) và có golden riêng (parity ONNX trong bundle.yaml.runtime).
+    return sorted(p.parent for p in store.glob("*/*/bundle.yaml")
+                  if (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("task", "segment") != "detect")

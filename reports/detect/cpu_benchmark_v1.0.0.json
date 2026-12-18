@@ -1,0 +1,436 @@
+{
+ "dual": {
+  "created": "2026-12-18T22:28:00",
+  "machine": {
+   "cpu": "Intel(R) Core(TM) i3-1005G1 CPU @ 1.20GHz",
+   "logical_cpus": 4,
+   "platform": "Windows-11-10.0.26100-SP0",
+   "python": "3.12.10"
+  },
+  "seg_bundle": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+  "seg_bundle_sha256": "716df9ed7b7bb67a92d5da11b16e6e4dbd89f6d66b3a3a3a55a5fdf3d5179e1f",
+  "seg_max_batch": 1,
+  "seg_threads": 4,
+  "det_bundle": "caafdet-luna16-scpm_baseline@1.0.0",
+  "sw_stride": 64,
+  "batch": 1,
+  "threads": 4,
+  "free_after_detect": false,
+  "runs": [
+   {
+    "case": "R01-081",
+    "orig_shape_zyx": [
+     450,
+     512,
+     512
+    ],
+    "read_dicom_s": 7.21,
+    "preprocess_s": 1.35,
+    "detect_s": 135.59,
+    "n_windows": 80,
+    "segment_s": 9.41,
+    "click_zyx": [
+     295,
+     249,
+     419
+    ],
+    "top1_score": 0.9624,
+    "top1_is_nodule": false,
+    "seg_voxels": 1994
+   },
+   {
+    "case": "R01-094",
+    "orig_shape_zyx": [
+     245,
+     512,
+     512
+    ],
+    "read_dicom_s": 3.0,
+    "preprocess_s": 3.94,
+    "detect_s": 304.1,
+    "n_windows": 210,
+    "segment_s": 9.56,
+    "click_zyx": [
+     115,
+     246,
+     163
+    ],
+    "top1_score": 0.9714,
+    "top1_is_nodule": true,
+    "seg_voxels": 2410
+   }
+  ],
+  "stages": [
+   {
+    "stage": "start",
+    "rss_mb": 76.7,
+    "peak_rss_mb": 76.7,
+    "peak_private_mb": 251.8
+   },
+   {
+    "stage": "load_caafseg",
+    "rss_mb": 131.3,
+    "peak_rss_mb": 157.4,
+    "peak_private_mb": 323.6
+   },
+   {
+    "stage": "load_caafdet",
+    "rss_mb": 146.1,
+    "peak_rss_mb": 157.4,
+    "peak_private_mb": 323.6
+   },
+   {
+    "stage": "R01-081:read_dicom",
+    "rss_mb": 414.4,
+    "peak_rss_mb": 1763.8,
+    "peak_private_mb": 1935.1
+   },
+   {
+    "stage": "R01-081:detect",
+    "rss_mb": 920.2,
+    "peak_rss_mb": 1763.8,
+    "peak_private_mb": 1935.1
+   },
+   {
+    "stage": "R01-081:segment",
+    "rss_mb": 1315.7,
+    "peak_rss_mb": 2103.2,
+    "peak_private_mb": 2497.2
+   },
+   {
+    "stage": "R01-094:read_dicom",
+    "rss_mb": 1097.3,
+    "peak_rss_mb": 2103.2,
+    "peak_private_mb": 2497.2
+   },
+   {
+    "stage": "R01-094:detect",
+    "rss_mb": 1151.8,
+    "peak_rss_mb": 2758.2,
+    "peak_private_mb": 3147.2
+   },
+   {
+    "stage": "R01-094:segment",
+    "rss_mb": 1215.2,
+    "peak_rss_mb": 2758.2,
+    "peak_private_mb": 3147.2
+   }
+  ],
+  "peak_rss_mb": 2758.2,
+  "peak_private_mb": 3147.2,
+  "slo_mb": 2252.8,
+  "passed": false
+ },
+ "dual_diagnostics": {
+  "r094_alone_default": {
+   "created": "2026-12-18T22:35:34",
+   "machine": {
+    "cpu": "Intel(R) Core(TM) i3-1005G1 CPU @ 1.20GHz",
+    "logical_cpus": 4,
+    "platform": "Windows-11-10.0.26100-SP0",
+    "python": "3.12.10"
+   },
+   "seg_bundle": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+   "seg_bundle_sha256": "716df9ed7b7bb67a92d5da11b16e6e4dbd89f6d66b3a3a3a55a5fdf3d5179e1f",
+   "seg_max_batch": 1,
+   "seg_threads": 4,
+   "det_bundle": "caafdet-luna16-scpm_baseline@1.0.0",
+   "sw_stride": 64,
+   "batch": 1,
+   "threads": 4,
+   "free_after_detect": false,
+   "det_cpu_mem_arena": true,
+   "runs": [
+    {
+     "case": "R01-094",
+     "orig_shape_zyx": [
+      245,
+      512,
+      512
+     ],
+     "read_dicom_s": 2.97,
+     "preprocess_s": 2.71,
+     "detect_s": 361.24,
+     "n_windows": 210,
+     "segment_s": 9.96,
+     "click_zyx": [
+      115,
+      246,
+      163
+     ],
+     "top1_score": 0.9714,
+     "top1_is_nodule": true,
+     "seg_voxels": 2410
+    }
+   ],
+   "stages": [
+    {
+     "stage": "start",
+     "rss_mb": 76.7,
+     "peak_rss_mb": 76.7,
+     "peak_private_mb": 251.8
+    },
+    {
+     "stage": "load_caafseg",
+     "rss_mb": 132.8,
+     "peak_rss_mb": 158.5,
+     "peak_private_mb": 324.6
+    },
+    {
+     "stage": "load_caafdet",
+     "rss_mb": 147.3,
+     "peak_rss_mb": 158.5,
+     "peak_private_mb": 324.6
+    },
+    {
+     "stage": "R01-094:read_dicom",
+     "rss_mb": 309.2,
+     "peak_rss_mb": 1043.7,
+     "peak_private_mb": 1209.0
+    },
+    {
+     "stage": "R01-094:preprocess",
+     "rss_mb": 403.4,
+     "peak_rss_mb": 1970.4,
+     "peak_private_mb": 2134.7
+    },
+    {
+     "stage": "R01-094:detect",
+     "rss_mb": 866.9,
+     "peak_rss_mb": 1970.4,
+     "peak_private_mb": 2134.7
+    },
+    {
+     "stage": "R01-094:segment",
+     "rss_mb": 1214.0,
+     "peak_rss_mb": 1970.4,
+     "peak_private_mb": 2134.7
+    }
+   ],
+   "peak_rss_mb": 1970.4,
+   "peak_private_mb": 2134.7,
+   "slo_mb": 2252.8,
+   "passed": true
+  }
+ },
+ "created": "2026-12-18T23:13:06",
+ "machine": {
+  "cpu": "Intel(R) Core(TM) i3-1005G1 CPU @ 1.20GHz",
+  "logical_cpus": 4,
+  "platform": "Windows-11-10.0.26100-SP0",
+  "python": "3.12.10"
+ },
+ "det_bundle": "caafdet-luna16-scpm_baseline@1.0.0",
+ "n_threads": 4,
+ "source": "DICOM gốc NSCLC-Radiogenomics (caafseg.io.read_dicom_dir) → coords_3d.preprocess_sitk_image",
+ "default_score_thresh": 0.36962890625,
+ "micro": {
+  "input": "N(0, 1) float32 (thời gian Conv3D không phụ thuộc nội dung)",
+  "windows_per_config": 2,
+  "runs": [
+   {
+    "batch": 1,
+    "arena": true,
+    "reps": 2,
+    "windows_timed": 2,
+    "warmup_ms": 1194.8,
+    "ms_per_window": 1386.8,
+    "ms_per_run": [
+     1400.5,
+     1373.0
+    ],
+    "rss_after_load_mb": 71.3,
+    "rss_after_warmup_mb": 313.0,
+    "rss_end_mb": 540.4,
+    "peak_rss_mb": 540.4,
+    "peak_private_mb": 684.0,
+    "rss_start_mb": 28.1,
+    "infer_peak_delta_mb": 469.1
+   },
+   {
+    "batch": 1,
+    "arena": false,
+    "reps": 2,
+    "windows_timed": 2,
+    "warmup_ms": 1623.3,
+    "ms_per_window": 1310.2,
+    "ms_per_run": [
+     1266.9,
+     1353.4
+    ],
+    "rss_after_load_mb": 71.2,
+    "rss_after_warmup_mb": 79.0,
+    "rss_end_mb": 79.0,
+    "peak_rss_mb": 301.7,
+    "peak_private_mb": 374.2,
+    "rss_start_mb": 28.4,
+    "infer_peak_delta_mb": 230.5
+   },
+   {
+    "batch": 2,
+    "arena": true,
+    "reps": 1,
+    "windows_timed": 2,
+    "warmup_ms": 3526.4,
+    "ms_per_window": 1764.0,
+    "ms_per_run": [
+     3528.0
+    ],
+    "rss_after_load_mb": 71.5,
+    "rss_after_warmup_mb": 551.6,
+    "rss_end_mb": 1006.4,
+    "peak_rss_mb": 1006.4,
+    "peak_private_mb": 1220.8,
+    "rss_start_mb": 28.2,
+    "infer_peak_delta_mb": 934.9
+   },
+   {
+    "batch": 2,
+    "arena": false,
+    "reps": 1,
+    "windows_timed": 2,
+    "warmup_ms": 6390.6,
+    "ms_per_window": 3031.7,
+    "ms_per_run": [
+     6063.5
+    ],
+    "rss_after_load_mb": 71.1,
+    "rss_after_warmup_mb": 82.2,
+    "rss_end_mb": 82.2,
+    "peak_rss_mb": 524.4,
+    "peak_private_mb": 597.4,
+    "rss_start_mb": 28.5,
+    "infer_peak_delta_mb": 453.3
+   }
+  ]
+ },
+ "lung_boxes": {
+  "R01-081": {
+   "dicom_box_zyx": [
+    269,
+    246,
+    316
+   ],
+   "scans_csv_box_zyx": [
+    269,
+    202,
+    292
+   ],
+   "read_preprocess_s": 7.61
+  },
+  "R01-094": {
+   "dicom_box_zyx": [
+    306,
+    382,
+    432
+   ],
+   "scans_csv_box_zyx": [
+    306,
+    382,
+    432
+   ],
+   "read_preprocess_s": 6.41
+  }
+ },
+ "stride_table": [
+  {
+   "case": "R01-081",
+   "sw_stride": 64,
+   "dicom_box_zyx": [
+    269,
+    246,
+    316
+   ],
+   "n_windows": 80,
+   "n_windows_scans_csv": 60,
+   "onnx_est_s_bs1": 110.9,
+   "onnx_est_s_bs2": 141.1,
+   "detect_est_s": 135.6,
+   "detect_measured_s": 135.59,
+   "n_windows_measured": 80
+  },
+  {
+   "case": "R01-081",
+   "sw_stride": 48,
+   "dicom_box_zyx": [
+    269,
+    246,
+    316
+   ],
+   "n_windows": 150,
+   "n_windows_scans_csv": 120,
+   "onnx_est_s_bs1": 208.0,
+   "onnx_est_s_bs2": 264.6,
+   "detect_est_s": 254.2,
+   "detect_measured_s": null,
+   "n_windows_measured": null
+  },
+  {
+   "case": "R01-081",
+   "sw_stride": 32,
+   "dicom_box_zyx": [
+    269,
+    246,
+    316
+   ],
+   "n_windows": 336,
+   "n_windows_scans_csv": 280,
+   "onnx_est_s_bs1": 466.0,
+   "onnx_est_s_bs2": 592.7,
+   "detect_est_s": 569.5,
+   "detect_measured_s": null,
+   "n_windows_measured": null
+  },
+  {
+   "case": "R01-094",
+   "sw_stride": 64,
+   "dicom_box_zyx": [
+    306,
+    382,
+    432
+   ],
+   "n_windows": 210,
+   "n_windows_scans_csv": 210,
+   "onnx_est_s_bs1": 291.2,
+   "onnx_est_s_bs2": 370.4,
+   "detect_est_s": 304.1,
+   "detect_measured_s": 304.1,
+   "n_windows_measured": 210
+  },
+  {
+   "case": "R01-094",
+   "sw_stride": 48,
+   "dicom_box_zyx": [
+    306,
+    382,
+    432
+   ],
+   "n_windows": 336,
+   "n_windows_scans_csv": 336,
+   "onnx_est_s_bs1": 466.0,
+   "onnx_est_s_bs2": 592.7,
+   "detect_est_s": 486.6,
+   "detect_measured_s": null,
+   "n_windows_measured": null
+  },
+  {
+   "case": "R01-094",
+   "sw_stride": 32,
+   "dicom_box_zyx": [
+    306,
+    382,
+    432
+   ],
+   "n_windows": 960,
+   "n_windows_scans_csv": 960,
+   "onnx_est_s_bs1": 1331.3,
+   "onnx_est_s_bs2": 1693.4,
+   "detect_est_s": 1390.2,
+   "detect_measured_s": null,
+   "n_windows_measured": null
+  }
+ ],
+ "scope_note": "số đo **full-scan thật** chỉ có ở mục 3: 2 ca DICOM NSCLC `R01-081`, `R01-094`, `sw_stride = 64`, `batch = 1`, arena ORT bật. Lệnh `sweep` 5 ca × `sw_stride ∈ {32, 48, 64}` × `batch ∈ {1, 2}` đã **dừng** vì CPU i3-1005G1 (1,2 GHz) quá chậm (~1,3–1,4 s/cửa sổ); mục 1 là micro-benchmark vài cửa sổ, mục 2 là **ngoại suy** từ số cửa sổ chính xác × ms/cửa sổ. Phép đo nặng nhiều ca (kèm FROC theo `sw_stride`) sẽ chạy trên Colab.",
+ "analysis": "- **RAM 2 mô hình**: một tiến trình nạp `caafseg` + `caafdet`, chạy 2 ca nối tiếp (`R01-081` → `R01-094`) với cấu hình hiện tại (arena bật, không giải phóng khối 1 mm) có đỉnh **2.758,2 MB → KHÔNG ĐẠT** `≤ 2,2 GB` (vẫn < 3 GB theo RSS, nhưng commit riêng đỉnh 3.147,2 MB). Chạy riêng `R01-094` (ca lớn nhất) trong tiến trình mới: đỉnh **1.970,4 MB → ĐẠT**. Đỉnh rơi vào chặng đọc DICOM + tiền xử lý (khối gốc `int16` + khối resample + khối 1 mm cùng tồn tại); ở lần 2 ca, RSS còn lại sau ca 1 là 1.315,7 MB (khối 1 mm, Volume, vùng nhớ arena ORT chưa trả) nên đỉnh ca 2 chồng lên.\n- **Arena ORT (micro, mục 1)**: bật arena giữ lại vùng nhớ Conv3D tạm và **tăng dần** theo số lượt chạy (RSS sau 3 cửa sổ `batch = 1`: 540,4 MB bật vs 79,0 MB tắt; `batch = 2`: 1.006,4 vs 82,2 MB). Đỉnh tăng thêm khi suy luận: `batch = 1` +230,5 MB (tắt) / +469,1 MB (bật); `batch = 2` +453,3 / +934,9 MB. Tốc độ `batch = 1` gần như không đổi (1.310,2 ms tắt vs 1.386,8 ms bật, trong mức nhiễu).\n- **`batch = 2` không nhanh hơn** trên 4 luồng (1.764,0 ms/cửa sổ arena bật; 3.031,7 ms arena tắt — chỉ 1 lượt đo nên nhiễu lớn) mà gần gấp đôi RAM tạm → giữ `max_batch = 1`.\n- **`sw_stride`**: số cửa sổ tăng ~1,6–1,9× ở 48 và ~4,2–4,6× ở 32 so với 64; trên máy này detect ước lượng 254–487 s/ca (48) và 570–1.390 s/ca (32) — không khả thi cho CPU. Giữ `sw_stride_cpu = 64` (mọi số FROC/CPM của bundle cũng đo ở 64).\n- **Khuyến nghị cho Phase 16 (`caafseg.detect`)**: tạo phiên Detector với `enable_cpu_mem_arena = False`; **giải phóng khối 1 mm (`vol_hu`) và khối trung gian ngay sau `detect`** (trước `segment` và trước request kế tiếp). Hai biện pháp này nhắm đúng phần dư 1.315,7 MB giữa 2 ca và phần arena phình 230–470 MB; kỳ vọng đưa kịch bản nhiều ca về mức ~1,97 GB của 1 ca, nhưng **chưa được đo ở đây** — cần đo lại ở `CP-16` bằng `bench_cpu dual --no-arena --free-after-detect` trên 2 ca nối tiếp.\n- **Lệch hộp phổi cần đối chiếu ở Phase 16 (`Z8`)**: `R01-081` qua đường DICOM Phase 16 (`caafseg.io.read_dicom_dir` → `preprocess_sitk_image`) cho hộp `(269, 246, 316)`, còn `preprocess_3d` (`scans.csv`) cho `(269, 202, 292)` → 80 vs 60 cửa sổ ở `sw_stride = 64`; `R01-094` trùng khớp. Không ảnh hưởng số FROC của bundle (đánh giá trên `.npz` của `preprocess_3d`), nhưng là khác biệt đầu vào giữa đường đánh giá và đường phục vụ.",
+ "decision": "- `sw_stride_cpu: 64`, `max_batch: 1` (đúng mặc định SPECS §15.4), `n_threads: 4` (`intra_op = 4`, `inter_op = 1`).\n- Ghi vào `bundle.yaml.runtime` của **cả 2** bundle (`caafdet-luna16-scpm_baseline@1.0.0`, `caafdet-lidc-scpm_baseline@1.0.0` — cùng kiến trúc và cùng `model.onnx` kích thước, nên dùng chung số đo thời gian/RAM đo trên bundle LUNA16): `latency_ms` (micro, CPU thật 4 luồng) và `cpu_benchmark` (gồm `peak_rss_dual_mb = 2758.2` của kịch bản 2 ca nối tiếp — số xấu nhất đã đo — và `peak_rss_dual_single_case_mb = 1970.4`).\n- Ngưỡng `≤ 2,2 GB` của `Z7`: **đạt cho 1 ca/tiến trình, chưa đạt cho 2 ca nối tiếp** với cấu hình ORT mặc định; biện pháp và phép đo kiểm chứng chuyển sang Phase 16 như trên."
+}
