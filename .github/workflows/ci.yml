@@ -2,10 +2,11 @@
 #   1. research  — `uv run pytest -q` phía nghiên cứu (không torch: test torch tự skip).
 #   2. backend   — ruff, mypy, kiểm openapi.json khớp mã, pytest (golden test cần dữ liệu thật tự skip).
 #   3. frontend  — eslint, tsc, vitest, kiểm client OpenAPI (schema.d.ts khớp openapi.json), next build.
-#   4. compose-e2e — build 2 image (KHÔNG push), dựng docker compose với bundle thử, kiểm vận hành (healthcheck,
-#      1 tiến trình backend, không root, phiên trên đĩa, /metrics không qua proxy) rồi Playwright e2e 2 kịch bản
-#      qua proxy: (1) DICOM zip / NIfTI / MHD → click → mặt nạ → xuất NIfTI; (2) vòng đời chỉnh sửa → gói →
-#      xóa phiên → mở lại gói, khớp 100%. Sau đó app/deploy/check_security_compose.py (PLAN 13.3): 5 ca độc hại
+#   4. compose-e2e — build 2 image (KHÔNG push), dựng docker compose với bundle thử (+ Detector 3D thử, SPECS §16),
+#      kiểm vận hành (healthcheck, 1 tiến trình backend, không root, phiên trên đĩa, /metrics không qua proxy) rồi
+#      Playwright e2e 3 kịch bản qua proxy: (1) DICOM zip / NIfTI / MHD → click → mặt nạ → xuất NIfTI; (2) vòng đời
+#      chỉnh sửa → gói → xóa phiên → mở lại gói, khớp 100%; (3) quét gợi ý nốt → chọn → "Phân đoạn điểm này"
+#      (`seed_source = auto_detect`) → gói → mở lại, khớp 100%. Sau đó app/deploy/check_security_compose.py (PLAN 13.3): 5 ca độc hại
 #      bị từ chối, gói hợp lệ ~100 MB tải lên / tải về qua proxy, RAM đỉnh backend ≤ 3 GB, log không chứa tên tệp
 #      nhạy cảm / ghi chú → playwright-report/security_13_3.json. Cuối cùng soát log không chứa ghi chú / tên tệp gốc.
 #      Chặng B (SPECS §13.3 / §13.5, PLAN 13.4–13.5) trong cùng job, sau phần chặng A:
@@ -157,7 +158,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: app/frontend/pnpm-lock.yaml
 
-      - name: Sinh bundle thử + CT mẫu (DICOM zip, NIfTI, MHD)
+      - name: Sinh bundle thử + Detector thử + CT mẫu (DICOM zip, NIfTI, MHD)
         run: uv run --project app/backend python app/frontend/tests/e2e/serve_backend.py --prepare-only app/deploy/.e2e
 
       - name: Kiểm cú pháp Caddyfile, compose.yaml và compose.prod.yaml
@@ -248,7 +249,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
 
-      - name: Playwright e2e — 2 kịch bản SPECS §13.3 qua proxy compose
+      - name: Playwright e2e — 3 kịch bản SPECS §13.3 + §16.3 qua proxy compose
         working-directory: app/frontend
         env:
           E2E_BASE_URL: ${{ env.BASE_URL }}

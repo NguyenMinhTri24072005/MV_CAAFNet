@@ -16,6 +16,7 @@ export type ModelsResponse = Schemas["ModelsResponse"];
 export type PatchRequest = Schemas["PatchRequest"];
 export type ManualRequest = Schemas["ManualRequest"];
 export type SegmentRequest = Schemas["SegmentRequest"];
+export type SeedSource = SegmentRequest["seed_source"];
 export type Origin = SegmentationSummary["origin"];
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
@@ -84,6 +85,12 @@ export const api = {
     json<SegmentationDetail>(`/api/v1/studies/${id}/segmentations/${sid}${layer === "ai_raw" ? "?layer=ai_raw" : ""}`),
   segment: (id: string, body: SegmentRequest) =>
     json<SegmentationDetail>(`/api/v1/studies/${id}/segmentations`, jsonInit("POST", body)),
+  /**
+   * Gợi ý nốt tự động (SPECS §16.2): chỉ chạy Detector, không tạo / sửa phân đoạn nào. CPU có thể mất vài phút — truyền
+   * `signal` để hủy (`AbortController`); `503 detector_busy` / `detector_unavailable` thành `ApiError`.
+   */
+  detect: (id: string, body: Schemas["DetectRequest"], signal?: AbortSignal) =>
+    json<Schemas["DetectResponse"]>(`/api/v1/studies/${id}/detect`, { ...jsonInit("POST", body), signal }),
   createManual: (id: string, body: ManualRequest) =>
     json<SegmentationDetail>(`/api/v1/studies/${id}/segmentations/manual`, jsonInit("POST", body)),
   patchSegmentation: (id: string, sid: string, body: PatchRequest) =>

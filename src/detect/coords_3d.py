@@ -67,6 +67,17 @@ LUNG_GUARD_MIN_CROP_W_MM = 180.0
 _AXIAL_4CONN = np.array([[[0, 0, 0], [0, 0, 0], [0, 0, 0]],
                          [[0, 1, 0], [1, 1, 1], [0, 1, 0]],
                          [[0, 0, 0], [0, 0, 0], [0, 0, 0]]], bool)   # liên thông 2D trong từng lát z, không nối giữa lát
+# Phiên bản thuật toán hộp phổi (`Z4`, `Z8` — chẩn đoán CP-15 → Phase 16, 2026-12-20). Hai phiên bản cho hộp khác nhau
+# trên cùng khối 1 mm, kéo theo `hu_mean`/`hu_std` (chuẩn hóa `zscore`) và lưới cửa sổ trượt khác nhau:
+#   1 = commit `f35479e` (16/12, trước `41c3e17`): loại thành phần khí **3D** 6-liên thông chạm mặt biên Y/X, không có
+#       lưới an toàn FOV hẹp. Toàn bộ `data/detect_3d/{luna16,nsclc}` của Phase 15 (huấn luyện/đánh giá bundle
+#       `caafdet-luna16-scpm_baseline@1.0.0`) được tạo bằng phiên bản này — tái tạo trùng 100% `crop_zyx`, `air_liters`,
+#       `hu_mean` của `scans.csv` (R01-081, R01-044, R01-094 + 4 scan LUNA16).
+#   2 = commit `41c3e17` (hiện hành, mặc định của `preprocess_3d`): xóa khí chạm biên theo từng lát axial 2D + lưới an toàn.
+# Đường phục vụ (`app/backend/caafseg/detect.py`) PHẢI dùng đúng phiên bản bundle được huấn luyện (`bundle.yaml`
+# `preprocessing.lung_box_version`), nếu không đầu vào mạng lệch phân phối so với lúc huấn luyện.
+LUNG_BOX_VERSION = 2
+LUNG_BOX_VERSIONS = (1, 2)
 PAD_HU_I16 = -1000                # đệm ngoài biên cửa sổ trượt (int16, = không khí)
 NORM_MODES = ("zscore", "window")  # data.norm_mode: "zscore" [P] SCPM-Net §3.5 | "window" [A] [-1000, 400] → [0, 1]
 HU_STD_MIN = 1e-6
@@ -141,8 +152,11 @@ class LungBox:
 def lung_bounding_box(hu_1mm: np.ndarray, spacing_mm: float = TARGET_SPACING_MM, margin_mm: float = MARGIN_MM,
                       air_hu: tuple[float, float] = AIR_HU, min_air_liters: float = MIN_AIR_LITERS,
                       downsample: int = LUNG_DOWNSAMPLE, keep_frac: float = LUNG_KEEP_FRAC,
-                      closing_iters: int = LUNG_CLOSING_ITERS) -> LungBox:
+                      closing_iters: int = LUNG_CLOSING_ITERS, version: int = LUNG_BOX_VERSION) -> LungBox:
     """Hộp bao 3D của khí nội cơ thể (hai lá phổi + khí quản) + lề an toàn — `Z4`.
+
+    `version` (xem `LUNG_BOX_VERSION`): `2` (mặc định) như mô tả dưới; `1` = thuật toán của dữ liệu Phase 15 v1.0.0
+    (`_lung_box_v1`, giữ nguyên văn để đường phục vụ tái lập đúng đầu vào lúc huấn luyện).
 
     1. Xóa khí chạm biên **theo từng lát axial** `z`: gán nhãn liên thông 2D (4-liên thông) trên `air[z]` và chỉ loại
        thành phần chạm `y = 0 / −1` hoặc `x = 0 / −1` **trên chính lát đó** (khí ngoài cơ thể, bàn chụp hở). Phổi /
@@ -157,6 +171,10 @@ def lung_bounding_box(hu_1mm: np.ndarray, spacing_mm: float = TARGET_SPACING_MM,
     vol = np.asarray(hu_1mm)
     if vol.ndim != 3:
         raise ValueError(f"cần khối 3D, nhận shape {vol.shape}")
+    if int(version) not in LUNG_BOX_VERSIONS:
+        raise ValueError(f"lung_box_version phải thuộc {LUNG_BOX_VERSIONS}, nhận {version!r}")
+    if int(version) == 1:
+        return _lung_box_v1(vol, spacing_mm, margin_mm, air_hu, min_air_liters, downsample, keep_frac, closing_iters)
     shape = vol.shape
     ds = max(1, int(downsample))
     small = vol[::ds, ::ds, ::ds]
@@ -202,6 +220,47 @@ def lung_bounding_box(hu_1mm: np.ndarray, spacing_mm: float = TARGET_SPACING_MM,
     if (h_mm >= LUNG_GUARD_MIN_EXTENT_MM and crop_h_mm < LUNG_GUARD_MIN_CROP_H_MM) or \
             (w_mm >= LUNG_GUARD_MIN_EXTENT_MM and crop_w_mm < LUNG_GUARD_MIN_CROP_W_MM):
         return LungBox(full, True, air_l, None, int(len(keep)))
+    return LungBox(tuple(crop), False, air_l, tuple(air_box), int(len(keep)))  # type: ignore[arg-type]
+
+
+def _lung_box_v1(vol: np.ndarray, spacing_mm: float, margin_mm: float, air_hu: tuple[float, float],
+                 min_air_liters: float, downsample: int, keep_frac: float, closing_iters: int) -> LungBox:
+    """Hộp phổi phiên bản 1 (nguyên văn `f35479e`): thành phần khí 6-liên thông **3D** chạm mặt biên Y hoặc X bị loại;
+    khí chạm mặt Z được giữ; giữ thành phần ≥ `keep_frac` × lớn nhất, đóng hình thái học 3D, cộng lề. Không có lưới an
+    toàn FOV hẹp. Chỉ dùng để tái lập dữ liệu / bundle Phase 15 v1.0.0 — không dùng cho dữ liệu mới."""
+    shape = vol.shape
+    ds = max(1, int(downsample))
+    small = vol[::ds, ::ds, ::ds]
+    air = (small > air_hu[0]) & (small < air_hu[1])
+    lab, n = ndimage.label(air)
+    full = (0, shape[0], 0, shape[1], 0, shape[2])
+    voxel_l = (ds * float(spacing_mm)) ** 3 / 1e6
+    if n == 0:
+        return LungBox(full, True, 0.0, None, 0)
+    border = np.unique(np.concatenate([lab[:, 0, :].ravel(), lab[:, -1, :].ravel(),
+                                       lab[:, :, 0].ravel(), lab[:, :, -1].ravel()]))
+    counts = np.bincount(lab.ravel(), minlength=n + 1)
+    counts[0] = 0
+    counts[border] = 0
+    if counts.max() == 0:
+        return LungBox(full, True, 0.0, None, 0)
+    keep = np.flatnonzero(counts >= keep_frac * counts.max())
+    mask = np.isin(lab, keep)
+    if closing_iters > 0:
+        mask = ndimage.binary_closing(mask, structure=np.ones((3, 3, 3), bool), iterations=int(closing_iters))
+    air_l = float(mask.sum()) * voxel_l
+    if air_l < float(min_air_liters):
+        return LungBox(full, True, air_l, None, int(len(keep)))
+    idx = [np.flatnonzero(mask.any(axis=tuple(a for a in range(3) if a != ax))) for ax in range(3)]
+    air_box = []
+    for ax, ii in enumerate(idx):
+        lo = int(ii[0]) * ds
+        hi = min(shape[ax], int(ii[-1]) * ds + ds)
+        air_box += [lo, hi]
+    m = int(math.ceil(float(margin_mm) / float(spacing_mm)))
+    crop = []
+    for ax in range(3):
+        crop += [max(0, air_box[2 * ax] - m), min(shape[ax], air_box[2 * ax + 1] + m)]
     return LungBox(tuple(crop), False, air_l, tuple(air_box), int(len(keep)))  # type: ignore[arg-type]
 
 
@@ -414,40 +473,52 @@ class Preprocessed3D:
     hu_1mm: np.ndarray | None = None   # khối HU 1 mm đầy đủ (chỉ giữ khi keep_hu=True — kiểm thử / QC)
     hu_mean: np.float32 = np.float32(0.0)
     hu_std: np.float32 = np.float32(1.0)
+    lung_box_version: int = LUNG_BOX_VERSION
 
     def npz_fields(self) -> dict[str, np.ndarray]:
         """Toàn bộ trường của `<scan_id>.npz` (`preproc_version = 2`)."""
         return {"vol_hu": self.vol_hu, "hu_mean": np.float32(self.hu_mean), "hu_std": np.float32(self.hu_std),
                 **self.geometry.to_npz_fields(), "lung_crop_fallback": np.asarray(bool(self.lung_box.fallback)),
-                "preproc_version": np.asarray(PREPROC_VERSION, np.int32)}
+                "preproc_version": np.asarray(PREPROC_VERSION, np.int32),
+                "lung_box_version": np.asarray(int(self.lung_box_version), np.int32)}
 
 
 def preprocess_sitk_image(img: sitk.Image, *, spacing_mm: float = TARGET_SPACING_MM, hu_floor: float = HU_FLOOR,
                           pad_value: float = PAD_HU,
                           margin_mm: float = MARGIN_MM, air_hu: tuple[float, float] = AIR_HU,
-                          min_air_liters: float = MIN_AIR_LITERS, keep_hu: bool = False) -> Preprocessed3D:
-    """Chuỗi §15.1 bước 1–4 cho một ảnh CT HU: LPS → floor → resample 1 mm → hộp phổi + lề → `int16` HU + thống kê."""
+                          min_air_liters: float = MIN_AIR_LITERS, keep_hu: bool = False,
+                          lung_box_version: int = LUNG_BOX_VERSION) -> Preprocessed3D:
+    """Chuỗi §15.1 bước 1–4 cho một ảnh CT HU: LPS → floor → resample 1 mm → hộp phổi + lề → `int16` HU + thống kê.
+
+    Ảnh trung gian SimpleITK (khối floor, khối resample) được bỏ tham chiếu ngay khi xong việc để hạ đỉnh RAM khi
+    phục vụ (`Z7`); không đổi giá trị nào."""
     can, code = canonicalize_lps(img)
+    sx, sy, sz = can.GetSpacing()
+    nx, ny, nz = can.GetSize()
+    origin_xyz = tuple(float(v) for v in can.GetOrigin())
+    direction = tuple(float(v) for v in can.GetDirection())
     floored = floor_hu_image(can, hu_floor)
+    del can
     res = resample_isotropic(floored, spacing_mm, pad_value)
+    del floored
     hu = sitk.GetArrayFromImage(res)                       # (Z, Y, X) float32
-    box = lung_bounding_box(hu, spacing_mm, margin_mm, air_hu, min_air_liters)
+    del res
+    box = lung_bounding_box(hu, spacing_mm, margin_mm, air_hu, min_air_liters, version=lung_box_version)
     z0, z1, y0, y1, x0, x1 = box.crop_zyx
     vol_hu = hu_to_int16(hu[z0:z1, y0:y1, x0:x1])
     hu_mean, hu_std = hu_stats(vol_hu)
-    sx, sy, sz = can.GetSpacing()
-    nx, ny, nz = can.GetSize()
     geom = Geometry3D(
         orig_shape_zyx=(int(nz), int(ny), int(nx)),
         orig_spacing_zyx=(float(sz), float(sy), float(sx)),
-        origin_xyz=tuple(float(v) for v in can.GetOrigin()),
-        direction=tuple(float(v) for v in can.GetDirection()),
+        origin_xyz=origin_xyz,
+        direction=direction,
         resampled_shape_zyx=tuple(int(v) for v in hu.shape),
         crop_zyx=tuple(int(v) for v in box.crop_zyx),
         spacing_1mm=float(spacing_mm),
     )
     return Preprocessed3D(vol_hu=vol_hu, geometry=geom, lung_box=box, orientation_in=code,
-                          hu_1mm=hu if keep_hu else None, hu_mean=hu_mean, hu_std=hu_std)
+                          hu_1mm=hu if keep_hu else None, hu_mean=hu_mean, hu_std=hu_std,
+                          lung_box_version=int(lung_box_version))
 
 
 def canonical_mask_index(mask_img: sitk.Image) -> np.ndarray:

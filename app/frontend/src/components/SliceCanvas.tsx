@@ -8,8 +8,11 @@
  * - Cọ / Tẩy / Đa giác / Lasso chỉ sửa `MaskEditor` đang chọn; mỗi nét / đa giác là MỘT bước Undo.
  * - Các thuộc tính `data-*` trên canvas (zoom, pan, aspect) cho phép e2e đổi voxel → tọa độ màn hình bằng chính
  *   `voxelCenterToScreen`.
+ * - Vòng tròn gợi ý nốt (Phase 16, `Z11`): nét đứt mảnh đơn sắc `1.5px`, tâm đổi qua `markerToScreen` →
+ *   `voxelCenterToScreen` (cùng zoom / pan); chỉ là lớp hiển thị, không chạm tới mặt nạ nào.
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { markerToScreen, type DetectMarker } from "@/lib/detect";
 import { useI18n } from "@/lib/i18n";
 import { applyBrush, brushRadiiVoxels, stampCenters, type BrushRadius, type HuClamp } from "@/lib/viewer/brush";
 import type { MaskEditor } from "@/lib/viewer/editor";
@@ -18,6 +21,7 @@ import {
   fitView,
   imageToScreen,
   screenToVoxel,
+  voxelCenterToScreen,
   zoomAt,
   type Geometry,
   type Point,
@@ -26,6 +30,9 @@ import {
 } from "@/lib/viewer/transform";
 
 export type Tool = "click" | "brush" | "eraser" | "polygon" | "lasso" | "pan";
+
+/** Khe (px màn hình) giữa thiết diện ước lượng của gợi ý nốt và vòng tròn đánh dấu. */
+export const MARKER_GAP_PX = 4;
 
 export interface OverlayLayer {
   key: string;
@@ -39,6 +46,8 @@ export interface SliceCanvasHandle {
   fit: () => void;
   zoomBy: (factor: number) => void;
   cancelPending: () => void;
+  /** Giữ zoom; nếu tâm voxel `(x, y)` nằm ngoài khung nhìn thì dời pan để nó về giữa. */
+  ensureVisible: (x: number, y: number) => void;
 }
 
 interface Props {
@@ -56,6 +65,8 @@ interface Props {
   opacity: number;
   showFill: boolean;
   showOutline: boolean;
+  /** vòng tròn gợi ý nốt trên lát đang xem (`markersForSlice`) */
+  markers?: DetectMarker[];
   ariaLabel: string;
   onSliceDelta: (d: number) => void;
   onAiClick: (hit: VoxelHit) => void;
@@ -186,6 +197,39 @@ export const SliceCanvas = forwardRef<SliceCanvasHandle, Props>(function SliceCa
       ctx.restore();
     }
 
+    // vòng tròn gợi ý nốt: nét đứt mảnh đơn sắc; gợi ý đang chọn đậm hơn (độ mờ), không đổi màu
+    const markers = p.markers ?? [];
+    if (markers.length > 0) {
+      ctx.save();
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textBaseline = "bottom";
+      for (const m of markers) {
+        // vòng tròn bao NGOÀI thiết diện ước lượng (+ khe MARKER_GAP_PX) để không che viền nốt / mặt nạ; dưới nét đứt sáng
+        // có một nét liền tối rất mảnh làm nền tương phản trên mô sáng — vẫn đơn sắc, không icon
+        const { center, radius: r0 } = markerToScreen(m, view, p.geom, p.spacingYX[1]);
+        const radius = r0 + MARKER_GAP_PX;
+        ctx.globalAlpha = m.selected ? 1 : 0.55;
+        ctx.setLineDash([]);
+        ctx.strokeStyle = "rgba(9, 12, 16, 0.7)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#f1f5f9";
+        ctx.fillStyle = "#f1f5f9";
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        if (m.selected) ctx.fillText(`#${m.cid}`, center.x + radius * 0.72 + 3, center.y - radius * 0.72 - 2);
+      }
+      ctx.restore();
+    }
+    const sel = markers.find((m) => m.selected);
+    canvas.dataset.markers = String(markers.length);
+    canvas.dataset.markerSelected = sel ? `${sel.x},${sel.y}` : "";
+
     // xem trước đầu cọ
     const hv = hoverRef.current;
     if (hv && (p.tool === "brush" || p.tool === "eraser")) {
@@ -240,6 +284,15 @@ export const SliceCanvas = forwardRef<SliceCanvasHandle, Props>(function SliceCa
         polyRef.current = [];
         lassoRef.current = null;
         schedule();
+      },
+      ensureVisible: (x: number, y: number) => {
+        const { w, h } = sizeRef.current;
+        const v = viewRef.current;
+        const g = propsRef.current.geom;
+        const c = voxelCenterToScreen(x, y, v, g);
+        const margin = 24;
+        if (w <= 0 || h <= 0 || (c.x >= margin && c.x <= w - margin && c.y >= margin && c.y <= h - margin)) return;
+        setView({ ...v, panX: v.panX + (w / 2 - c.x), panY: v.panY + (h / 2 - c.y) });
       },
     }),
     [fit, setView, schedule],

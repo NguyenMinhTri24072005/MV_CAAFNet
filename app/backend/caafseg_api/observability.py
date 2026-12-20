@@ -19,7 +19,7 @@ LOGGER_NAME = "caafseg_api"
 request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 # Chỉ các khóa này (truyền qua `extra=`) được ghi ra log JSON — chặn rò rỉ ngẫu nhiên.
 ALLOWED_FIELDS = ("method", "route", "status", "duration_ms", "code", "model", "timings", "study", "sid",
-                  "n_segments", "kind", "exc_type", "event")
+                  "n_segments", "kind", "exc_type", "event", "seed_source", "n_candidates", "flags")
 
 
 class JsonFormatter(logging.Formatter):
@@ -71,3 +71,11 @@ class Metrics:
         self.sessions = Gauge("caafseg_active_sessions", "Số phiên đang mở", registry=self.registry)
         self.model_info = Gauge("caafseg_model_info", "Bundle đang phục vụ (giá trị 1)",
                                 ["model_id", "model_version"], registry=self.registry)
+        # Phase 16: Detector 3D (Z7 — CPU chậm, bucket tới 10 phút)
+        self.detect_seconds = Histogram("caafseg_detect_seconds", "Thời gian phát hiện nốt toàn khối (tiền xử lý + "
+                                        "cửa sổ trượt + NMS)", ["model_id", "model_version"], registry=self.registry,
+                                        buckets=(1, 5, 10, 30, 60, 120, 180, 240, 300, 360, 600))
+        self.detections = Counter("caafseg_detections_total", "Số lần phát hiện theo kết quả",
+                                  ["model_id", "model_version", "outcome"], registry=self.registry)
+        self.detector_info = Gauge("caafseg_detector_info", "Detector đang phục vụ (giá trị 1)",
+                                   ["model_id", "model_version"], registry=self.registry)

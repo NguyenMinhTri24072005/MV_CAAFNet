@@ -21,10 +21,12 @@ import {
   ApiError,
   type InfoResponse,
   type ModelsResponse,
+  type SeedSource,
   type SegmentationDetail,
   type SegmentationSummary,
   type StudyInfo,
 } from "./api/client";
+import { DETECT_MAX_CANDIDATES, DetectController, type DetectResponse } from "./detect";
 import { describeError, useI18n } from "./i18n";
 import { sessionClock } from "./session";
 import { MaskEditor } from "./viewer/editor";
@@ -86,7 +88,14 @@ export interface StudyContextValue {
   setVisible: (key: string, v: boolean) => void;
   setColor: (key: string, c: string) => void;
   newDraft: () => void;
-  runAi: (click: { z: number; y: number; x: number }, opts?: { model?: string | null; zRange?: [number, number] | null }) => Promise<SegmentationDetail | null>;
+  runAi: (
+    click: { z: number; y: number; x: number },
+    opts?: { model?: string | null; zRange?: [number, number] | null; seedSource?: SeedSource; detectorModel?: string | null },
+  ) => Promise<SegmentationDetail | null>;
+  /** Gợi ý nốt tự động (`Z11`): trạng thái lượt quét, tách hẳn khỏi các phân đoạn. */
+  detect: DetectController;
+  /** Chạy `POST .../detect` qua `detect` (bỏ qua nếu đang quét); không tạo / sửa / làm `dirty` phân đoạn nào. */
+  runDetect: () => Promise<DetectResponse | null>;
   saveSeg: (key: string) => Promise<boolean>;
   saveAll: () => Promise<boolean>;
   deleteSeg: (key: string) => Promise<void>;
@@ -98,6 +107,8 @@ export interface StudyContextValue {
 }
 
 const Ctx = createContext<StudyContextValue | null>(null);
+/** Ngữ cảnh thô — chỉ để test dựng một thành phần với giá trị giả (ứng dụng dùng `StudyProvider` + `useStudy`). */
+export const StudyContext = Ctx;
 
 export function useStudy(): StudyContextValue {
   const c = useContext(Ctx);
@@ -145,6 +156,7 @@ export function StudyProvider({ studyId, children }: { studyId: string; children
   const [notice, setNoticeState] = useState<Notice | null>(null);
   const [busyAi, setBusyAi] = useState(false);
   const [store] = useState(() => new SegStore());
+  const [detect] = useState(() => new DetectController());
   const segMap = store.map;
   useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion);
   const colorIdx = useRef(0);
@@ -226,8 +238,11 @@ export function StudyProvider({ studyId, children }: { studyId: string; children
     })();
     api.info().then(setServer, () => undefined);
     api.models().then(setModels, () => undefined);
-    return () => ac.abort();
-  }, [studyId, makeState, bump, segMap]);
+    return () => {
+      ac.abort();
+      detect.dispose();
+    };
+  }, [studyId, makeState, bump, segMap, detect]);
 
   // hết hạn phiên theo đồng hồ
   useEffect(() => {
@@ -329,8 +344,11 @@ export function StudyProvider({ studyId, children }: { studyId: string; children
       setBusyAi(true);
       setNotice("info", t("seg.running"));
       try {
+        const seedSource: SeedSource = opts?.seedSource ?? "manual_click";
         const d = await api.segment(studyId, {
           click,
+          seed_source: seedSource,
+          ...(seedSource === "auto_detect" && opts?.detectorModel ? { detector_model: opts.detectorModel } : {}),
           ...(opts?.model ? { model: opts.model } : {}),
           ...(opts?.zRange ? { z_range: opts.zRange } : {}),
         });
@@ -349,6 +367,13 @@ export function StudyProvider({ studyId, children }: { studyId: string; children
     },
     [info, busyAi, studyId, makeState, t, fail, setNotice, addState],
   );
+
+  const runDetect = useCallback(async (): Promise<DetectResponse | null> => {
+    const res = await detect.run((signal) => api.detect(studyId, { max_candidates: DETECT_MAX_CANDIDATES }, signal));
+    const st = detect.state;
+    if (st.status === "error" && st.error instanceof ApiError && st.error.status === 404 && st.error.code === "study_not_found") setExpired(true);
+    return res;
+  }, [detect, studyId]);
 
   const saveSeg = useCallback(
     async (key: string): Promise<boolean> => {
@@ -475,9 +500,10 @@ export function StudyProvider({ studyId, children }: { studyId: string; children
 
   const deleteStudy = useCallback(async () => {
     await api.deleteStudy(studyId);
+    detect.dispose();
     segMap.clear();
     sessionClock.reset();
-  }, [studyId, segMap]);
+  }, [studyId, segMap, detect]);
 
   const select = useCallback((key: string | null) => setSelectedKey(key), []);
   const selected = selectedKey ? (segMap.get(selectedKey) ?? null) : null;
@@ -486,7 +512,7 @@ export function StudyProvider({ studyId, children }: { studyId: string; children
 
   const value: StudyContextValue = {
     studyId, info, geom, warnings, loadError, expired, segs, selectedKey, selected, select, server, models, notice,
-    setNotice, clearNotice, busyAi, bump, isDirty, anyDirty, setNote, setVisible, setColor, newDraft, runAi, saveSeg,
+    setNotice, clearNotice, busyAi, bump, isDirty, anyDirty, setNote, setVisible, setColor, newDraft, runAi, detect, runDetect, saveSeg,
     saveAll, deleteSeg, importMask, toggleAiRaw, setAiRawColor, extendSession, deleteStudy,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -15,6 +15,7 @@ from caafseg.edit import NOTE_MAX_CHARS
 Rle = list[int]
 Origin = Literal["ai", "ai_edited", "manual"]
 Source = Literal["app", "external_import"]
+SeedSource = Literal["manual_click", "auto_detect"]
 
 
 class _In(BaseModel):
@@ -60,6 +61,10 @@ class InfoResponse(BaseModel):
     measure_version: int
     package_schema_version: int
     limits: Limits
+    detector_available: bool = Field(default=False, description="Đã nạp Detector 3D production (Z9); False = chỉ "
+                                                                "phân đoạn bằng click")
+    detector_model: str | None = Field(default=None, description="Detector đang phục vụ `id@version` (None nếu chưa "
+                                                                 "nạp)")
 
 
 class ModelEntry(BaseModel):
@@ -72,9 +77,23 @@ class ModelEntry(BaseModel):
     loaded: bool
 
 
+class DetectorEntry(BaseModel):
+    id: str
+    version: str
+    label: str
+    stage: str
+    sha256: str
+    task: Literal["detect"] = "detect"
+    is_default: bool
+    loaded: bool
+
+
 class ModelsResponse(BaseModel):
     default: str | None
     bundles: list[ModelEntry]
+    default_detector: str | None = Field(default=None, description="Detector production đang phục vụ (Z9)")
+    detectors: list[DetectorEntry] = Field(default_factory=list,
+                                           description="Bundle Detector 3D trong registry_detect.yaml (tách riêng)")
 
 
 class HealthResponse(BaseModel):
@@ -161,6 +180,11 @@ class SegmentationSummary(BaseModel):
     note: str | None = None
     has_ai_raw: bool
     provenance_verified: bool = Field(description="False = nguồn gốc do gói / tệp ngoài tự khai báo, chưa xác thực (Y17)")
+    seed_source: SeedSource | None = Field(default=None, description="Nguồn điểm khởi tạo của mặt nạ AI (Z11): "
+                                           "`manual_click` (bác sĩ tự chấm) | `auto_detect` (gợi ý Detector); None với "
+                                           "manual")
+    detector_model: str | None = Field(default=None, description="Detector `id@version` sinh gợi ý (chỉ khi "
+                                       "seed_source = auto_detect)")
 
 
 class SegmentationDetail(SegmentationSummary):
@@ -196,6 +220,43 @@ class SegmentRequest(_In):
     click: Click
     z_range: tuple[int, int] | None = Field(default=None, description="Dải lát [lo, hi] (gồm cả hai đầu) tự đặt")
     model: str | None = Field(default=None, description="`id@version` trong registry; mặc định bundle production")
+    seed_source: SeedSource = Field(default="manual_click", description="Nguồn điểm click (Z11): `manual_click` "
+                                    "(mặc định) hoặc `auto_detect` (bấm \"Phân đoạn điểm này\" trên một gợi ý)")
+    detector_model: str | None = Field(default=None, max_length=200,
+                                       description="Detector `id@version` sinh gợi ý; chỉ dùng với auto_detect "
+                                                   "(bỏ trống = Detector đang phục vụ)")
+
+
+class DetectRequest(_In):
+    model_config = ConfigDict(extra="forbid", protected_namespaces=())
+    model: str | None = Field(default=None, description="Detector `id@version` trong registry_detect.yaml; mặc định "
+                                                        "bundle production")
+    min_score: float | None = Field(default=None, ge=0.0, le=1.0,
+                                    description="Ngưỡng score tối thiểu (mặc định default_score_thresh của bundle)")
+    max_candidates: int = Field(default=10, ge=1, le=100, description="Số ứng viên tối đa (Top-K theo score)")
+
+
+class DetectCandidateOut(BaseModel):
+    cid: int = Field(description="Thứ hạng 1..K theo score giảm dần")
+    zyx: list[int] = Field(min_length=3, max_length=3, description="Voxel nguyên (z, y, x) trên khối CT đang mở")
+    score: float
+    diameter_mm: float = Field(description="Đường kính ước lượng = 2 × bán kính cầu dự đoán (mm)")
+
+
+class DetectResponse(BaseModel):
+    detector_model: str
+    elapsed_s: float
+    candidates: list[DetectCandidateOut]
+    flags: list[str] = Field(description="`lung_crop_fallback`, `out_of_domain:*` — cảnh báo, không chặn")
+    min_score: float = Field(description="Ngưỡng score đã áp dụng")
+    n_windows: int = Field(description="Số cửa sổ 96³ đã chạy")
+
+
+class ReloadDetectResponse(BaseModel):
+    swapped: bool = Field(description="True = đã tráo sang bundle production mới; False = giữ bundle cũ")
+    detector_model: str | None
+    previous_model: str | None
+    error: str | None = Field(default=None, description="Loại lỗi khi không tráo được (không kèm chi tiết)")
 
 
 class ManualRequest(_In):

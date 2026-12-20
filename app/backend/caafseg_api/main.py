@@ -2,7 +2,8 @@
 
 Middleware (ngoài → trong): CORS (chỉ origin cấu hình) → giới hạn dung lượng thân request (`413` trước khi parse
 multipart: chặn theo `Content-Length` và đếm từng byte khi không có header) → `request_id` + log JSON + chỉ số Prometheus.
-Khi khởi động: xóa thư mục phiên còn sót, nạp + tự kiểm bundle mặc định, chạy vòng dọn phiên hết hạn định kỳ.
+Khi khởi động: xóa thư mục phiên còn sót, nạp + tự kiểm bundle mặc định, nạp Detector 3D `production` nếu có
+(`registry_detect.yaml`; không có → chế độ chỉ phân đoạn, `Z9`), chạy vòng dọn phiên hết hạn định kỳ.
 """
 from __future__ import annotations
 
@@ -19,7 +20,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from caafseg_api import API_PREFIX, __version__
 from caafseg_api.errors import error_body, install_handlers
 from caafseg_api.observability import Metrics, get_logger, request_id_var, setup_logging
-from caafseg_api.routers import health, meta, segmentations, studies
+from caafseg_api.routers import admin, detect, health, meta, segmentations, studies
+from caafseg_api.services.detector import DetectorService
 from caafseg_api.services.models import ModelService
 from caafseg_api.services.sessions import SessionStore
 from caafseg_api.settings import Settings
@@ -125,6 +127,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     metrics = Metrics()
     store = SessionStore(settings.session_dir, settings.session_ttl_min * 60, settings.max_sessions)
     models = ModelService(settings.model_store, settings.registry_path, settings.model_override)
+    detector = DetectorService(settings.model_store, settings.detect_registry_path)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -134,6 +137,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             b = await asyncio.to_thread(models.load_default)
             if b is not None:
                 metrics.model_info.labels(b.id, b.version).set(1)
+        if settings.load_detector_on_startup:
+            d = await asyncio.to_thread(detector.load_default)
+            if d is not None:
+                metrics.detector_info.labels(d.id, d.version).set(1)
 
         async def purge_loop():
             while True:
@@ -157,8 +164,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings, app.state.store, app.state.models, app.state.metrics = settings, store, models, metrics
+    app.state.detector = detector
     install_handlers(app)
-    for r in (health.router, meta.router, studies.router, segmentations.router):
+    for r in (health.router, meta.router, studies.router, segmentations.router, detect.router, admin.router):
         app.include_router(r)
     app.add_middleware(RequestContext, metrics=metrics)
     app.add_middleware(BodySizeLimit, max_bytes=settings.max_upload_bytes + MULTIPART_OVERHEAD)

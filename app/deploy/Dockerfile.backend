@@ -3,11 +3,15 @@
 #
 #   docker build -f app/deploy/Dockerfile.backend -t caafseg-backend:dev .        # chạy từ GỐC repo (context = repo)
 #
-# Context là gốc repo vì backend import `src.data.ct_utils` (đóng băng, chỉ import — SPECS §12.1): image chỉ chép
-# đúng 3 tệp `src/__init__.py`, `src/data/__init__.py`, `src/data/ct_utils.py`. Danh sách tệp được gửi vào context nằm ở
-# `Dockerfile.backend.dockerignore` (danh sách cho phép: không data/, experiments/, models/, .env).
-# Mô hình nạp lúc chạy từ volume `/models` (chỉ đọc) theo `registry.yaml` (SPECS §11.1, §14): đổi mô hình không
-# cần build lại image.
+# Context là gốc repo vì backend import `src.data.ct_utils` (đóng băng, chỉ import — SPECS §12.1) và hình học / NMS
+# Detector 3D `src.detect.{coords_3d,sphere,froc}` (thuần NumPy/SciPy/SimpleITK, SPECS §16.1, Z8, Z10): image chỉ chép
+# đúng `src/__init__.py`, `src/data/__init__.py`, `src/data/ct_utils.py`, `src/detect/__init__.py`,
+# `src/detect/coords_3d.py`, `src/detect/sphere.py`, `src/detect/froc.py` — KHÔNG `model.py` / `losses.py` /
+# `train_det.py` (torch). Danh sách tệp được gửi vào context nằm ở `Dockerfile.backend.dockerignore` (danh sách cho
+# phép: không data/, experiments/, models/, .env).
+# Mô hình nạp lúc chạy từ volume `/models` (chỉ đọc) theo `registry.yaml` (SPECS §11.1, §14) và Detector theo
+# `registry_detect.yaml` (`DETECT_REGISTRY_PATH`, mặc định `/models/registry_detect.yaml`; không có → chế độ chỉ phân
+# đoạn, Z9): đổi mô hình không cần build lại image.
 
 ARG PYTHON_VERSION=3.12
 ARG UV_VERSION=0.13.12
@@ -63,10 +67,12 @@ RUN groupadd --system --gid 10001 caafseg \
  && chmod 0750 /sessions /spool
 
 COPY --from=build /opt/venv /opt/venv
-# Một nguồn sự thật cho tiền xử lý: chỉ 3 tệp của src/ (không src.models, không torch — SPECS §12.1)
+# Một nguồn sự thật cho tiền xử lý: chỉ các tệp thuần NumPy của src/ (không src.models, không torch — SPECS §12.1)
 COPY src/__init__.py /srv/repo/src/__init__.py
 COPY src/data/__init__.py /srv/repo/src/data/__init__.py
 COPY src/data/ct_utils.py /srv/repo/src/data/ct_utils.py
+# Detector 3D (SPECS §16.1): hình học 4 tầng + hộp phổi (Z8), hình cầu + cửa sổ trượt + Sphere NMS (Z10) — 0 torch
+COPY src/detect/__init__.py src/detect/coords_3d.py src/detect/sphere.py src/detect/froc.py /srv/repo/src/detect/
 
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \

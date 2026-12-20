@@ -1,8 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * E2E (SPECS §13.3, 2 kịch bản). Hai chế độ:
- *  - Mặc định (Local): tự dựng backend thử (`tests/e2e/serve_backend.py`, bundle ONNX tổng hợp) + `next dev`.
+ * E2E (SPECS §13.3 kịch bản 1–2, §16.3 kịch bản 3 — gợi ý nốt tự động). Hai chế độ:
+ *  - Mặc định (Local): tự dựng backend thử (`tests/e2e/serve_backend.py`, bundle ONNX + Detector tổng hợp) + `next dev`.
  *  - CI / docker compose: đặt `E2E_BASE_URL` (proxy phía trước) và đường dẫn CT mẫu có nốt tại voxel z=20, y=48, x=48
  *    như `serve_backend.py`: `E2E_CT_FIXTURE` (NIfTI), `E2E_CT_DICOM_ZIP`, `E2E_CT_MHD` (`.raw` cùng tên bên cạnh) — khi đó
  *    không dựng server nào.

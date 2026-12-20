@@ -5,7 +5,27 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { Measurements, SegmentationSummary } from "@/lib/api/client";
 import { ModelRef } from "./ResearchBanner";
 
-export function OriginBadge({ seg }: { seg: Pick<SegmentationSummary, "origin" | "source" | "provenance_verified"> }) {
+type OriginSeg = Pick<SegmentationSummary, "origin" | "source" | "provenance_verified"> &
+  Partial<Pick<SegmentationSummary, "seed_source" | "detector_model">>;
+
+/** Nhãn gọn nguồn điểm khởi tạo của mặt nạ AI (`Z11`): bác sĩ chấm (`manual_click`) hay gợi ý tự động (`auto_detect`). */
+export function SeedBadge({ seg }: { seg: Partial<Pick<SegmentationSummary, "seed_source" | "detector_model">> }) {
+  const { t } = useI18n();
+  if (!seg.seed_source) return null;
+  return (
+    <span
+      className={`badge badge-seed badge-seed-${seg.seed_source}`}
+      data-testid="seed-source-badge"
+      data-seed-source={seg.seed_source}
+      data-detector-model={seg.detector_model ?? ""}
+      title={seg.detector_model ? t("seed.detector", { model: seg.detector_model }) : undefined}
+    >
+      {t(`seed.${seg.seed_source}`)}
+    </span>
+  );
+}
+
+export function OriginBadge({ seg }: { seg: OriginSeg }) {
   const { t } = useI18n();
   const label = seg.source === "external_import" ? `${t(`origin.${seg.origin}` as MessageKey)} · ${t("origin.external")}` : t(`origin.${seg.origin}` as MessageKey);
   return (
@@ -18,6 +38,7 @@ export function OriginBadge({ seg }: { seg: Pick<SegmentationSummary, "origin" |
           {t("origin.unverified")}
         </span>
       )}
+      <SeedBadge seg={seg} />
     </span>
   );
 }

@@ -9,5 +9,10 @@
 !src/__init__.py
 !src/data/__init__.py
 !src/data/ct_utils.py
+# Detector 3D phía phục vụ (SPECS §16.1): chỉ 4 tệp không torch — KHÔNG model.py / losses.py / train_det.py / dữ liệu
+!src/detect/__init__.py
+!src/detect/coords_3d.py
+!src/detect/sphere.py
+!src/detect/froc.py
 **/__pycache__
 **/*.pyc

@@ -3,6 +3,23 @@
  */
 
 export interface paths {
+    "/api/v1/admin/reload-detect-registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đọc lại registry_detect.yaml, kiểm SHA-256 + tự kiểm 1 cửa sổ 96³ rồi tráo Detector (lỗi → giữ bundle cũ) */
+        post: operations["reload_detect_registry_api_v1_admin_reload_detect_registry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/info": {
         parameters: {
             query?: never;
@@ -27,7 +44,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Bundle trong registry và stage */
+        /** Bundle phân đoạn (registry.yaml) và Detector 3D (registry_detect.yaml) cùng stage */
         get: operations["models_api_v1_models_get"];
         put?: never;
         post?: never;
@@ -89,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/studies/{study_id}/detect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quét gợi ý nốt (Detector 3D, CPU) trên toàn khối — trả Top-K ứng viên (z, y, x) để bác sĩ duyệt */
+        post: operations["run_detect_api_v1_studies__study_id__detect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/studies/{study_id}/export-package": {
         parameters: {
             query?: never;
@@ -116,7 +150,7 @@ export interface paths {
         /** Danh sách phân đoạn trong phiên */
         get: operations["list_segs_api_v1_studies__study_id__segmentations_get"];
         put?: never;
-        /** Segment AI từ một điểm click → mặt nạ 3D (origin: ai) */
+        /** Segment AI từ một điểm click → mặt nạ 3D (origin: ai); `seed_source` truy vết nguồn điểm click */
         post: operations["create_ai_api_v1_studies__study_id__segmentations_post"];
         delete?: never;
         options?: never;
@@ -327,6 +361,92 @@ export interface components {
             /** Z */
             z: number;
         };
+        /** DetectCandidateOut */
+        DetectCandidateOut: {
+            /**
+             * Cid
+             * @description Thứ hạng 1..K theo score giảm dần
+             */
+            cid: number;
+            /**
+             * Diameter Mm
+             * @description Đường kính ước lượng = 2 × bán kính cầu dự đoán (mm)
+             */
+            diameter_mm: number;
+            /** Score */
+            score: number;
+            /**
+             * Zyx
+             * @description Voxel nguyên (z, y, x) trên khối CT đang mở
+             */
+            zyx: number[];
+        };
+        /** DetectRequest */
+        DetectRequest: {
+            /**
+             * Max Candidates
+             * @description Số ứng viên tối đa (Top-K theo score)
+             * @default 10
+             */
+            max_candidates: number;
+            /**
+             * Min Score
+             * @description Ngưỡng score tối thiểu (mặc định default_score_thresh của bundle)
+             */
+            min_score?: number | null;
+            /**
+             * Model
+             * @description Detector `id@version` trong registry_detect.yaml; mặc định bundle production
+             */
+            model?: string | null;
+        };
+        /** DetectResponse */
+        DetectResponse: {
+            /** Candidates */
+            candidates: components["schemas"]["DetectCandidateOut"][];
+            /** Detector Model */
+            detector_model: string;
+            /** Elapsed S */
+            elapsed_s: number;
+            /**
+             * Flags
+             * @description `lung_crop_fallback`, `out_of_domain:*` — cảnh báo, không chặn
+             */
+            flags: string[];
+            /**
+             * Min Score
+             * @description Ngưỡng score đã áp dụng
+             */
+            min_score: number;
+            /**
+             * N Windows
+             * @description Số cửa sổ 96³ đã chạy
+             */
+            n_windows: number;
+        };
+        /** DetectorEntry */
+        DetectorEntry: {
+            /** Id */
+            id: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Label */
+            label: string;
+            /** Loaded */
+            loaded: boolean;
+            /** Sha256 */
+            sha256: string;
+            /** Stage */
+            stage: string;
+            /**
+             * Task
+             * @default detect
+             * @constant
+             */
+            task: "detect";
+            /** Version */
+            version: string;
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Code */
@@ -339,6 +459,11 @@ export interface components {
             error: components["schemas"]["ErrorDetail"];
             /** Request Id */
             request_id?: string | null;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
         };
         /** HealthResponse */
         HealthResponse: {
@@ -353,6 +478,17 @@ export interface components {
             app_version: string;
             /** Caafseg Version */
             caafseg_version: string;
+            /**
+             * Detector Available
+             * @description Đã nạp Detector 3D production (Z9); False = chỉ phân đoạn bằng click
+             * @default false
+             */
+            detector_available: boolean;
+            /**
+             * Detector Model
+             * @description Detector đang phục vụ `id@version` (None nếu chưa nạp)
+             */
+            detector_model?: string | null;
             /** Disclaimer */
             disclaimer: string;
             limits: components["schemas"]["Limits"];
@@ -486,6 +622,16 @@ export interface components {
             bundles: components["schemas"]["ModelEntry"][];
             /** Default */
             default: string | null;
+            /**
+             * Default Detector
+             * @description Detector production đang phục vụ (Z9)
+             */
+            default_detector?: string | null;
+            /**
+             * Detectors
+             * @description Bundle Detector 3D trong registry_detect.yaml (tách riêng)
+             */
+            detectors?: components["schemas"]["DetectorEntry"][];
         };
         /** PatchRequest */
         PatchRequest: {
@@ -507,14 +653,43 @@ export interface components {
                 [key: string]: number[] | null;
             };
         };
+        /** ReloadDetectResponse */
+        ReloadDetectResponse: {
+            /** Detector Model */
+            detector_model: string | null;
+            /**
+             * Error
+             * @description Loại lỗi khi không tráo được (không kèm chi tiết)
+             */
+            error?: string | null;
+            /** Previous Model */
+            previous_model: string | null;
+            /**
+             * Swapped
+             * @description True = đã tráo sang bundle production mới; False = giữ bundle cũ
+             */
+            swapped: boolean;
+        };
         /** SegmentRequest */
         SegmentRequest: {
             click: components["schemas"]["Click"];
+            /**
+             * Detector Model
+             * @description Detector `id@version` sinh gợi ý; chỉ dùng với auto_detect (bỏ trống = Detector đang phục vụ)
+             */
+            detector_model?: string | null;
             /**
              * Model
              * @description `id@version` trong registry; mặc định bundle production
              */
             model?: string | null;
+            /**
+             * Seed Source
+             * @description Nguồn điểm click (Z11): `manual_click` (mặc định) hoặc `auto_detect` (bấm "Phân đoạn điểm này" trên một gợi ý)
+             * @default manual_click
+             * @enum {string}
+             */
+            seed_source: "manual_click" | "auto_detect";
             /**
              * Z Range
              * @description Dải lát [lo, hi] (gồm cả hai đầu) tự đặt
@@ -531,6 +706,11 @@ export interface components {
             click_zyx?: number[] | null;
             /** Created At */
             created_at: string;
+            /**
+             * Detector Model
+             * @description Detector `id@version` sinh gợi ý (chỉ khi seed_source = auto_detect)
+             */
+            detector_model?: string | null;
             /** Edited At */
             edited_at?: string | null;
             /** Flags */
@@ -572,6 +752,11 @@ export interface components {
              * @description Thời gian segment (chỉ với POST segment)
              */
             seconds?: number | null;
+            /**
+             * Seed Source
+             * @description Nguồn điểm khởi tạo của mặt nạ AI (Z11): `manual_click` (bác sĩ tự chấm) | `auto_detect` (gợi ý Detector); None với manual
+             */
+            seed_source?: ("manual_click" | "auto_detect") | null;
             /** Shape Yx */
             shape_yx: number[];
             /** Sid */
@@ -605,6 +790,11 @@ export interface components {
             click_zyx?: number[] | null;
             /** Created At */
             created_at: string;
+            /**
+             * Detector Model
+             * @description Detector `id@version` sinh gợi ý (chỉ khi seed_source = auto_detect)
+             */
+            detector_model?: string | null;
             /** Edited At */
             edited_at?: string | null;
             /** Flags */
@@ -633,6 +823,11 @@ export interface components {
             provenance_verified: boolean;
             /** Revision */
             revision: number;
+            /**
+             * Seed Source
+             * @description Nguồn điểm khởi tạo của mặt nạ AI (Z11): `manual_click` (bác sĩ tự chấm) | `auto_detect` (gợi ý Detector); None với manual
+             */
+            seed_source?: ("manual_click" | "auto_detect") | null;
             /** Sid */
             sid: string;
             /**
@@ -712,6 +907,19 @@ export interface components {
             /** Study Id */
             study_id: string;
         };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -721,6 +929,56 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    reload_detect_registry_api_v1_admin_reload_detect_registry_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Bearer <ADMIN_TOKEN> */
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReloadDetectResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     info_api_v1_info_get: {
         parameters: {
             query?: never;
@@ -1054,6 +1312,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_detect_api_v1_studies__study_id__detect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                study_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DetectRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetectResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Service Unavailable */

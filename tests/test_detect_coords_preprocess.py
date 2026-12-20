@@ -186,6 +186,49 @@ def test_lung_box_ct_table_guard_falls_back_on_narrow_box():
     assert box.crop_zyx == (0, 60, 0, 260, 0, 260)
 
 
+def test_lung_box_versions_v1_legacy_vs_v2_default():
+    """Z8 (chẩn đoán CP-15 → Phase 16): phiên bản 1 (`f35479e`, dữ liệu Phase 15 v1.0.0 của LUNA16 / NSCLC) loại cả
+    thành phần khí 3D chạm biên Y/X và không có lưới an toàn; phiên bản 2 (mặc định hiện hành) xóa theo từng lát."""
+    assert c3.LUNG_BOX_VERSION == 2 and c3.LUNG_BOX_VERSIONS == (1, 2)
+    hu, (z, y, x), (_, right) = _chest_1mm()
+    nz, ny, nx = hu.shape
+    lx = nx / 2 + 0.2 * nx
+    hu[(z >= 38) & (z <= 41) & (np.abs(x - lx) <= 3) & (y <= ny / 2)] = -900.0   # lá phải rò ra biên ở 4 lát
+    v2 = c3.lung_bounding_box(hu)
+    v1 = c3.lung_bounding_box(hu, version=1)
+    assert c3.lung_bounding_box(hu, version=2) == v2                             # mặc định = v2
+    right_x = np.flatnonzero(right.any(axis=(0, 1)))
+    assert v2.air_bbox_zyx[5] >= right_x[-1] - 2                                 # v2 giữ lá phải
+    # v1 loại cả thành phần 3D lá phải (chạm biên qua rãnh 4 lát) → chỉ còn lá trái < 0,3 L → fallback toàn khối
+    # (đúng lỗi cũ "14 ca LUNA16 rơi vào fallback" mà 41c3e17 sửa)
+    assert not v2.fallback and v1.fallback and v1.air_liters < c3.MIN_AIR_LITERS < v2.air_liters
+    assert v1.crop_zyx == (0, nz, 0, ny, 0, nx)
+    # v1 không có lưới an toàn bàn chụp: hộp hẹp được giữ nguyên, v2 fallback toàn khối
+    tbl = np.full((60, 260, 260), -1000.0, np.float32)
+    tbl[:, 30:200, 30:230] = 0.0
+    tbl[:, 205:251, 30:231] = 100.0
+    tbl[:, 210:246, 40:221] = -950.0
+    assert c3.lung_bounding_box(tbl).fallback
+    t1 = c3.lung_bounding_box(tbl, version=1)
+    assert not t1.fallback and t1.crop_zyx[3] - t1.crop_zyx[2] < 150
+    with pytest.raises(ValueError, match="lung_box_version"):
+        c3.lung_bounding_box(hu, version=3)
+
+
+def test_preprocess_records_lung_box_version_and_v1_changes_only_box():
+    img, _ = synthetic_chest()
+    p2 = c3.preprocess_sitk_image(img)
+    p1 = c3.preprocess_sitk_image(img, lung_box_version=1)
+    assert p2.lung_box_version == 2 and p1.lung_box_version == 1
+    assert int(p1.npz_fields()["lung_box_version"]) == 1 and int(p2.npz_fields()["lung_box_version"]) == 2
+    # cùng khối resample 1 mm và hình học gốc; chỉ hộp (và thống kê HU của hộp) có thể khác
+    g1, g2 = p1.geometry, p2.geometry
+    assert g1.resampled_shape_zyx == g2.resampled_shape_zyx and g1.orig_shape_zyx == g2.orig_shape_zyx
+    assert g1.origin_xyz == g2.origin_xyz and g1.direction == g2.direction
+    if g1.crop_zyx == g2.crop_zyx:
+        assert np.array_equal(p1.vol_hu, p2.vol_hu) and p1.hu_mean == p2.hu_mean
+
+
 # ---------------------------------------------------------------------------
 # Z3 (2026-12-16) — lưu int16 HU nguyên bản, chuẩn hóa ở dataset / suy luận bằng normalize_volume
 # ---------------------------------------------------------------------------

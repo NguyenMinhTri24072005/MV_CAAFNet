@@ -13,6 +13,7 @@ from caafseg.segment import domain_flags
 from caafseg_api.errors import ApiError, map_errors
 from caafseg_api.observability import Metrics, get_logger
 from caafseg_api.schemas import SegmentationDetail, SegmentationSummary, StudyCreated, StudyInfo
+from caafseg_api.services.detector import DetectorService
 from caafseg_api.services.models import ModelService
 from caafseg_api.services.sessions import SessionStore, Study, iso
 from caafseg_api.services.uploads import read_staged_volume, stage
@@ -35,6 +36,10 @@ def models_of(request: Request) -> ModelService:
 
 def metrics_of(request: Request) -> Metrics:
     return request.app.state.metrics
+
+
+def detector_of(request: Request) -> DetectorService:
+    return request.app.state.detector
 
 
 def get_study(request: Request, response: Response | None, study_id: str) -> Study:

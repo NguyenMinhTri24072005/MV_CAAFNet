@@ -25,6 +25,10 @@ stream về client — không dựng trong RAM (Y13). Không tag DICOM, không t
 
 Nguồn gốc (`origin`, `model`, ghi chú) đọc từ gói là **tự khai báo, chưa xác thực** (`provenance_verified = False`,
 Y17): `SHA256SUMS` chỉ phát hiện tệp hỏng, không chống sửa có chủ đích (ký số gói thuộc `M9`).
+
+Phase 16 (`Z11`, mở rộng tương thích ngược, vẫn `package_schema_version: 1`): mỗi mục phân đoạn ghi thêm `seed_source`
+(`manual_click` | `auto_detect`, `null` với manual) và `detector_model` (`id@version` | `null`). Gói cũ không có hai
+trường này vẫn đọc được: mặt nạ AI nhận `seed_source = manual_click` (mọi mặt nạ AI trước Phase 16 đều từ click tay).
 """
 from __future__ import annotations
 
@@ -121,6 +125,8 @@ class SegEntry(_Strict):
     ai_vs_edited: dict[str, float | None] | None = None
     flags: list[str] = Field(default_factory=list, max_length=64)
     note: str | None = Field(default=None, max_length=NOTE_MAX_CHARS)
+    seed_source: Literal["manual_click", "auto_detect"] | None = None       # Z11 (Phase 16); thiếu = gói cũ
+    detector_model: str | None = Field(default=None, max_length=200)
 
 
 class PackageManifest(_Strict):
@@ -214,7 +220,7 @@ def write_package(out_zip: str | Path, hu: np.ndarray, spacing_zyx, origin_xyz, 
                 "model": r.model, "click_zyx": r.click_zyx, "z_range": r.z_range, "revision": r.revision,
                 "created_at": r.created_at, "edited_at": r.edited_at, "measure_version": r.measure_version,
                 "measurements": r.measurements, "ai_vs_edited": r.ai_vs_edited, "flags": list(r.flags),
-                "note": r.note,
+                "note": r.note, "seed_source": r.seed_source, "detector_model": r.detector_model,
             }))
         sz, sy, sx = (float(v) for v in spacing_zyx)
         manifest = {
@@ -497,7 +503,8 @@ def read_package(zip_path: str | Path, workdir: str | Path, limits: PackageLimit
                                 click_zyx=s.click_zyx, z_range=meas["z_range"] if s.origin != "ai" else s.z_range,
                                 revision=s.revision, created_at=s.created_at, edited_at=s.edited_at,
                                 measure_version=MEASURE_VERSION, measurements=meas, ai_vs_edited=ave, flags=flags,
-                                note=s.note, has_ai_raw=raw is not None, provenance_verified=False)
+                                note=s.note, has_ai_raw=raw is not None, provenance_verified=False,
+                                seed_source=s.seed_source, detector_model=s.detector_model)
             except EditError as exc:
                 raise PackageError(f"phân đoạn {s.sid}: {exc}", 422, "invalid_manifest") from exc
             segments.append(PackageSegment(rec, mask, raw))

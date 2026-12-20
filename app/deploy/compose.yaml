@@ -35,6 +35,9 @@ services:
       MODEL_OVERRIDE: ${MODEL_OVERRIDE:-}
       ORT_NUM_THREADS: ${ORT_NUM_THREADS:-}
       MAX_BATCH: ${MAX_BATCH:-}
+      # Detector 3D (Phase 16, Z9): để trống = /models/registry_detect.yaml; không có → chỉ phân đoạn
+      DETECT_REGISTRY_PATH: ${DETECT_REGISTRY_PATH:-}
+      DET_MAX_BATCH: ${DET_MAX_BATCH:-}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-1024}
       SESSION_TTL_MIN: ${SESSION_TTL_MIN:-60}
       MAX_SESSIONS: ${MAX_SESSIONS:-8}
@@ -78,6 +81,7 @@ services:
       XDG_CONFIG_HOME: /tmp/caddy/config
       PROXY_PORT: "8080"
       SEGMENT_TIMEOUT: ${SEGMENT_TIMEOUT:-120s}
+      DETECT_TIMEOUT: ${DETECT_TIMEOUT:-360s}
       TRANSFER_TIMEOUT: ${TRANSFER_TIMEOUT:-300s}
       API_TIMEOUT: ${API_TIMEOUT:-60s}
       PROXY_MAX_BODY_MB: ${PROXY_MAX_BODY_MB:-1025}

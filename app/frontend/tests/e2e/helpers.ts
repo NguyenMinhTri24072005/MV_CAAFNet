@@ -102,6 +102,9 @@ export interface SegDetail {
   measurements: Record<string, unknown>;
   slices: Record<string, number[]>;
   provenance_verified: boolean;
+  /** Phase 16 (`Z11`): nguồn điểm khởi tạo của mặt nạ AI + Detector sinh gợi ý */
+  seed_source?: "manual_click" | "auto_detect" | null;
+  detector_model?: string | null;
 }
 
 export async function fetchSegs(request: APIRequestContext, studyId: string): Promise<{ details: SegDetail[]; aiRaw: Record<string, Record<string, number[]>> }> {

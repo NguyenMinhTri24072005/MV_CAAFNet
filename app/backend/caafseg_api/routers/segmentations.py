@@ -10,15 +10,15 @@ from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-from caafseg.edit import apply_patch, check_note, new_ai_record, new_manual_record
+from caafseg.edit import DETECTOR_MODEL_RE, apply_patch, check_note, new_ai_record, new_manual_record
 from caafseg.export import DISCLAIMER, export_mask_nifti, overlay_rgb
 from caafseg.package import PackageLimits, read_external_mask
 from caafseg.segment import SegmentError, SegmentOptions, segment
 from caafseg_api import API_PREFIX
 from caafseg_api.errors import ApiError, map_errors
 from caafseg_api.observability import get_logger
-from caafseg_api.routers.common import (get_study, metrics_of, models_of, seg_detail, seg_summary, settings_of,
-                                        session_headers, study_info, store_of)
+from caafseg_api.routers.common import (detector_of, get_study, metrics_of, models_of, seg_detail, seg_summary,
+                                        session_headers, settings_of, study_info, store_of)
 from caafseg_api.schemas import (ErrorResponse, ManualRequest, PatchRequest, SegmentationDetail, SegmentationList,
                                  SegmentRequest)
 from caafseg_api.services.uploads import copy_capped
@@ -28,9 +28,16 @@ ERR: dict[int | str, dict[str, Any]] = {c: {"model": ErrorResponse} for c in (40
 
 
 @router.post("", response_model=SegmentationDetail, status_code=201, responses=ERR,
-             summary="Segment AI từ một điểm click → mặt nạ 3D (origin: ai)")
+             summary="Segment AI từ một điểm click → mặt nạ 3D (origin: ai); `seed_source` truy vết nguồn điểm click")
 def create_ai(request: Request, response: Response, study_id: str, body: SegmentRequest) -> SegmentationDetail:
     study = get_study(request, response, study_id)
+    if body.seed_source == "manual_click" and body.detector_model is not None:
+        raise ApiError(400, "invalid_request", "detector_model chỉ đi kèm seed_source = auto_detect")
+    detector_model = body.detector_model
+    if detector_model is not None and not DETECTOR_MODEL_RE.match(detector_model):
+        raise ApiError(400, "invalid_request", "detector_model cần dạng id@version")
+    if body.seed_source == "auto_detect" and detector_model is None:
+        detector_model = detector_of(request).label          # gợi ý đến từ Detector đang phục vụ
     bundle = models_of(request).get(body.model)
     nz, ny, nx = study.shape
     c = body.click
@@ -44,12 +51,12 @@ def create_ai(request: Request, response: Response, study_id: str, body: Segment
         raise ApiError(422, "no_nodule", str(exc)) from exc
     m.inference.labels(bundle.id, bundle.version).observe(res.seconds)
     m.segmentations.labels(bundle.id, bundle.version, "ok").inc()
-    with study.lock:
-        rec = new_ai_record(study.next_sid(), res)
+    with map_errors(), study.lock:
+        rec = new_ai_record(study.next_sid(), res, seed_source=body.seed_source, detector_model=detector_model)
         study.save_seg(rec, res.mask)
     get_logger().info("segment", extra={"event": "segment", "model": bundle.label, "study": study.id[:8],
-                                        "sid": rec.sid, "timings": {"segment_s": round(res.seconds, 3),
-                                                                    "n_patches": res.n_patches}})
+                                        "sid": rec.sid, "seed_source": rec.seed_source,
+                                        "timings": {"segment_s": round(res.seconds, 3), "n_patches": res.n_patches}})
     return seg_detail(rec, res.mask, seconds=round(res.seconds, 3), n_patches=res.n_patches)
 
 

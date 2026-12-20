@@ -18,6 +18,8 @@
 #
 # Timeout khai báo rõ, đổi được qua biến môi trường (compose truyền từ .env):
 #   SEGMENT_TIMEOUT  (mặc định 120s) — POST/GET .../segmentations*: segment AI, lưu chỉnh sửa, nạp mặt nạ rời.
+#   DETECT_TIMEOUT   (mặc định 360s) — POST /api/v1/studies/{id}/detect: Detector 3D chạy CPU toàn khối (Phase 16, Z7;
+#                                      đo thật 135–304 s/ca trên i3-1005G1 4 luồng, reports/detect/cpu_benchmark_v1.0.0.md).
 #   TRANSFER_TIMEOUT (mặc định 300s) — tệp lớn: POST /api/v1/studies (CT hoặc gói), POST /api/v1/studies/import-package,
 #                                      GET .../export-package (gói ~100 MB qua 5 Mbps ≈ 3 phút, Y13).
 #   API_TIMEOUT      (mặc định 60s)  — mọi đường /api khác (lát PNG / HU, thông tin ca, ...).
@@ -86,6 +88,10 @@
 		method GET
 		path_regexp ^/api/v1/studies/[^/]+/export-package$
 	}
+	@detect {
+		method POST
+		path_regexp ^/api/v1/studies/[^/]+/detect$
+	}
 	@segmentations path_regexp ^/api/v1/studies/[^/]+/segmentations(/.*)?$
 	@backend path /api/* /healthz /readyz
 
@@ -98,6 +104,9 @@
 	}
 	handle @export_package {
 		import backend {$TRANSFER_TIMEOUT:300s}
+	}
+	handle @detect {
+		import backend {$DETECT_TIMEOUT:360s}
 	}
 	handle @segmentations {
 		import backend {$SEGMENT_TIMEOUT:120s}

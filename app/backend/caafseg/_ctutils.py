@@ -26,18 +26,26 @@ def find_repo_root() -> Path | None:
     return None
 
 
-def _import_ct_utils():
+def import_src(name: str):
+    """Import một module thuần NumPy của gốc repo (`src.data.ct_utils`, `src.detect.coords_3d`, `src.detect.froc`…)
+    theo cùng thứ tự tìm gốc repo như trên — một nguồn sự thật, không chép công thức sang backend."""
     try:
-        return importlib.import_module("src.data.ct_utils")
-    except ModuleNotFoundError:
+        return importlib.import_module(name)
+    except ModuleNotFoundError as exc:
+        if exc.name not in (name, "src") and not name.startswith(f"{exc.name}."):
+            raise                                   # lỗi import bên trong module (thiếu phụ thuộc) — không che đi
         root = find_repo_root()
         if root is None:
             raise ModuleNotFoundError(
-                "không tìm thấy src/data/ct_utils.py — đặt CAAFSEG_REPO_ROOT tới gốc repo MV_CAAFNet"
+                f"không tìm thấy {name} — đặt CAAFSEG_REPO_ROOT tới gốc repo MV_CAAFNet"
             ) from None
         if str(root) not in sys.path:
             sys.path.insert(0, str(root))
-        return importlib.import_module("src.data.ct_utils")
+        return importlib.import_module(name)
+
+
+def _import_ct_utils():
+    return import_src("src.data.ct_utils")
 
 
 ct_utils = _import_ct_utils()
@@ -47,5 +55,5 @@ crop_patch = ct_utils.crop_patch
 compute_nodule_diameters = ct_utils.compute_nodule_diameters
 compute_patch_morphology = ct_utils.compute_patch_morphology
 
-__all__ = ["ct_utils", "find_repo_root", "floor_hu", "window_hu", "crop_patch", "compute_nodule_diameters",
+__all__ = ["ct_utils", "find_repo_root", "import_src", "floor_hu", "window_hu", "crop_patch", "compute_nodule_diameters",
            "compute_patch_morphology"]

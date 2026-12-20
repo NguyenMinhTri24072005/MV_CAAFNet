@@ -520,6 +520,7 @@ def test_bundle_meta_and_sha256sums(tmp_path):
     pre = meta["preprocessing"]
     assert pre["preproc_version"] == 2 and pre["storage_dtype"] == "int16" and pre["norm_mode"] == "zscore"
     assert pre["hu_window"] == [-1000.0, 400.0] and pre["pad_value_hu"] == -1000 and "pad_value_u8" not in pre
+    assert pre["lung_box_version"] == 2                     # Z8: bundle mới tự khai báo phiên bản hộp phổi
     cfg_w = load_det_config(BASELINE, ["data.norm_mode=window"])
     meta_w = edb.build_det_bundle_meta(bundle_id="b", version="1.0.0", run_dir=run, ckpt="best", cfg=cfg_w,
                                        git_commit="abc", opset=17, parity={}, latency_ms=None, metrics={},

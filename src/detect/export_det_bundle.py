@@ -35,8 +35,8 @@ import pandas as pd
 import yaml
 
 from src.detect import froc
-from src.detect.coords_3d import (HU_WINDOW, PAD_HU_I16, PREPROC_VERSION, coord_maps, extract_window, load_scan_npz,
-                                  normalize_volume)
+from src.detect.coords_3d import (HU_WINDOW, LUNG_BOX_VERSION, PAD_HU_I16, PREPROC_VERSION, coord_maps, extract_window,
+                                  load_scan_npz, normalize_volume)
 from src.detect.det_config import in_channels, level_strides
 from src.export_bundle import ID_RE, SEMVER_RE, config_stem, sha256_file, write_sha256sums
 from src.utils import REPO_ROOT, RESOLVED_CONFIG_NAME, load_config
@@ -234,7 +234,9 @@ def build_det_bundle_meta(*, bundle_id: str, version: str, run_dir: Path, ckpt: 
         "preprocessing": {"orientation": "LPS", "spacing_mm": 1.0, "hu_floor": -1000, "lung_box_margin_mm": 20,
                           "preproc_version": PREPROC_VERSION, "storage_dtype": "int16", "norm_mode": norm_mode,
                           "hu_window": hu_window, "hu_std_min": 1e-6, "pad_value_hu": PAD_HU_I16,
-                          "module": "src.detect.coords_3d", "normalize": "src.detect.coords_3d.normalize_volume"},
+                          "module": "src.detect.coords_3d", "normalize": "src.detect.coords_3d.normalize_volume",
+                          # Z8: phiên bản hộp phổi của dữ liệu huấn luyện — caafseg.detect dùng đúng bản này khi phục vụ
+                          "lung_box_version": LUNG_BOX_VERSION},
         "postprocessing": {"local_max_kernel": 3, "nms_siou_thresh": float(ev["nms_siou"]),
                            "nms_min_dist_mm": float(ev["nms_min_dist_mm"]), "edge_mm": float(ev["edge_mm"]),
                            "max_candidates": int(ev["max_candidates"]), "default_score_thresh": float(score_thresh),

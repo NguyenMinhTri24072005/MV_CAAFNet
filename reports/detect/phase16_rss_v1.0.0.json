@@ -1,0 +1,181 @@
+{
+  "created": "2026-12-20T18:20:17",
+  "machine": {
+    "cpu": "Intel(R) Core(TM) i3-1005G1 CPU @ 1.20GHz",
+    "logical_cpus": 4,
+    "platform": "Windows-11-10.0.26100-SP0",
+    "python": "3.12.10"
+  },
+  "threads": 4,
+  "seg_bundle": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+  "det_bundle": "caafdet-luna16-scpm_baseline@1.0.0",
+  "det_lung_box_version": 1,
+  "det_ort": {
+    "enable_cpu_mem_arena": false,
+    "intra_op_num_threads": 4,
+    "inter_op_num_threads": 1,
+    "max_batch": 1
+  },
+  "runs": [
+    {
+      "case": "R01-081",
+      "orig_shape_zyx": [
+        450,
+        512,
+        512
+      ],
+      "read_s": 13.51,
+      "detect_s": 137.304,
+      "n_windows": 60,
+      "crop_zyx": [
+        12,
+        281,
+        62,
+        264,
+        16,
+        308
+      ],
+      "lung_box_version": 1,
+      "timings": {
+        "preprocess_s": 2.845,
+        "infer_s": 134.459,
+        "onnx_s": 133.2
+      },
+      "n_candidates": 4,
+      "top1_zyx": [
+        295,
+        249,
+        419
+      ],
+      "top1_score": 0.957817,
+      "segment_s": 11.99,
+      "seg_voxels": 1994
+    },
+    {
+      "case": "R01-128",
+      "orig_shape_zyx": [
+        259,
+        512,
+        512
+      ],
+      "read_s": 4.48,
+      "detect_s": 118.727,
+      "n_windows": 48,
+      "crop_zyx": [
+        0,
+        259,
+        56,
+        280,
+        12,
+        298
+      ],
+      "lung_box_version": 1,
+      "timings": {
+        "preprocess_s": 1.405,
+        "infer_s": 117.322,
+        "onnx_s": 116.605
+      },
+      "n_candidates": 5,
+      "top1_zyx": [
+        72,
+        278,
+        385
+      ],
+      "top1_score": 0.96708,
+      "segment_s": 13.22,
+      "seg_voxels": 10844
+    }
+  ],
+  "stages": [
+    {
+      "stage": "import",
+      "seconds": 0.0,
+      "rss_end_mb": 98.7,
+      "peak_in_stage_mb": 98.7,
+      "peak_lifetime_mb": 99.5
+    },
+    {
+      "stage": "load_caafseg",
+      "seconds": 0.69,
+      "rss_end_mb": 289.8,
+      "peak_in_stage_mb": 289.8,
+      "peak_lifetime_mb": 289.8
+    },
+    {
+      "stage": "load_caafdet",
+      "seconds": 4.34,
+      "rss_end_mb": 305.0,
+      "peak_in_stage_mb": 524.6,
+      "peak_lifetime_mb": 525.9
+    },
+    {
+      "stage": "R01-081:upload_read",
+      "seconds": 13.52,
+      "rss_end_mb": 319.0,
+      "peak_in_stage_mb": 1892.2,
+      "peak_lifetime_mb": 1893.1
+    },
+    {
+      "stage": "R01-081:detect",
+      "seconds": 137.33,
+      "rss_end_mb": 587.8,
+      "peak_in_stage_mb": 1151.7,
+      "peak_lifetime_mb": 1893.1
+    },
+    {
+      "stage": "R01-081:segment",
+      "seconds": 12.0,
+      "rss_end_mb": 849.6,
+      "peak_in_stage_mb": 1637.1,
+      "peak_lifetime_mb": 1893.1
+    },
+    {
+      "stage": "R01-081:released",
+      "seconds": 0.39,
+      "rss_end_mb": 512.1,
+      "peak_in_stage_mb": 849.6,
+      "peak_lifetime_mb": 1893.1
+    },
+    {
+      "stage": "R01-128:upload_read",
+      "seconds": 4.48,
+      "rss_end_mb": 515.7,
+      "peak_in_stage_mb": 1409.1,
+      "peak_lifetime_mb": 1893.1
+    },
+    {
+      "stage": "R01-128:detect",
+      "seconds": 118.75,
+      "rss_end_mb": 677.9,
+      "peak_in_stage_mb": 1162.0,
+      "peak_lifetime_mb": 1893.1
+    },
+    {
+      "stage": "R01-128:segment",
+      "seconds": 13.23,
+      "rss_end_mb": 749.6,
+      "peak_in_stage_mb": 1202.8,
+      "peak_lifetime_mb": 1893.1
+    },
+    {
+      "stage": "R01-128:released",
+      "seconds": 0.24,
+      "rss_end_mb": 555.3,
+      "peak_in_stage_mb": 749.6,
+      "peak_lifetime_mb": 1893.1
+    }
+  ],
+  "peak_detect_stage_mb": [
+    1151.7,
+    1162.0
+  ],
+  "peak_detect_segment_mb": 1637.1,
+  "peak_rss_lifetime_mb": 1893.1,
+  "peak_private_mb": 2059.2,
+  "slo_mb": 2252.8,
+  "passed_lifetime": true,
+  "rss_after_each_case_mb": [
+    512.1,
+    555.3
+  ]
+}

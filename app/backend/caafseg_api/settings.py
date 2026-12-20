@@ -1,12 +1,13 @@
 """Cấu hình qua biến môi trường (pydantic-settings, SPECS §13.1): `MODEL_STORE`, `REGISTRY_PATH`, `MODEL_OVERRIDE`,
 `MAX_UPLOAD_MB`, `SESSION_TTL_MIN`, `CORS_ORIGINS`, `ADMIN_TOKEN`, `LOG_LEVEL`, cộng `SESSION_DIR`, `MAX_SESSIONS`,
-`MAX_SLICES`, `MAX_INPLANE`, `MAX_EXTRACT_MB`. `ORT_NUM_THREADS` / `MAX_BATCH` do `caafseg.runtime` đọc trực tiếp."""
+`MAX_SLICES`, `MAX_INPLANE`, `MAX_EXTRACT_MB`, `DETECT_REGISTRY_PATH` (Phase 16, `Z9`). `ORT_NUM_THREADS` / `MAX_BATCH` do
+`caafseg.runtime` đọc trực tiếp; `DET_MAX_BATCH` do `caafseg.detect` đọc."""
 from __future__ import annotations
 
 import tempfile
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -19,6 +20,9 @@ class Settings(BaseSettings):
     registry_path: Path | None = Field(default=None, description="registry.yaml (mặc định: MODEL_STORE hoặc app/models)")
     model_override: str | None = Field(default=None, description="Ép bundle phục vụ mặc định `id@version`")
     load_model_on_startup: bool = True
+    detect_registry_path: Path | None = Field(
+        default=None, description="registry_detect.yaml của Detector 3D (mặc định: MODEL_STORE hoặc app/models; Z9)")
+    load_detector_on_startup: bool = True
 
     max_upload_mb: float = Field(default=1024, gt=0)
     max_extract_mb: float = Field(default=3072, gt=0, description="Tổng dung lượng giải nén tối đa của zip tải lên")
@@ -35,6 +39,12 @@ class Settings(BaseSettings):
     cors_origins: str = Field(default="", description="Danh sách origin, phân tách bằng dấu phẩy")
     admin_token: SecretStr | None = None
     log_level: str = "INFO"
+
+    @field_validator("registry_path", "detect_registry_path", mode="before")
+    @classmethod
+    def _empty_path_is_none(cls, v):
+        # compose truyền `${VAR:-}` = chuỗi rỗng khi không đặt → coi như không đặt (dùng đường dẫn mặc định)
+        return None if isinstance(v, str) and not v.strip() else v
 
     @property
     def max_upload_bytes(self) -> int:

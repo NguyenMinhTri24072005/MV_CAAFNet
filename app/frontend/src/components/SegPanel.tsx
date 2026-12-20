@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n";
 import { api } from "@/lib/api/client";
 import { DRAFT_KEY, useStudy, type SegState } from "@/lib/study";
@@ -30,6 +30,11 @@ function SegDetail({ seg, onJump }: { seg: SegState; onJump: (z: number) => void
           <OriginBadge seg={sum} />
           {sum.origin === "ai_edited" && <p className="muted small">{t("origin.note")}</p>}
           <AiVsEdited seg={sum} />
+          {sum.seed_source === "auto_detect" && sum.detector_model && (
+            <p className="seg-meta-line">
+              <span>{t("detect.model")}:</span> <code data-testid="seed-detector-model">{sum.detector_model}</code>
+            </p>
+          )}
           <p className="seg-meta-line">
             <span>{t("seg.model")}:</span> <ModelRef model={sum.model} /> <span>·</span> <span className="mono">{t("seg.revision", { rev: sum.revision })}</span>
           </p>
@@ -106,12 +111,14 @@ function SegDetail({ seg, onJump }: { seg: SegState; onJump: (z: number) => void
   );
 }
 
-export function SegPanel({ onJump }: { onJump: (z: number) => void }) {
+/** `top`: khối đặt đầu cột phải (gợi ý nốt tự động, SPECS §16.3). */
+export function SegPanel({ onJump, top }: { onJump: (z: number) => void; top?: ReactNode }) {
   const { t } = useI18n();
   const { segs, selectedKey, selected, select, setVisible, setColor, newDraft, isDirty, importMask } = useStudy();
   const maskInput = useRef<HTMLInputElement>(null);
   return (
     <aside className="panel" aria-label={t("seg.heading")}>
+      {top}
       <div className="panel-head">
         <h2>{t("seg.heading")}</h2>
         {segs.length > 0 && <span className="badge mono">{segs.length}</span>}
@@ -132,6 +139,7 @@ export function SegPanel({ onJump }: { onJump: (z: number) => void }) {
               <button type="button" className="seg-select" aria-pressed={s.key === selectedKey} onClick={() => select(s.key)}>
                 <strong>{s.key === DRAFT_KEY ? t("seg.draft") : s.key}</strong>
                 {s.summary && <span className="muted small">{t(`origin.${s.summary.origin}`)}</span>}
+                {s.summary?.seed_source === "auto_detect" && <span className="muted small" data-testid="seg-item-seed">· {t("seed.auto_detect")}</span>}
                 {isDirty(s) && <span className="dot-unsaved" title={t("edit.unsaved")} aria-label={t("edit.unsaved")} />}
               </button>
             </li>

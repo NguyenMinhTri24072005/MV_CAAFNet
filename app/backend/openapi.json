@@ -119,6 +119,179 @@
         "title": "Click",
         "type": "object"
       },
+      "DetectCandidateOut": {
+        "properties": {
+          "cid": {
+            "description": "Thứ hạng 1..K theo score giảm dần",
+            "title": "Cid",
+            "type": "integer"
+          },
+          "diameter_mm": {
+            "description": "Đường kính ước lượng = 2 × bán kính cầu dự đoán (mm)",
+            "title": "Diameter Mm",
+            "type": "number"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "zyx": {
+            "description": "Voxel nguyên (z, y, x) trên khối CT đang mở",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Zyx",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cid",
+          "zyx",
+          "score",
+          "diameter_mm"
+        ],
+        "title": "DetectCandidateOut",
+        "type": "object"
+      },
+      "DetectRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "max_candidates": {
+            "default": 10,
+            "description": "Số ứng viên tối đa (Top-K theo score)",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Candidates",
+            "type": "integer"
+          },
+          "min_score": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ngưỡng score tối thiểu (mặc định default_score_thresh của bundle)",
+            "title": "Min Score"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Detector `id@version` trong registry_detect.yaml; mặc định bundle production",
+            "title": "Model"
+          }
+        },
+        "title": "DetectRequest",
+        "type": "object"
+      },
+      "DetectResponse": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/DetectCandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "detector_model": {
+            "title": "Detector Model",
+            "type": "string"
+          },
+          "elapsed_s": {
+            "title": "Elapsed S",
+            "type": "number"
+          },
+          "flags": {
+            "description": "`lung_crop_fallback`, `out_of_domain:*` — cảnh báo, không chặn",
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "min_score": {
+            "description": "Ngưỡng score đã áp dụng",
+            "title": "Min Score",
+            "type": "number"
+          },
+          "n_windows": {
+            "description": "Số cửa sổ 96³ đã chạy",
+            "title": "N Windows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "detector_model",
+          "elapsed_s",
+          "candidates",
+          "flags",
+          "min_score",
+          "n_windows"
+        ],
+        "title": "DetectResponse",
+        "type": "object"
+      },
+      "DetectorEntry": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "loaded": {
+            "title": "Loaded",
+            "type": "boolean"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "task": {
+            "const": "detect",
+            "default": "detect",
+            "title": "Task",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "label",
+          "stage",
+          "sha256",
+          "is_default",
+          "loaded"
+        ],
+        "title": "DetectorEntry",
+        "type": "object"
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -160,6 +333,19 @@
         "title": "ErrorResponse",
         "type": "object"
       },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "model": {
@@ -193,6 +379,24 @@
           "caafseg_version": {
             "title": "Caafseg Version",
             "type": "string"
+          },
+          "detector_available": {
+            "default": false,
+            "description": "Đã nạp Detector 3D production (Z9); False = chỉ phân đoạn bằng click",
+            "title": "Detector Available",
+            "type": "boolean"
+          },
+          "detector_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Detector đang phục vụ `id@version` (None nếu chưa nạp)",
+            "title": "Detector Model"
           },
           "disclaimer": {
             "title": "Disclaimer",
@@ -592,6 +796,26 @@
               }
             ],
             "title": "Default"
+          },
+          "default_detector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Detector production đang phục vụ (Z9)",
+            "title": "Default Detector"
+          },
+          "detectors": {
+            "description": "Bundle Detector 3D trong registry_detect.yaml (tách riêng)",
+            "items": {
+              "$ref": "#/components/schemas/DetectorEntry"
+            },
+            "title": "Detectors",
+            "type": "array"
           }
         },
         "required": [
@@ -648,11 +872,74 @@
         "title": "PatchRequest",
         "type": "object"
       },
+      "ReloadDetectResponse": {
+        "properties": {
+          "detector_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detector Model"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Loại lỗi khi không tráo được (không kèm chi tiết)",
+            "title": "Error"
+          },
+          "previous_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Model"
+          },
+          "swapped": {
+            "description": "True = đã tráo sang bundle production mới; False = giữ bundle cũ",
+            "title": "Swapped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "swapped",
+          "detector_model",
+          "previous_model"
+        ],
+        "title": "ReloadDetectResponse",
+        "type": "object"
+      },
       "SegmentRequest": {
         "additionalProperties": false,
         "properties": {
           "click": {
             "$ref": "#/components/schemas/Click"
+          },
+          "detector_model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Detector `id@version` sinh gợi ý; chỉ dùng với auto_detect (bỏ trống = Detector đang phục vụ)",
+            "title": "Detector Model"
           },
           "model": {
             "anyOf": [
@@ -665,6 +952,16 @@
             ],
             "description": "`id@version` trong registry; mặc định bundle production",
             "title": "Model"
+          },
+          "seed_source": {
+            "default": "manual_click",
+            "description": "Nguồn điểm click (Z11): `manual_click` (mặc định) hoặc `auto_detect` (bấm \"Phân đoạn điểm này\" trên một gợi ý)",
+            "enum": [
+              "manual_click",
+              "auto_detect"
+            ],
+            "title": "Seed Source",
+            "type": "string"
           },
           "z_range": {
             "anyOf": [
@@ -724,6 +1021,18 @@
           "created_at": {
             "title": "Created At",
             "type": "string"
+          },
+          "detector_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Detector `id@version` sinh gợi ý (chỉ khi seed_source = auto_detect)",
+            "title": "Detector Model"
           },
           "edited_at": {
             "anyOf": [
@@ -826,6 +1135,22 @@
             ],
             "description": "Thời gian segment (chỉ với POST segment)",
             "title": "Seconds"
+          },
+          "seed_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "manual_click",
+                  "auto_detect"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nguồn điểm khởi tạo của mặt nạ AI (Z11): `manual_click` (bác sĩ tự chấm) | `auto_detect` (gợi ý Detector); None với manual",
+            "title": "Seed Source"
           },
           "shape_yx": {
             "items": {
@@ -941,6 +1266,18 @@
             "title": "Created At",
             "type": "string"
           },
+          "detector_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Detector `id@version` sinh gợi ý (chỉ khi seed_source = auto_detect)",
+            "title": "Detector Model"
+          },
           "edited_at": {
             "anyOf": [
               {
@@ -1010,6 +1347,22 @@
           "revision": {
             "title": "Revision",
             "type": "integer"
+          },
+          "seed_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "manual_click",
+                  "auto_detect"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nguồn điểm khởi tạo của mặt nạ AI (Z11): `manual_click` (bác sĩ tự chấm) | `auto_detect` (gợi ý Detector); None với manual",
+            "title": "Seed Source"
           },
           "sid": {
             "title": "Sid",
@@ -1244,6 +1597,46 @@
         ],
         "title": "StudyInfo",
         "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
       }
     }
   },
@@ -1254,6 +1647,77 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/reload-detect-registry": {
+      "post": {
+        "operationId": "reload_detect_registry_api_v1_admin_reload_detect_registry_post",
+        "parameters": [
+          {
+            "description": "Bearer <ADMIN_TOKEN>",
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer <ADMIN_TOKEN>",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReloadDetectResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Đọc lại registry_detect.yaml, kiểm SHA-256 + tự kiểm 1 cửa sổ 96³ rồi tráo Detector (lỗi → giữ bundle cũ)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/info": {
       "get": {
         "operationId": "info_api_v1_info_get",
@@ -1290,7 +1754,7 @@
             "description": "Successful Response"
           }
         },
-        "summary": "Bundle trong registry và stage",
+        "summary": "Bundle phân đoạn (registry.yaml) và Detector 3D (registry_detect.yaml) cùng stage",
         "tags": [
           "meta"
         ]
@@ -1653,6 +2117,95 @@
         ]
       }
     },
+    "/api/v1/studies/{study_id}/detect": {
+      "post": {
+        "operationId": "run_detect_api_v1_studies__study_id__detect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "study_id",
+            "required": true,
+            "schema": {
+              "title": "Study Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DetectRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Quét gợi ý nốt (Detector 3D, CPU) trên toàn khối — trả Top-K ứng viên (z, y, x) để bác sĩ duyệt",
+        "tags": [
+          "detect"
+        ]
+      }
+    },
     "/api/v1/studies/{study_id}/export-package": {
       "get": {
         "operationId": "export_package_api_v1_studies__study_id__export_package_get",
@@ -1975,7 +2528,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Segment AI từ một điểm click → mặt nạ 3D (origin: ai)",
+        "summary": "Segment AI từ một điểm click → mặt nạ 3D (origin: ai); `seed_source` truy vết nguồn điểm click",
         "tags": [
           "segmentations"
         ]

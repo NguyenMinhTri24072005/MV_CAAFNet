@@ -9,6 +9,9 @@ lát không rỗng; trong `PATCH`, `null` = xóa mặt nạ của lát đó.
 (`id@version`, `None` với `manual`), `revision` tăng 1 mỗi lần lưu (khóa lạc quan: `base_revision` lệch →
 `RevisionConflict` → HTTP `409`). Mặt nạ `ai` sửa lần đầu → giữ bản `ai_raw`, đổi `origin` thành `ai_edited`,
 `ai_vs_edited = {dice_3d, volume_change_pct}` (tính lại mỗi lần lưu). Số đo luôn tính lại bằng `caafseg.measure`.
+Truy vết điểm khởi tạo (Phase 16, `Z11`): mặt nạ AI có `seed_source ∈ {manual_click, auto_detect}` (mặc định
+`manual_click` — mọi mặt nạ AI trước Phase 16 đều từ click tay) và `detector_model` (`id@version`, chỉ với
+`auto_detect`); mặt nạ `manual` có cả hai = `None`. Hai trường giữ nguyên khi `ai` → `ai_edited`.
 Ghi chú `note` ≤ 500 ký tự, không bao giờ ghi log (Y14). Mặt nạ chỉnh tay là chú thích của người dùng, không phải nhãn
 chuẩn (Y16).
 """
@@ -26,6 +29,9 @@ from caafseg.measure import MEASURE_VERSION, measure
 
 ORIGINS = ("ai", "ai_edited", "manual")
 SOURCES = ("app", "external_import")
+SEED_SOURCES = ("manual_click", "auto_detect")
+DEFAULT_SEED_SOURCE = "manual_click"
+DETECTOR_MODEL_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,127}@\d+\.\d+\.\d+$")
 SID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 NOTE_MAX_CHARS = 500
 
@@ -150,6 +156,8 @@ class SegRecord:
     note: str | None = None
     has_ai_raw: bool = False
     provenance_verified: bool = True     # False khi nạp từ gói / tệp ngoài (tự khai báo, Y17)
+    seed_source: str | None = None       # Z11: manual_click | auto_detect (mặt nạ AI); None với manual
+    detector_model: str | None = None    # Z11: Detector id@version (chỉ khi seed_source = auto_detect)
 
     def __post_init__(self):
         if not SID_RE.match(self.sid):
@@ -160,6 +168,18 @@ class SegRecord:
             raise EditError(f"source {self.source!r} không thuộc {SOURCES}")
         if self.origin == "manual" and self.model is not None:
             raise EditError("phân đoạn manual không có model")
+        if self.origin == "manual":
+            if self.seed_source is not None or self.detector_model is not None:
+                raise EditError("phân đoạn manual không có seed_source / detector_model")
+        else:
+            self.seed_source = self.seed_source or DEFAULT_SEED_SOURCE     # bản ghi / gói cũ chưa có trường này
+            if self.seed_source not in SEED_SOURCES:
+                raise EditError(f"seed_source {self.seed_source!r} không thuộc {SEED_SOURCES}")
+            if self.detector_model is not None:
+                if self.seed_source != "auto_detect":
+                    raise EditError("detector_model chỉ đi kèm seed_source = auto_detect")
+                if not DETECTOR_MODEL_RE.match(str(self.detector_model)):
+                    raise EditError("detector_model cần dạng id@version")
         self.note = check_note(self.note)
 
     def to_dict(self) -> dict[str, Any]:
@@ -178,10 +198,12 @@ def _measure(mask, hu, spacing, extra: dict[str, Any] | None = None) -> dict[str
     return meas
 
 
-def new_ai_record(sid: str, result) -> SegRecord:
-    """Bản ghi `origin = "ai"` từ `caafseg.segment.SegmentResult` (dùng lại số đo của segment)."""
+def new_ai_record(sid: str, result, seed_source: str = DEFAULT_SEED_SOURCE,
+                  detector_model: str | None = None) -> SegRecord:
+    """Bản ghi `origin = "ai"` từ `caafseg.segment.SegmentResult` (dùng lại số đo của segment) kèm nguồn điểm click."""
     return SegRecord(sid=sid, origin="ai", source="app", model=result.model, click_zyx=list(result.click_zyx),
-                     z_range=result.z_range, measurements=dict(result.measurements), flags=list(result.flags))
+                     z_range=result.z_range, measurements=dict(result.measurements), flags=list(result.flags),
+                     seed_source=seed_source, detector_model=detector_model)
 
 
 def new_manual_record(sid: str, slices: Mapping[Any, Any], shape_zyx, hu, spacing, note: str | None = None,

@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api/client";
+import { markersForSlice, type DetectCandidate } from "@/lib/detect";
 import { describeError, useI18n } from "@/lib/i18n";
 import { useStudy } from "@/lib/study";
 import { DEFAULT_CLAMP, type BrushRadius, type HuClamp } from "@/lib/viewer/brush";
 import { LruCache } from "@/lib/viewer/lru";
 import { presetWindow, windowQuery, type WindowSetting } from "@/lib/viewer/window";
+import { DetectPanel } from "./DetectPanel";
 import { SegPanel } from "./SegPanel";
 import { SliceCanvas, type OverlayLayer, type SliceCanvasHandle, type Tool } from "./SliceCanvas";
 
@@ -26,7 +28,8 @@ function isTyping(t: EventTarget | null): boolean {
 export function StudyViewer() {
   const { t, lang } = useI18n();
   const st = useStudy();
-  const { studyId, info, geom, segs, selected, runAi, setNotice, bump, models } = st;
+  const { studyId, info, geom, segs, selected, runAi, setNotice, bump, models, detect } = st;
+  const detectState = useSyncExternalStore(detect.subscribe, detect.getState, detect.getState);
 
   const [z, setZ] = useState(0);
   const [tool, setTool] = useState<Tool>("click");
@@ -168,6 +171,18 @@ export function StudyViewer() {
     }
     return out;
   }, [segs, selected]);
+
+  // vòng tròn gợi ý trên lát đang xem (chỉ là lớp hiển thị; không chạm phân đoạn — Z11)
+  const detectVisible = detectState.result ? detect.visible() : null;
+  const markers = detectVisible && detectState.showMarkers ? markersForSlice(detectVisible, z, spacing[0] ?? 1, detectState.selectedCid) : [];
+  const focusCandidate = useCallback(
+    (c: DetectCandidate) => {
+      const [cz, cy, cx] = c.zyx;
+      setZ(clampZ(cz ?? 0));
+      canvasHandle.current?.ensureVisible(cx ?? 0, cy ?? 0);
+    },
+    [clampZ],
+  );
 
   if (!info || !geom) return null;
 
@@ -371,6 +386,7 @@ export function StudyViewer() {
           opacity={opacity}
           showFill={showFill}
           showOutline={showOutline}
+          markers={markers}
           ariaLabel={t("viewer.canvasLabel")}
           onSliceDelta={onSliceDelta}
           onAiClick={onAiClick}
@@ -395,7 +411,7 @@ export function StudyViewer() {
         </div>
       </section>
 
-      <SegPanel onJump={(zz) => setZ(clampZ(zz))} />
+      <SegPanel onJump={(zz) => setZ(clampZ(zz))} top={<DetectPanel onFocus={focusCandidate} segModel={model} />} />
     </div>
   );
 }
