@@ -647,6 +647,57 @@ def test_train_eval_export_pipeline(toy_detect_data, tmp_path, capsys):
     assert rc == (0 if res["passed"] else 1) and len(res["center_errors_mm"]) == 2
 
 
+@pytest.mark.parametrize("cfg_name", ["scpm_full_sioupp", "scpm_full_aug3d_cos"])
+def test_parity_two_level_head_coord_maps(cfg_name, toy_detect_data, tmp_path, capsys):
+    """Cổng parity ONNX ↔ PyTorch cho mô hình D2 / D3 (`two_level_head + coord_maps`, 4 kênh vào, 6 đầu ra 24³ + 48³)."""
+    pytest.importorskip("torch")
+    pytest.importorskip("onnx")
+    pytest.importorskip("onnxruntime")
+    from caafseg.bundle import verify_bundle
+
+    from src.detect import train_det
+
+    d, split = toy_detect_data
+    out = tmp_path / "exp"
+    cfg_path = ROOT / "configs" / "detect" / f"{cfg_name}.yaml"
+    sets = ["--set", "model.channels=[8,16,16,32]", "--set", "model.blocks_per_stage=1", "--set", "data.patch_size=32",
+            "--set", "data.num_workers=0", "--set", "train.progress_bar=false", "--set", "eval.sw_stride=16",
+            "--set", "train.val_every=1", "--set", "train.warmup_epochs=0"]
+    args = ["--config", str(cfg_path), "--data-dir", str(d), "--splits", str(split), "--out-dir", str(out),
+            "--epochs", "1", "--batch-size", "2", "--grad-accum", "1", "--lr", "0.003", "--no-amp", *sets]
+    assert train_det.main(args) == 0
+    run = next((out / "luna16").iterdir())
+    models = tmp_path / "models"
+    rc = edb.main(["--run-dir", str(run), "--version", "2.0.0", "--out-dir", str(models), "--parity-data", str(d),
+                   "--parity-n", "16", "--sw-stride-cpu", "64"])
+    printed = capsys.readouterr().out
+    assert rc == 0, printed
+    bdir = models / f"caafdet-luna16-{cfg_name}" / "2.0.0"
+    assert verify_bundle(bdir) == {}
+    meta = yaml.safe_load((bdir / "bundle.yaml").read_text(encoding="utf-8"))
+    par = meta["runtime"]["parity"]
+    assert meta["in_channels"] == 4 and par["passed"] and par["n_windows"] == 16
+    assert par["max_abs_prob"] <= 1e-3 and par["max_abs_radius_mm"] <= 5e-3 and par["topk_match_frac"] == 1.0
+    import onnx
+
+    names = [o.name for o in onnx.load(str(bdir / "model.onnx")).graph.output]
+    assert len(names) == 6 and meta["model"]["two_level_head"] is True
+
+
+def test_det_queue_is_torch_free_and_bundle_paths(tmp_path):
+    """`src.detect.det_queue` (hàng đợi notebook 14) không import torch / onnx ở cấp module; đường bundle = export."""
+    from src.detect import det_queue as Q
+
+    tree = ast.parse((ROOT / "src" / "detect" / "det_queue.py").read_text(encoding="utf-8"))
+    top = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
+    names = {x.name for n in top for x in n.names} | {n.module for n in top if isinstance(n, ast.ImportFrom)}
+    assert not any(str(n).startswith(("torch", "onnx", "src.detect.model")) for n in names)
+    run = tmp_path / "exp" / "lidc" / "scpm_full_sioupp_s42"
+    run.mkdir(parents=True)
+    assert Q.bundle_dir(tmp_path / "models", run, "2.0.0") == tmp_path / "models" / "caafdet-lidc-scpm_full_sioupp" / "2.0.0"
+    assert Q.bundle_dir("m", run, "2.0.0", "caafdet-x") == Path("m") / "caafdet-x" / "2.0.0"
+
+
 # ---------------------------------------------------------------------------
 # Mã đóng băng v3.3-phase8-freeze
 # ---------------------------------------------------------------------------

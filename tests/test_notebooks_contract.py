@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -319,6 +320,15 @@ def test_detect_scripts_torch_is_lazy(module):
     assert not any(str(x).startswith(("torch", "onnx", "src.models", "src.detect.model")) for x in names)
 
 
+@pytest.mark.parametrize("mod", ["det_queue", "dataset_3d", "det_config", "coords_3d", "froc"])
+def test_detect_helper_modules_torch_is_lazy(mod):
+    """Module phụ trợ Phase 15/19 (kể cả hàng đợi notebook 14) không import torch / onnx ở cấp module."""
+    tree = ast.parse((ROOT / "src" / "detect" / f"{mod}.py").read_text(encoding="utf-8"))
+    top = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
+    names = {a.name for n in top for a in n.names} | {n.module for n in top if isinstance(n, ast.ImportFrom)}
+    assert not any(str(x).startswith(("torch", "onnx", "src.models", "src.detect.model")) for x in names)
+
+
 def test_preprocess_3d_independent_datasets_contract():
     """SPECS v3.12 (Z3, 2026-12-16): `preprocess_3d` có đúng 8 cờ, cờ thứ 8 là `--qc-dir` (bỏ `--reuse-dir`), nhận
     `--dataset luna16|lidc|nsclc`; 3 thư mục độc lập (không `../luna16/`, không `npz_rel_path` / `reused_from`)."""
@@ -380,3 +390,221 @@ def test_backend_has_no_torch_imports():
     assert not [d for d in deps if re.match(r"(torch|torchvision)\b", d, re.I)]
     lock = (BACKEND / "uv.lock").read_text(encoding="utf-8")
     assert not re.search(r'^name = "torch', lock, re.M), "uv.lock của backend kéo torch vào"
+
+
+# ---------------------------------------------------------------------------
+# Notebook 14 — hàng đợi DET_RUN_QUEUE (Phase 19, SPECS §19.1, Phụ lục B 6)
+# ---------------------------------------------------------------------------
+NB14 = "14_colab_train_detect.ipynb"
+
+
+def _queue_samples(cell1: str) -> list[list[dict]]:
+    """Các khối mẫu `# DET_RUN_QUEUE = [ ... # ]` trong cell 1 → list job (bỏ comment rồi `ast.literal_eval`)."""
+    blocks, cur = [], None
+    for ln in cell1.splitlines():
+        if ln.startswith("# DET_RUN_QUEUE = ["):
+            cur = ["["]
+        elif cur is not None:
+            body = ln[2:] if ln.startswith("# ") else ln.lstrip("#")
+            cur.append(body.split("#", 1)[0] if body.strip() != "]" else "]")
+            if body.strip() == "]":
+                blocks.append(ast.literal_eval("\n".join(cur)))
+                cur = None
+    return blocks
+
+
+def _cell_with(nb: dict, needle: str) -> str:
+    hits = [c for c in code_cells(nb) if needle in c]
+    assert len(hits) == 1, f"cần đúng 1 cell chứa {needle!r}, có {len(hits)}"
+    return hits[0]
+
+
+def test_notebook_14_det_run_queue_contract():
+    from src.detect.det_queue import JOB_KEYS, job_settings
+
+    nb = load_nb(NB14)
+    codes = code_cells(nb)
+    cell1, rest = codes[0], "\n".join(codes[1:])
+    assert re.search(r"^DET_RUN_QUEUE = None\b", cell1, re.M) and "DET_RUN_QUEUE" in cell1_vars(cell1)
+    samples = _queue_samples(cell1)
+    assert len(samples) == 2, "cần 2 khối mẫu: LUNA16 D1 → D2 → D3 và LIDC D2 / D3"
+    luna, lidc = samples
+    assert [Path(j["config"]).stem for j in luna] == ["scpm_se_coord_refocal", "scpm_full_sioupp", "scpm_full_aug3d_cos"]
+    assert [Path(j["config"]).stem for j in lidc] == ["scpm_full_sioupp", "scpm_full_aug3d_cos"]
+    assert {j["dataset"] for j in luna} == {"luna16"} and {j["dataset"] for j in lidc} == {"lidc"}
+    for j in luna + lidc:
+        assert (ROOT / j["config"]).is_file() and j["version"] == "2.0.0" and set(j) <= set(JOB_KEYS)
+        assert job_settings(j, {"export": True})["eval_datasets"] == [j["dataset"], "nsclc"]
+    # chép dữ liệu: giữ mẫu cũ rồi mới cộng tập của hàng đợi
+    i0, i1 = rest.index("needed = {DATASET} | set(EVAL_DATASETS)"), rest.index("needed |=")
+    assert i0 < i1 and '"dataset={DATASET}"' in rest
+    # DET_RUN_QUEUE = None → luồng 1 cấu hình giữ nguyên (chỉ thêm điều kiện `not QUEUE_ACTIVE`)
+    assert 'QUEUE_ACTIVE = bool(DET_RUN_QUEUE) and MODE == "train"' in rest
+    assert 'if MODE in ("smoke", "overfit", "train") and not QUEUE_ACTIVE:' in rest
+    assert 'if MODE in ("train", "eval_only") and not QUEUE_ACTIVE:' in rest
+    assert 'if EXPORT and MODE in ("train", "eval_only") and not QUEUE_ACTIVE:' in rest
+    q = _cell_with(nb, "queue_train_args(")
+    for mod in ("src.detect.train_det", "src.detect.eval_det", "src.detect.export_det_bundle"):
+        assert f'"{mod}"' in q
+    assert 'state = train_state(run_dir, target, saved=done)' in q and "saved_epoch(run_dir)" in q
+    assert '*(["--resume"] if state == "resume" else [])' in q and q.count('"--resume"') == 1
+    assert "[skip train] đã đủ {done}/{target} epoch" in q and "eval_is_fresh(" in q and "bundle_is_fresh(" in q
+    assert 'job["version"]' in q and "if QUEUE_ACTIVE:" in q
+    s = _cell_with(nb, "runs_summary(")
+    assert "format_summary(" in s and "MODEL_OUT_DIR" in s
+    # thứ tự: hàng đợi → bảng tổng hợp → cell cuối _AUTO_DISCONNECT
+    assert codes.index(q) < codes.index(s) == len(codes) - 2 and "_AUTO_DISCONNECT = False" in codes[-1]
+
+
+def test_notebook_14_clean_l4_metadata():
+    nb = load_nb(NB14)
+    assert nb["metadata"]["accelerator"] == "GPU" and nb["metadata"]["colab"]["gpuType"] == "L4"
+    assert "widgets" not in nb["metadata"]
+    for c in nb["cells"]:
+        assert "widgets" not in c.get("metadata", {})
+        if c["cell_type"] == "code":
+            assert c["outputs"] == [] and c["execution_count"] is None
+
+
+def _write_log(run_dir: Path, n: int) -> None:
+    run_dir.mkdir(parents=True, exist_ok=True)
+    rows = ["epoch,lr,train_loss,val_cpm"] + [f"{e},0.01,{1.0 / e:.4f}," for e in range(1, n + 1)]
+    (run_dir / "train_log.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    (run_dir / "last.pt").write_bytes(b"not-a-real-checkpoint")       # torch.load lỗi → dự phòng train_log.csv
+
+
+def test_det_queue_train_state_fresh_resume_skip(tmp_path, monkeypatch):
+    from src.detect import det_queue as Q
+
+    run = tmp_path / "luna16" / "scpm_full_sioupp_s42"
+    assert Q.saved_epoch(run) is None and Q.train_state(run, 160) == "fresh"
+    _write_log(run, 50)
+    assert Q.saved_epoch(run) == 50 and Q.train_state(run, 160) == "resume"
+    _write_log(run, 160)
+    assert Q.train_state(run, 160) == "skip_done" and Q.train_state(run, 200) == "resume"
+    with open(run / "train_log.csv", "a", encoding="utf-8") as fh:      # dòng hỏng / NaN cuối file bị bỏ qua
+        fh.write("161,0.01,nan,\nxx,yy,zz,\n")
+    assert Q.last_log_epoch(run / "train_log.csv") == 160
+    monkeypatch.setattr(Q, "checkpoint_epoch", lambda p: 158)          # last.pt đọc được thì ưu tiên last.pt
+    assert Q.saved_epoch(run) == 158 and Q.train_state(run, 160) == "resume"
+    (run / "last.pt").unlink()
+    assert Q.train_state(run, 160) == "fresh"                          # có log nhưng chưa có last.pt → chạy mới
+    assert Q.train_state(run, 10, saved=10, has_last=True) == "skip_done"
+    assert Q.STATES == ("fresh", "resume", "skip_done")
+
+
+def test_det_queue_job_settings_and_train_args():
+    from src.detect import det_queue as Q
+
+    defaults = {"dataset": "luna16", "version": "1.0.0", "epochs": None, "extra_set": ["train.val_every=4"],
+                "export": True, "eval_ckpt": "best", "amp": None, "seed": None}
+    job = Q.job_settings({"config": "configs/detect/scpm_full_sioupp.yaml", "dataset": "lidc", "version": "2.0.0"},
+                         defaults)
+    assert job["eval_datasets"] == ["lidc", "nsclc"] and job["version"] == "2.0.0" and job["export"] is True
+    assert job["export_ckpt"] == "best" and job["extra_set"] == ["train.val_every=4"]
+    a = Q.train_args(job, "/c/lidc", "/s/detect_lidc.json", "/o")
+    assert a[:8] == ["--config", "configs/detect/scpm_full_sioupp.yaml", "--data-dir", "/c/lidc", "--splits",
+                     "/s/detect_lidc.json", "--out-dir", "/o"]
+    assert a[8:10] == ["--set", "dataset=lidc"] and "--resume" not in a and "--epochs" not in a
+    j2 = Q.job_settings({"config": "x.yaml", "epochs": 2, "amp": False, "eval_datasets": ["luna16"]}, defaults)
+    a2 = Q.train_args(j2, "d", "s", "o")
+    assert ["--epochs", "2"] == a2[a2.index("--epochs"):a2.index("--epochs") + 2] and a2[-1] == "--no-amp"
+    assert "dataset=luna16" not in " ".join(a2) and j2["eval_datasets"] == ["luna16"]
+    with pytest.raises(KeyError):
+        Q.job_settings({"config": "x.yaml", "epoch": 3}, defaults)          # khóa gõ sai bị chặn
+    with pytest.raises(KeyError):
+        Q.job_settings({"dataset": "luna16"}, defaults)
+
+
+def _touch(path: Path, mtime: float, text: str = "{}") -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    os.utime(path, (mtime, mtime))
+
+
+def test_det_queue_freshness_and_summary(tmp_path):
+    from src.detect import det_queue as Q
+
+    out, models = tmp_path / "exp", tmp_path / "models"
+    run = out / "luna16" / "scpm_full_aug3d_cos_s42"
+    _write_log(run, 160)
+    (run / "overrides.json").write_text(json.dumps({"config": "configs/detect/scpm_full_aug3d_cos.yaml"}), "utf-8")
+    (run / "env.json").write_text(json.dumps({"n_params": 5_120_000}), "utf-8")
+    _touch(run / "best.pt", 1000.0, "x")
+    assert not Q.eval_is_fresh(run, "luna16") and not Q.bundle_is_fresh(models, run, "2.0.0")
+    m = {"cpm": 0.9, "cpm_ci95": {"low": 0.85, "high": 0.94}, "recall@1": 0.5, "recall@5": 0.88,
+         "center_error_mm": {"mean": 0.61}}
+    _touch(run / "eval_det_luna16_val_best" / "results.json", 2000.0, json.dumps({"metrics": m}))
+    assert not Q.eval_is_fresh(run, "luna16")                           # còn thiếu split test
+    _touch(run / "eval_det_luna16_test_best" / "results.json", 2000.0, json.dumps({"metrics": m}))
+    assert Q.eval_is_fresh(run, "luna16") and not Q.eval_is_fresh(run, "nsclc")
+    _touch(run / "eval_det_nsclc_test_best" / "results.json", 500.0, json.dumps({"metrics": {**m, "cpm": 0.8}}))
+    assert not Q.eval_is_fresh(run, "nsclc")                            # cũ hơn best.pt → chấm lại
+    _touch(models / "caafdet-luna16-scpm_full_aug3d_cos" / "2.0.0" / "SHA256SUMS", 3000.0, "x")
+    assert Q.bundle_is_fresh(models, run, "2.0.0") and not Q.bundle_is_fresh(models, run, "2.0.1")
+    (out / "luna16" / "scpm_baseline_s42__overfit").mkdir()
+    rows = Q.runs_summary(out, models)
+    assert len(rows) == 1
+    r = rows[0]
+    assert (r["D"], r["epochs"], r["test_cpm"], r["nsclc_cpm"], r["bundle"]) == ("D3", 160, 0.9, 0.8, "2.0.0")
+    assert r["n_params_M"] == pytest.approx(5.12) and r["test_cpm_ci95"] == [0.85, 0.94]
+    md = Q.format_summary(rows)
+    assert "| luna16 | D3 |" in md and "90.0 [85.0, 94.0]" in md and "0.61" in md
+
+
+def test_notebook_14_queue_cell_runs_fresh_resume_skip(tmp_path):
+    """Chạy thật cell hàng đợi với `run` giả: job fresh (không --resume), job resume (--resume), job đủ epoch (bỏ train,
+    chỉ chấm tập còn thiếu, bỏ export đã có)."""
+    from src.detect.train_det import build_parser as _train_parser, resolve_config
+
+    nb = load_nb(NB14)
+    codes = code_cells(nb)
+    g: dict = {"Path": Path, "json": json}
+    exec(codes[0], g)                                                   # biến mặc định của cell 1
+    calls: list[list[str]] = []
+    g.update(run=lambda a: calls.append([str(x) for x in a]), resolve_config=resolve_config, _train_parser=_train_parser,
+             LOCAL_DATA_ROOT=str(tmp_path / "local"), DRIVE_ROOT=str(tmp_path / "drive"), OUT_DIR=str(tmp_path / "exp"),
+             MODEL_OUT_DIR=str(tmp_path / "models"), MODE="train")
+    for ds in ("luna16", "lidc", "nsclc"):
+        (tmp_path / "local" / ds).mkdir(parents=True)
+        _touch(tmp_path / "drive" / "data" / "splits" / f"detect_{ds}.json", 1.0)
+    g["DET_RUN_QUEUE"] = [
+        {"config": "configs/detect/scpm_se_coord_refocal.yaml", "dataset": "luna16", "version": "2.0.0"},
+        {"config": "configs/detect/scpm_full_sioupp.yaml", "dataset": "luna16", "version": "2.0.0"},
+        {"config": "configs/detect/scpm_full_aug3d_cos.yaml", "dataset": "lidc", "version": "2.0.0"},
+    ]
+    g["QUEUE_ACTIVE"] = True
+    exp = tmp_path / "exp"
+    _write_log(exp / "luna16" / "scpm_full_sioupp_s42", 50)
+    done = exp / "lidc" / "scpm_full_aug3d_cos_s42"
+    _write_log(done, 160)
+    _touch(done / "best.pt", 1000.0, "x")
+    for sp in ("val", "test"):
+        _touch(done / f"eval_det_lidc_{sp}_best" / "results.json", 2000.0)
+    _touch(tmp_path / "models" / "caafdet-lidc-scpm_full_aug3d_cos" / "2.0.0" / "SHA256SUMS", 2000.0, "x")
+    q = _cell_with(nb, "queue_train_args(")
+    cwd = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        exec(q, g)
+    finally:
+        os.chdir(cwd)
+    mods = [(c[1], c) for c in calls]
+    train = [c for m, c in mods if m == "src.detect.train_det"]
+    evals = [c for m, c in mods if m == "src.detect.eval_det"]
+    exports = [c for m, c in mods if m == "src.detect.export_det_bundle"]
+    assert len(train) == 2 and "--resume" not in train[0] and train[1][-1] == "--resume"
+    assert "scpm_se_coord_refocal.yaml" in " ".join(train[0]) and "scpm_full_sioupp.yaml" in " ".join(train[1])
+    ev = [(Path(c[c.index("--run-dir") + 1]).name, c[c.index("--dataset") + 1]) for c in evals]
+    assert ev == [("scpm_se_coord_refocal_s42", "luna16"), ("scpm_se_coord_refocal_s42", "nsclc"),
+                  ("scpm_full_sioupp_s42", "luna16"), ("scpm_full_sioupp_s42", "nsclc"),
+                  ("scpm_full_aug3d_cos_s42", "nsclc")]                   # lidc val/test đã mới hơn best.pt → bỏ qua
+    assert [Path(c[c.index("--run-dir") + 1]).name for c in exports] == ["scpm_se_coord_refocal_s42",
+                                                                       "scpm_full_sioupp_s42"]
+    assert all(c[c.index("--version") + 1] == "2.0.0" for c in exports)
+    assert [p.name for p in g["QUEUE_RUNS"]] == ["scpm_se_coord_refocal_s42", "scpm_full_sioupp_s42",
+                                                 "scpm_full_aug3d_cos_s42"]
+    calls.clear()
+    g["QUEUE_ACTIVE"] = False                                           # DET_RUN_QUEUE = None → cell không làm gì
+    exec(q, g)
+    assert calls == []

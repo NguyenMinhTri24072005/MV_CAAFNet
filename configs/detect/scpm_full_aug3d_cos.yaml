@@ -1,0 +1,15 @@
+# SCPM-Net `D3` (Phase 19, SPECS §19.1) — D2 + 3D Augmentation bảo toàn hình cầu + lịch CosineAnnealingLR.
+# Augmentation (src/detect/dataset_3d.py): lật ngẫu nhiên 3 trục, xoay 90° trong mặt phẳng axial, co giãn đẳng hướng
+# `scale ∈ aug_scale_range` (cửa sổ nguồn quanh tâm patch nội suy tuyến tính về 96³, nhân đồng bộ r* của nốt dương /
+# vùng chạm / vùng bỏ qua, kênh tọa độ theo vùng lấy mẫu thực), dịch độ sáng ±aug_hu_shift HU + nhiễu Gauss
+# aug_noise_std HU (quy đổi theo norm_mode, chỉ kênh ảnh). Kênh tọa độ được biến đổi để luôn tăng dọc từng trục như lúc
+# suy luận. Cosine: bài học chống lệch miền NSCLC từ `imp-karimi-aug-cos` (Phase 8–10).
+# Nhãn: [P] theo bài báo (Luo et al., MedIA 2022), [A] giả định của nhóm, [F] sửa lỗi bài báo.
+base: scpm_full_sioupp.yaml
+data:
+  augment: true                   # [A] lật 3 trục + xoay 90° axial (biến đổi đồng bộ ảnh / kênh tọa độ / tâm nốt)
+  aug_scale_range: [0.85, 1.15]   # [A] SPECS §19.1: co giãn đẳng hướng, r* nhân cùng hệ số
+  aug_hu_shift: 20.0              # [A] dịch độ sáng đều U(−20, 20) HU (chia hu_std khi zscore, chia (hi − lo) khi window)
+  aug_noise_std: 10.0             # [A] nhiễu Gauss σ = 10 HU (cùng quy đổi), chỉ trên kênh ảnh
+train:
+  scheduler: cosine               # [A] khởi động 20 epoch rồi cosine về lr·1e-2 (thay paper_step của D0–D2)

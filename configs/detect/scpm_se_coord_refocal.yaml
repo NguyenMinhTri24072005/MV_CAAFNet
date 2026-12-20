@@ -1,0 +1,12 @@
+# SCPM-Net `D1` (Phase 19, SPECS §19.1) — D0 + coord_maps + SE-3D + Dilated Fusion + Re-Focal Loss.
+# Tái lập đóng góp Table 1 (khối kiến trúc) & Table 2 (hàm phân loại) của bài báo SCPM-Net (Luo et al., MedIA 2022).
+# Chỉ ghi khác biệt so với `scpm_baseline.yaml` (D0 đã niêm phong). Cùng split detect_luna16.json, seed 42; chọn
+# checkpoint / siêu tham số chỉ trên `val` (Z12).
+# Nhãn: [P] theo bài báo / giao thức LUNA16, [A] giả định của nhóm, [F] sửa lỗi bài báo.
+base: scpm_baseline.yaml
+model:
+  coord_maps: true                # [P] đầu vào 4 kênh: ảnh + 3 kênh tọa độ tương đối hộp phổi (z, y, x) ∈ [0, 1]
+  se_3d: true                     # [P] khối Squeeze-and-Excitation 3D cuối mỗi tầng encoder (reduction 4)
+  dilated_fusion: true            # [P] Dilated Fusion Block 3 nhánh dilation {1, 2, 3} ở đáy encoder
+loss:
+  cls_loss_mode: refocal          # [P] Re-Focal Loss (Eq. 16–17): w = 4 cho điểm dương khó p < t = 0,9

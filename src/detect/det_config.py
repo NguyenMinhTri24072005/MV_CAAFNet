@@ -33,6 +33,11 @@ REQUIRED = {
              "n_boot", "boot_seed"),
 }
 
+# Khóa augmentation 3D TÙY CHỌN của `data` (Phase 19 D3) — không nằm trong REQUIRED để `config_resolved.yaml` cũ của D0
+# vẫn nạp được; vắng mặt = tắt (scale 1, không dịch sáng, không nhiễu).
+AUG_SCALE_LIMITS = (0.5, 1.5)       # [A] 0,5 ≤ lo ≤ 1 ≤ hi ≤ 1,5
+AUG_DEFAULTS = {"aug_scale_range": [1.0, 1.0], "aug_hu_shift": 0.0, "aug_noise_std": 0.0}
+
 NORM_MODES = ("zscore", "window")   # Z3 (2026-12-16), đồng bộ src.detect.coords_3d.NORM_MODES
 DET_DATASETS = ("luna16", "lidc")   # tập huấn luyện Detector (nsclc chỉ để chấm ngoại viện)
 
@@ -67,6 +72,7 @@ def validate_det_config(cfg: dict) -> dict:
         raise ValueError(f"data.hu_window cần [lo, hi] với hi > lo, nhận {hw}")
     if not 0.0 <= float(d["pos_fraction"]) <= 1.0:
         raise ValueError("data.pos_fraction phải trong [0, 1]")
+    aug_params(cfg)                                     # kiểm các khóa augmentation tùy chọn nếu có
     if lo["cls_loss_mode"] not in CLS_MODES or lo["radius_mode"] not in RADIUS_MODES:
         raise ValueError(f"loss.cls_loss_mode/radius_mode không hợp lệ: {lo['cls_loss_mode']}, {lo['radius_mode']}")
     if float(lo["lambda_siou"]) < 0 or not 0 < float(lo["siou_clamp"]) < 0.5 or float(lo["siou_eps"]) <= 0:
@@ -79,6 +85,31 @@ def validate_det_config(cfg: dict) -> dict:
     if int(cfg["labels"]["top_k"]) <= 0:
         raise ValueError("labels.top_k phải > 0")
     return cfg
+
+
+def aug_params(cfg: dict) -> dict[str, Any]:
+    """Tham số augmentation 3D tùy chọn của `data` (mặc định tắt): `scale_range (lo, hi)`, `hu_shift`, `noise_std` (HU).
+
+    `aug_scale_range` = `[lo, hi]` với `0,5 ≤ lo ≤ 1,0 ≤ hi ≤ 1,5`; `aug_hu_shift`, `aug_noise_std` ≥ 0 (ValueError khi sai)."""
+    d = cfg.get("data", {})
+    sr = d.get("aug_scale_range", AUG_DEFAULTS["aug_scale_range"])
+    try:
+        lo, hi = (float(v) for v in sr)
+    except (TypeError, ValueError):
+        raise ValueError(f"data.aug_scale_range cần [lo, hi], nhận {sr!r}") from None
+    if not AUG_SCALE_LIMITS[0] <= lo <= 1.0 <= hi <= AUG_SCALE_LIMITS[1]:
+        raise ValueError(f"data.aug_scale_range cần {AUG_SCALE_LIMITS[0]} ≤ lo ≤ 1,0 ≤ hi ≤ {AUG_SCALE_LIMITS[1]}, "
+                         f"nhận {[lo, hi]}")
+    out: dict[str, Any] = {"scale_range": (lo, hi)}
+    for key, name in (("aug_hu_shift", "hu_shift"), ("aug_noise_std", "noise_std")):
+        try:
+            v = float(d.get(key, AUG_DEFAULTS[key]))
+        except (TypeError, ValueError):
+            raise ValueError(f"data.{key} phải là số ≥ 0, nhận {d.get(key)!r}") from None
+        if not v >= 0.0:                                 # bắt cả NaN
+            raise ValueError(f"data.{key} phải ≥ 0, nhận {v}")
+        out[name] = v
+    return out
 
 
 def load_det_config(path: str | Path, overrides: list[str] | None = None) -> dict:
