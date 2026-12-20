@@ -39,7 +39,7 @@ from caafseg._ctutils import import_src
 from caafseg.bundle import (ID_RE, SEMVER_RE, SUMS_NAME, BundleError, bundle_digest, load_registry, uri_to_path,
                             validate_registry, verify_bundle)
 from caafseg.io import Volume
-from caafseg.runtime import default_num_threads
+from caafseg.runtime import default_num_threads, provider_label, resolve_providers
 
 coords_3d = import_src("src.detect.coords_3d")
 froc = import_src("src.detect.froc")
@@ -307,7 +307,10 @@ class OnnxDetector:
         so.inter_op_num_threads = 1
         so.log_severity_level = 3
         self.path = Path(path)
-        self.session = ort.InferenceSession(str(self.path), so, providers=["CPUExecutionProvider"])
+        # ORT_PROVIDER=cuda (Colab GPU, Phase 17) → CUDA nếu có, ngược lại CPU như mặc định của ứng dụng
+        self.session = ort.InferenceSession(str(self.path), so, providers=resolve_providers())
+        self.providers = list(self.session.get_providers())
+        self.ort_provider = provider_label(self.providers)
         self.options = so
         self.input_name = (meta.get("interface") or {}).get("input", {}).get("name") or self.session.get_inputs()[0].name
         declared = [str(o["name"]) for o in (meta.get("interface") or {}).get("outputs") or []]

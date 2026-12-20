@@ -1,6 +1,6 @@
 """Hợp đồng Notebook ↔ CLI ↔ SPECS Phụ lục A/B (không cần torch).
 
-- 9 notebook là JSON / nbformat hợp lệ, cell đầu tiên là code cell tham số, không còn chuỗi cũ.
+- 10 notebook là JSON / nbformat hợp lệ, cell đầu tiên là code cell tham số, không còn chuỗi cũ.
 - Mọi cờ `--...` notebook lắp vào lệnh `python -m src.<script>` đều có thật trong `build_parser()`.
 - Mỗi script ở Phụ lục A có đúng số lượng & tên tham số; 100% tham số được lộ ra ở cell 1 và truyền vào lệnh.
 - Không có token / secret hardcode trong notebook hay mã nguồn.
@@ -31,7 +31,7 @@ BACKEND_FILES = [p for p in [*BACKEND.glob("caafseg/**/*.py"), *BACKEND.glob("ca
 NOTEBOOKS = ["00_colab_data_survey.ipynb", "01_colab_preprocess.ipynb", "02_colab_preprocess_detect.ipynb",
              "10_colab_train.ipynb",
              "11_colab_evaluate.ipynb", "12_colab_stats_figures.ipynb", "13_colab_export_bundle.ipynb",
-             "14_colab_train_detect.ipynb", "20_user_inference.ipynb"]
+             "14_colab_train_detect.ipynb", "15_colab_e2e_eval.ipynb", "20_user_inference.ipynb"]
 SCRIPTS = {
     "src.data.build_index": "src/data/build_index.py",
     "src.data.preprocess_lidc": "src/data/preprocess_lidc.py",
@@ -55,6 +55,8 @@ SCRIPTS = {
     "src.detect.train_det": "src/detect/train_det.py",
     "src.detect.eval_det": "src/detect/eval_det.py",
     "src.detect.export_det_bundle": "src/detect/export_det_bundle.py",
+    # Phase 17 — đánh giá ghép nối Detector → CAAF-ResUNet (app/backend, không torch; notebook 15 trên Colab GPU)
+    "caafseg.eval.e2e_eval": "app/backend/caafseg/eval/e2e_eval.py",
 }
 # Tham số CLI → biến ở cell 1 của notebook tương ứng (hợp đồng Phụ lục B)
 EXPOSURE = {
@@ -112,6 +114,10 @@ EXPOSURE = {
             "--run-dir": "EXPORT_RUN_DIR", "--ckpt": "EXPORT_CKPT", "--version": "VERSION", "--bundle-id": "BUNDLE_ID",
             "--out-dir": "MODEL_OUT_DIR", "--opset": "OPSET", "--parity-data": "PARITY_DATA", "--parity-n": "PARITY_N",
             "--sw-stride-cpu": "SW_STRIDE_CPU"}},
+    "15_colab_e2e_eval.ipynb": {"caafseg.eval.e2e_eval": {
+        "--luna16-dir": "LUNA16_DIR", "--nsclc-dir": "NSCLC_DIR", "--splits": "SPLITS", "--selected": "SELECTED",
+        "--model-store": "MODEL_STORE", "--detect-model": "DETECT_MODEL", "--seg-model": "SEG_MODEL", "--top-k": "TOP_K",
+        "--min-score": "MIN_SCORE", "--n-boot": "N_BOOT", "--seed": "SEED", "--out-dir": "OUT_DIR"}},
     "20_user_inference.ipynb": {"caafseg.eval.click_eval": {
         "--raw-dir": "RAW_DIR", "--selected": "SELECTED", "--model-store": "MODEL_STORE", "--model": "MODEL",
         "--jitter-px": "JITTER_PX", "--repeats": "REPEATS", "--seed": "SEED", "--n-boot": "N_BOOT", "--out-dir": "OUT_DIR"}},

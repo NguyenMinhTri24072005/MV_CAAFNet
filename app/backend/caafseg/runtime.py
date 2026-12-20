@@ -5,15 +5,56 @@
   `MAX_BATCH` ghi đè): PAM ở 64×64 có ma trận attention 4.096 × 4.096 fp32 ≈ 64 MiB mỗi patch.
 - Hợp đồng `interface_version: 1`: đầu vào `float32 [N, 1, 64, 64]` (đã cửa sổ HU về [0, 1]); đầu ra `prob float32
   [N, 1, 64, 64]` (sau sigmoid) và tùy chọn `w [N, 2]`.
+- **Execution provider** (Phase 17, đánh giá hàng loạt trên Colab GPU): biến môi trường tùy chọn `ORT_PROVIDER`
+  (`"cpu"` mặc định | `"cuda"`). `"cuda"` chỉ có hiệu lực khi `CUDAExecutionProvider` có trong
+  `ort.get_available_providers()` (gói `onnxruntime-gpu`); thiếu → rơi an toàn về CPU kèm cảnh báo. Không đặt biến →
+  hành vi CPU như cũ (Docker / CI / ứng dụng web không đổi). Dùng chung cho `OnnxModel` (phân đoạn) và
+  `caafseg.detect.OnnxDetector`.
 """
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
 import numpy as np
 
 DEFAULT_MAX_BATCH = 8
+ORT_PROVIDER_ENV = "ORT_PROVIDER"
+ORT_PROVIDERS = ("cpu", "cuda")
+CPU_EP = "CPUExecutionProvider"
+CUDA_EP = "CUDAExecutionProvider"
+log = logging.getLogger("caafseg.runtime")
+
+
+def requested_provider(use_cuda: bool = False) -> str:
+    """`"cuda"` nếu `ORT_PROVIDER=cuda` (hoặc `use_cuda=True`), ngược lại `"cpu"`; giá trị lạ → `"cpu"` + cảnh báo."""
+    env = (os.environ.get(ORT_PROVIDER_ENV) or "").strip().lower()
+    if env and env not in ORT_PROVIDERS:
+        log.warning("ORT_PROVIDER=%r không hợp lệ (chỉ nhận %s) — dùng CPU", env, "/".join(ORT_PROVIDERS))
+        env = "cpu"
+    return "cuda" if (env == "cuda" or (use_cuda and env != "cpu")) else "cpu"
+
+
+def resolve_providers(use_cuda: bool = False, available: list[str] | None = None) -> list[str]:
+    """Danh sách provider cho `InferenceSession`: `["CUDAExecutionProvider", "CPUExecutionProvider"]` khi yêu cầu CUDA
+    và CUDA có sẵn; mọi trường hợp khác `["CPUExecutionProvider"]` (CUDA được yêu cầu mà không có → cảnh báo nhẹ)."""
+    if requested_provider(use_cuda) != "cuda":
+        return [CPU_EP]
+    if available is None:
+        import onnxruntime as ort
+
+        available = list(ort.get_available_providers())
+    if CUDA_EP in available:
+        return [CUDA_EP, CPU_EP]
+    log.warning("ORT_PROVIDER=cuda nhưng onnxruntime không có CUDAExecutionProvider (%s) — rơi về CPU",
+                ", ".join(available) or "không có provider")
+    return [CPU_EP]
+
+
+def provider_label(providers: list[str]) -> str:
+    """`"cuda"` / `"cpu"` theo provider ĐẦU TIÊN thật sự được phiên dùng (`session.get_providers()`)."""
+    return "cuda" if providers and providers[0] == CUDA_EP else "cpu"
 
 
 def default_num_threads() -> int:
@@ -41,11 +82,10 @@ class OnnxModel:
         so.intra_op_num_threads = int(num_threads or default_num_threads())
         so.inter_op_num_threads = 1
         so.log_severity_level = 3
-        providers = ["CPUExecutionProvider"]
-        if use_cuda and "CUDAExecutionProvider" in ort.get_available_providers():
-            providers.insert(0, "CUDAExecutionProvider")
         self.path = Path(path)
-        self.session = ort.InferenceSession(str(self.path), so, providers=providers)
+        self.session = ort.InferenceSession(str(self.path), so, providers=resolve_providers(use_cuda))
+        self.providers = list(self.session.get_providers())
+        self.ort_provider = provider_label(self.providers)
         self.input_name = self.session.get_inputs()[0].name
         outs = [o.name for o in self.session.get_outputs()]
         self.prob_name = "prob" if "prob" in outs else outs[0]
