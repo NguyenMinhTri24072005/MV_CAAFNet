@@ -20,17 +20,17 @@
     "prebuild": "node scripts/sync-model-cards.mjs"
   },
   "dependencies": {
-    "next": "^16.5.1",
+    "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.5.1",
+    "eslint-config-next": "^16.5.3",
     "openapi-typescript": "^7.13.0",
     "typescript": "~5.9.3",
     "vitest": "^5.1.2"
