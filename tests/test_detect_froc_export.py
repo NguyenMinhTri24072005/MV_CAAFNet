@@ -547,9 +547,26 @@ def test_bundle_meta_and_sha256sums(tmp_path):
 # ---------------------------------------------------------------------------
 # Đường ống thật (torch + onnx + onnxruntime) — Colab
 # ---------------------------------------------------------------------------
+def test_resume_mutable_allows_num_workers_not_numerics():
+    """Không cần torch: run D1 đã lưu `num_workers: 4` (trước commit 523b2a2) phải --resume được với YAML hiện tại
+    (`num_workers: 6`); khóa đổi dữ liệu / quỹ đạo (augment, patch_size, lr, seed…) vẫn bị chặn."""
+    import copy
+
+    from src.detect.train_det import RESUME_MUTABLE, config_diff
+
+    cfg = load_det_config(ROOT / "configs" / "detect" / "scpm_se_coord_refocal.yaml")
+    saved = copy.deepcopy(cfg)
+    saved["data"]["num_workers"] = 4
+    assert config_diff(saved, cfg) == [("data", "num_workers")]
+    assert set(config_diff(saved, cfg)) <= RESUME_MUTABLE
+    for key in (("data", "augment"), ("data", "patch_size"), ("data", "pos_fraction"), ("train", "lr"),
+                ("train", "batch_size"), ("seed",)):
+        assert key not in RESUME_MUTABLE, key
+
+
 def test_train_det_npy_cache_same_losses_and_val_every_resume(toy_detect_data, tmp_path, monkeypatch):
     """Cần torch (Colab): train_det có / không `DET_NPY_CACHE` cho cùng loss + val_cpm; DataLoader 2 worker đọc mmap;
-    `--resume` chấp nhận `train.val_every` khác run đã lưu ([A])."""
+    `--resume` chấp nhận `train.val_every` + `data.num_workers` khác run đã lưu ([A])."""
     pytest.importorskip("torch")
     from src.detect import coords_3d as c3
     from src.detect import train_det
@@ -577,9 +594,9 @@ def test_train_det_npy_cache_same_losses_and_val_every_resume(toy_detect_data, t
     for k in ("train_loss", "val_cpm"):
         assert logs["npy0"][k].tolist() == pytest.approx(logs["npz"][k].tolist(), rel=1e-6, abs=1e-7)
     assert np.isfinite(logs["npy2"]["train_loss"]).all()
-    # run đã lưu val_every 1 → --resume với val_every 2 được chấp nhận (chỉ đổi lịch chấm val, không đổi tên run)
+    # run đã lưu val_every 1, num_workers 2 → --resume với val_every 2, num_workers 0 được chấp nhận ([A])
     run = next((tmp_path / "npy2" / "luna16").iterdir())
-    assert train_det.main(args(tmp_path / "npy2", 2, 2, 2) + ["--resume", "--run-name", run.name]) == 0
+    assert train_det.main(args(tmp_path / "npy2", 2, 2, 0) + ["--resume", "--run-name", run.name]) == 0
     assert pd.read_csv(run / "train_log.csv")["epoch"].tolist() == [1, 2]
 
 

@@ -47,7 +47,10 @@ LOG_COLUMNS = ["epoch", "lr", "train_loss", "train_cls", "train_radius", "train_
                "seconds", "max_mem_gb"]
 # [A] val_every chỉ đổi epoch nào chấm val / ghi best.pt, không đổi quỹ đạo huấn luyện (val không dùng RNG) → cho phép
 # --resume run cũ đã lưu val_every: 10 sau khi mặc định đổi thành 4.
-RESUME_MUTABLE = {("train", "epochs"), ("train", "progress_bar"), ("train", "val_every")}
+# [A] data.num_workers chỉ đổi số tiến trình đọc dữ liệu: RNG mỗi mẫu = (seed, epoch, index) đặt từ tiến trình chính
+# (set_epoch), thứ tự lô do sampler ở tiến trình chính → cùng dữ liệu, cùng quỹ đạo; cho phép --resume run D1 đã lưu
+# num_workers: 4 sau khi scpm_se_coord_refocal.yaml đổi thành 6 (commit 523b2a2).
+RESUME_MUTABLE = {("train", "epochs"), ("train", "progress_bar"), ("train", "val_every"), ("data", "num_workers")}
 OVERFIT_MAX_ERR_MM = 1.5
 
 
