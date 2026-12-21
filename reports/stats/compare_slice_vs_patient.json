@@ -1,0 +1,996 @@
+{
+ "ckpt": "last",
+ "seed": 42,
+ "created": "2026-12-21T19:16:43",
+ "luna16": {
+  "rows": [
+   {
+    "config": "baseline_resunetpp",
+    "label": "ResUNet++ (SE)",
+    "patient": {
+     "run": "baseline_resunetpp_s42",
+     "commit": "b609fe5",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 81.34445902794327,
+     "dice_std": 18.86153531572907,
+     "iou": 71.83017487566853,
+     "sensitivity": 84.40039611696763,
+     "specificity": 99.60827288442191,
+     "dice_global": 84.81526970480284,
+     "dice_patient_mean": 81.53823030772435,
+     "n_patients": 94,
+     "pred_gt_ratio": 0.9586293706293706,
+     "dice_lt_50": 85,
+     "empty_pred": 4
+    },
+    "slice": {
+     "run": "baseline_resunetpp_s42__s1-slice",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 86.102872679454,
+     "dice_std": 12.560655211931863,
+     "iou": 77.33392124197988,
+     "sensitivity": 87.42888540599405,
+     "specificity": 99.66536417827105,
+     "dice_global": 90.06928272513986,
+     "dice_patient_mean": 85.99956609343397,
+     "n_patients": 461,
+     "pred_gt_ratio": 0.9798068531532773,
+     "dice_lt_50": 28,
+     "empty_pred": 1
+    },
+    "paper": {
+     "dice": 83.89,
+     "dice_std": null
+    },
+    "inflation": 4.758413651510722,
+    "gap_slice_paper": 2.2128726794539944,
+    "gap_patient_paper": -2.5455409720567275,
+    "common": {
+     "n_patches": 184,
+     "n_nodules": 109,
+     "dice_patient": 82.48624610333623,
+     "dice_slice": 87.69130511377111,
+     "delta_patch": 5.205059010434885,
+     "delta_nodule": 4.813953083801792,
+     "wilcoxon_p_nodule": 4.779019352127477e-07
+    }
+   },
+   {
+    "config": "pa_resunet",
+    "label": "Position (PA)",
+    "patient": {
+     "run": "pa_resunet_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 81.34676135417637,
+     "dice_std": 18.972360830263664,
+     "iou": 71.87289318201448,
+     "sensitivity": 84.16605370910175,
+     "specificity": 99.60398318523785,
+     "dice_global": 84.72799837216691,
+     "dice_patient_mean": 81.6466931552146,
+     "n_patients": 94,
+     "pred_gt_ratio": 0.9589300699300699,
+     "dice_lt_50": 92,
+     "empty_pred": 7
+    },
+    "slice": {
+     "run": "pa_resunet_s42__s1-slice",
+     "commit": "d371089",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 85.8228061055953,
+     "dice_std": 13.425089641120653,
+     "iou": 77.08328703298551,
+     "sensitivity": 86.8973119553245,
+     "specificity": 99.66064617943825,
+     "dice_global": 90.02242997154234,
+     "dice_patient_mean": 85.68474520065654,
+     "n_patients": 461,
+     "pred_gt_ratio": 0.9812709567773644,
+     "dice_lt_50": 38,
+     "empty_pred": 1
+    },
+    "paper": {
+     "dice": 82.79,
+     "dice_std": null
+    },
+    "inflation": 4.476044751418939,
+    "gap_slice_paper": 3.0328061055952986,
+    "gap_patient_paper": -1.4432386458236408,
+    "common": {
+     "n_patches": 184,
+     "n_nodules": 109,
+     "dice_patient": 82.82711787688707,
+     "dice_slice": 87.09691854698964,
+     "delta_patch": 4.269800670102553,
+     "delta_nodule": 3.7008746999702478,
+     "wilcoxon_p_nodule": 0.0008572798939704395
+    }
+   },
+   {
+    "config": "ca_resunet",
+    "label": "Channel (CA)",
+    "patient": {
+     "run": "ca_resunet_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 81.1037416952321,
+     "dice_std": 19.698458169716954,
+     "iou": 71.72123271476417,
+     "sensitivity": 84.30818307915881,
+     "specificity": 99.59924073369227,
+     "dice_global": 84.48953066529552,
+     "dice_patient_mean": 81.47791911562123,
+     "n_patients": 94,
+     "pred_gt_ratio": 0.9584335664335665,
+     "dice_lt_50": 93,
+     "empty_pred": 9
+    },
+    "slice": {
+     "run": "ca_resunet_s42__s1-slice",
+     "commit": "d371089",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 85.96874270534121,
+     "dice_std": 12.969397601510202,
+     "iou": 77.22078486849354,
+     "sensitivity": 87.13911983857182,
+     "specificity": 99.67647217908309,
+     "dice_global": 90.3452616801014,
+     "dice_patient_mean": 85.68508345496396,
+     "n_patients": 461,
+     "pred_gt_ratio": 0.9794279086858665,
+     "dice_lt_50": 36,
+     "empty_pred": 1
+    },
+    "paper": {
+     "dice": 84.44,
+     "dice_std": null
+    },
+    "inflation": 4.865001010109111,
+    "gap_slice_paper": 1.528742705341216,
+    "gap_patient_paper": -3.3362583047678953,
+    "common": {
+     "n_patches": 184,
+     "n_nodules": 109,
+     "dice_patient": 82.70309421215603,
+     "dice_slice": 87.18970949893216,
+     "delta_patch": 4.4866152867761295,
+     "delta_nodule": 3.5055207844698897,
+     "wilcoxon_p_nodule": 0.000929432684978654
+    }
+   },
+   {
+    "config": "pcam_dice",
+    "label": "PCAM + Dice",
+    "patient": {
+     "run": "pcam_dice_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 81.10367911360952,
+     "dice_std": 19.28881605415213,
+     "iou": 71.61070745789529,
+     "sensitivity": 84.49223182797253,
+     "specificity": 99.59488813259348,
+     "dice_global": 84.91066413554309,
+     "dice_patient_mean": 81.28877074561726,
+     "n_patients": 94,
+     "pred_gt_ratio": 0.9671188811188811,
+     "dice_lt_50": 91,
+     "empty_pred": 11
+    },
+    "slice": {
+     "run": "pcam_dice_s42__s1-slice",
+     "commit": "d371089",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 86.1318424770302,
+     "dice_std": 12.594261771479468,
+     "iou": 77.39143808768623,
+     "sensitivity": 87.36810982061834,
+     "specificity": 99.66784496734921,
+     "dice_global": 90.37733665142659,
+     "dice_patient_mean": 86.04448874194681,
+     "n_patients": 461,
+     "pred_gt_ratio": 0.9841761976941803,
+     "dice_lt_50": 32,
+     "empty_pred": 0
+    },
+    "paper": {
+     "dice": 85.96,
+     "dice_std": null
+    },
+    "inflation": 5.028163363420688,
+    "gap_slice_paper": 0.17184247703021072,
+    "gap_patient_paper": -4.856320886390478,
+    "common": {
+     "n_patches": 184,
+     "n_nodules": 109,
+     "dice_patient": 82.48794127466776,
+     "dice_slice": 87.49917709720016,
+     "delta_patch": 5.011235822532391,
+     "delta_nodule": 4.356741051351266,
+     "wilcoxon_p_nodule": 3.85418837599896e-06
+    }
+   },
+   {
+    "config": "pcam_sobel",
+    "label": "PCAM + Sobel",
+    "patient": {
+     "run": "pcam_sobel_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 81.4586242500309,
+     "dice_std": 19.001363794592695,
+     "iou": 72.0444774447299,
+     "sensitivity": 84.07804956372634,
+     "specificity": 99.6144442833007,
+     "dice_global": 85.2675548332371,
+     "dice_patient_mean": 81.5086299765435,
+     "n_patients": 94,
+     "pred_gt_ratio": 0.9620839160839161,
+     "dice_lt_50": 87,
+     "empty_pred": 9
+    },
+    "slice": {
+     "run": "pcam_sobel_s42__s1-slice",
+     "commit": "d371089",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 86.4087639386974,
+     "dice_std": 12.637153156803572,
+     "iou": 77.8354042248063,
+     "sensitivity": 87.55942792528555,
+     "specificity": 99.68859203181623,
+     "dice_global": 90.62939741138446,
+     "dice_patient_mean": 86.33288052183647,
+     "n_patients": 461,
+     "pred_gt_ratio": 0.9789111662303064,
+     "dice_lt_50": 28,
+     "empty_pred": 1
+    },
+    "paper": {
+     "dice": 87.46,
+     "dice_std": 7.32
+    },
+    "inflation": 4.9501396886665106,
+    "gap_slice_paper": -1.051236061302589,
+    "gap_patient_paper": -6.0013757499691,
+    "common": {
+     "n_patches": 184,
+     "n_nodules": 109,
+     "dice_patient": 83.02901313583912,
+     "dice_slice": 87.64903802228929,
+     "delta_patch": 4.620024886450162,
+     "delta_nodule": 4.186453114145317,
+     "wilcoxon_p_nodule": 1.5593302962826645e-05
+    }
+   },
+   {
+    "config": "pcam_laplacian",
+    "label": "PCAM + Laplacian",
+    "patient": {
+     "run": "pcam_laplacian_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 80.90930576875353,
+     "dice_std": 19.683841162390447,
+     "iou": 71.46728967932164,
+     "sensitivity": 83.66783569243931,
+     "specificity": 99.61117090451977,
+     "dice_global": 85.00490852298081,
+     "dice_patient_mean": 81.07559937770215,
+     "n_patients": 94,
+     "pred_gt_ratio": 0.958916083916084,
+     "dice_lt_50": 98,
+     "empty_pred": 9
+    },
+    "slice": {
+     "run": "pcam_laplacian_s42__s1-slice",
+     "commit": "d371089",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 86.14036542735369,
+     "dice_std": 12.718748234055157,
+     "iou": 77.42785497559312,
+     "sensitivity": 87.14710582538703,
+     "specificity": 99.67807785163383,
+     "dice_global": 90.29372237009774,
+     "dice_patient_mean": 86.10749558545436,
+     "n_patients": 461,
+     "pred_gt_ratio": 0.9780269624730146,
+     "dice_lt_50": 29,
+     "empty_pred": 1
+    },
+    "paper": {
+     "dice": 84.14,
+     "dice_std": 16.9
+    },
+    "inflation": 5.231059658600159,
+    "gap_slice_paper": 2.0003654273536853,
+    "gap_patient_paper": -3.230694231246474,
+    "common": {
+     "n_patches": 184,
+     "n_nodules": 109,
+     "dice_patient": 82.97135233627742,
+     "dice_slice": 87.0781885627678,
+     "delta_patch": 4.106836226490397,
+     "delta_nodule": 3.7002741739253713,
+     "wilcoxon_p_nodule": 7.658815827467389e-07
+    }
+   },
+   {
+    "config": "pcam_hausdorff",
+    "label": "PCAM + Hausdorff",
+    "patient": {
+     "run": "pcam_hausdorff_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 81.42858781172356,
+     "dice_std": 19.05498954069512,
+     "iou": 72.01568605597654,
+     "sensitivity": 81.39520042191684,
+     "specificity": 99.72324400296735,
+     "dice_global": 85.21697505293197,
+     "dice_patient_mean": 81.787734708148,
+     "n_patients": 94,
+     "pred_gt_ratio": 0.8991258741258741,
+     "dice_lt_50": 85,
+     "empty_pred": 7
+    },
+    "slice": {
+     "run": "pcam_hausdorff_s42__s1-slice",
+     "commit": "d371089",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 84.73326596148972,
+     "dice_std": 13.633440663377328,
+     "iou": 75.48489531467163,
+     "sensitivity": 83.0883107615597,
+     "specificity": 99.76139385616915,
+     "dice_global": 88.40057376357565,
+     "dice_patient_mean": 84.7218696085507,
+     "n_patients": 461,
+     "pred_gt_ratio": 0.9053098158100225,
+     "dice_lt_50": 37,
+     "empty_pred": 1
+    },
+    "paper": {
+     "dice": 88.4,
+     "dice_std": 7.04
+    },
+    "inflation": 3.3046781497661613,
+    "gap_slice_paper": -3.6667340385102847,
+    "gap_patient_paper": -6.971412188276446,
+    "common": {
+     "n_patches": 184,
+     "n_nodules": 109,
+     "dice_patient": 82.91429703300896,
+     "dice_slice": 85.52990085402988,
+     "delta_patch": 2.6156038210208927,
+     "delta_nodule": 2.212105058365925,
+     "wilcoxon_p_nodule": 0.00657825526129938
+    }
+   },
+   {
+    "config": "caaf_dice",
+    "label": "CAAF + Dice",
+    "patient": {
+     "run": "caaf_dice_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 81.47302411659683,
+     "dice_std": 18.890278002157864,
+     "iou": 72.04198893867535,
+     "sensitivity": 84.14261952094293,
+     "specificity": 99.61649931127312,
+     "dice_global": 85.28028468837249,
+     "dice_patient_mean": 82.06995402587333,
+     "n_patients": 94,
+     "pred_gt_ratio": 0.9611678321678322,
+     "dice_lt_50": 91,
+     "empty_pred": 5
+    },
+    "slice": {
+     "run": "caaf_dice_s42__s1-slice",
+     "commit": "d371089",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 85.93038005150008,
+     "dice_std": 13.252427091133836,
+     "iou": 77.22627451104282,
+     "sensitivity": 87.267404990482,
+     "specificity": 99.66775191226883,
+     "dice_global": 90.19899863239146,
+     "dice_patient_mean": 85.86294444998198,
+     "n_patients": 461,
+     "pred_gt_ratio": 0.9815810022507004,
+     "dice_lt_50": 35,
+     "empty_pred": 2
+    },
+    "paper": {
+     "dice": null,
+     "dice_std": null
+    },
+    "inflation": 4.457355934903248,
+    "gap_slice_paper": null,
+    "gap_patient_paper": null,
+    "common": {
+     "n_patches": 184,
+     "n_nodules": 109,
+     "dice_patient": 82.30423963099955,
+     "dice_slice": 87.27431327142804,
+     "delta_patch": 4.970073640428505,
+     "delta_nodule": 4.123609846521703,
+     "wilcoxon_p_nodule": 1.2676846177971825e-06
+    }
+   },
+   {
+    "config": "caaf_sobel",
+    "label": "CAAF + Sobel",
+    "patient": {
+     "run": "caaf_sobel_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 81.03411547901383,
+     "dice_std": 19.529366737115257,
+     "iou": 71.57332829585673,
+     "sensitivity": 83.60051593840444,
+     "specificity": 99.638497993045,
+     "dice_global": 85.20875379764564,
+     "dice_patient_mean": 81.24120428105077,
+     "n_patients": 94,
+     "pred_gt_ratio": 0.9472867132867133,
+     "dice_lt_50": 91,
+     "empty_pred": 13
+    },
+    "slice": {
+     "run": "caaf_sobel_s42__s1-slice",
+     "commit": "d371089",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 86.0904017273693,
+     "dice_std": 13.505722177102278,
+     "iou": 77.50058968580001,
+     "sensitivity": 86.63010383119232,
+     "specificity": 99.71323516661614,
+     "dice_global": 90.36204853644622,
+     "dice_patient_mean": 85.95978168043902,
+     "n_patients": 461,
+     "pred_gt_ratio": 0.9625017224748519,
+     "dice_lt_50": 35,
+     "empty_pred": 3
+    },
+    "paper": {
+     "dice": 88.97,
+     "dice_std": 9.33
+    },
+    "inflation": 5.0562862483554625,
+    "gap_slice_paper": -2.8795982726307017,
+    "gap_patient_paper": -7.935884520986164,
+    "common": {
+     "n_patches": 184,
+     "n_nodules": 109,
+     "dice_patient": 82.1506988848089,
+     "dice_slice": 87.0807639936408,
+     "delta_patch": 4.930065108831888,
+     "delta_nodule": 4.342844508052938,
+     "wilcoxon_p_nodule": 1.7986721977474052e-05
+    }
+   },
+   {
+    "config": "caaf_laplacian",
+    "label": "CAAF + Laplacian",
+    "patient": {
+     "run": "caaf_laplacian_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 81.19093983549156,
+     "dice_std": 19.002768909371245,
+     "iou": 71.64001274342766,
+     "sensitivity": 83.5143549291601,
+     "specificity": 99.6245919558249,
+     "dice_global": 84.87915082837266,
+     "dice_patient_mean": 81.52989091675622,
+     "n_patients": 94,
+     "pred_gt_ratio": 0.9500699300699301,
+     "dice_lt_50": 86,
+     "empty_pred": 3
+    },
+    "slice": {
+     "run": "caaf_laplacian_s42__s1-slice",
+     "commit": "d371089",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 85.88935394748579,
+     "dice_std": 13.248955445385967,
+     "iou": 77.1678174747457,
+     "sensitivity": 86.94276701248816,
+     "specificity": 99.67644350299658,
+     "dice_global": 90.25301138391626,
+     "dice_patient_mean": 85.59200146120959,
+     "n_patients": 461,
+     "pred_gt_ratio": 0.9786011207569703,
+     "dice_lt_50": 36,
+     "empty_pred": 2
+    },
+    "paper": {
+     "dice": 85.37,
+     "dice_std": 22.2
+    },
+    "inflation": 4.698414111994225,
+    "gap_slice_paper": 0.5193539474857829,
+    "gap_patient_paper": -4.179060164508442,
+    "common": {
+     "n_patches": 184,
+     "n_nodules": 109,
+     "dice_patient": 82.6444956070869,
+     "dice_slice": 87.1340779182814,
+     "delta_patch": 4.489582311194498,
+     "delta_nodule": 3.705318196330213,
+     "wilcoxon_p_nodule": 1.392755683395037e-05
+    }
+   },
+   {
+    "config": "caaf_hausdorff",
+    "label": "CAAF + Hausdorff",
+    "patient": {
+     "run": "caaf_hausdorff_s42",
+     "commit": "b609fe5",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 80.99425028634715,
+     "dice_std": 19.390773088383924,
+     "iou": 71.49375337908728,
+     "sensitivity": 80.39680550849681,
+     "specificity": 99.7541550455343,
+     "dice_global": 84.87090926723013,
+     "dice_patient_mean": 81.6382353306348,
+     "n_patients": 94,
+     "pred_gt_ratio": 0.8748671328671329,
+     "dice_lt_50": 90,
+     "empty_pred": 10
+    },
+    "slice": {
+     "run": "caaf_hausdorff_s42__s1-slice",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 84.10790284945345,
+     "dice_std": 14.979589402138965,
+     "iou": 74.82793971091422,
+     "sensitivity": 82.55891584830538,
+     "specificity": 99.75713244407655,
+     "dice_global": 88.25646807715266,
+     "dice_patient_mean": 84.02692351451407,
+     "n_patients": 461,
+     "pred_gt_ratio": 0.9045174773781636,
+     "dice_lt_50": 46,
+     "empty_pred": 7
+    },
+    "paper": {
+     "dice": 90.88,
+     "dice_std": 6.16
+    },
+    "inflation": 3.1136525631062995,
+    "gap_slice_paper": -6.772097150546543,
+    "gap_patient_paper": -9.885749713652842,
+    "common": {
+     "n_patches": 184,
+     "n_nodules": 109,
+     "dice_patient": 82.68846403018468,
+     "dice_slice": 85.58415728102631,
+     "delta_patch": 2.8956932508416267,
+     "delta_nodule": 2.3835245040041366,
+     "wilcoxon_p_nodule": 7.651357534396864e-05
+    }
+   }
+  ],
+  "leak": {
+   "patient": {
+    "n_train": 5978,
+    "n_val": 755,
+    "n_test": 1200,
+    "n_test_nodules": 168,
+    "n_test_patients": 94,
+    "test_patch_nodule_in_train_frac": 0.0,
+    "patient_overlap_train_test": 0
+   },
+   "slice": {
+    "n_train": 6064,
+    "n_val": 674,
+    "n_test": 1200,
+    "n_test_nodules": 710,
+    "n_test_patients": 461,
+    "test_patch_nodule_in_train_frac": 0.985,
+    "patient_overlap_train_test": 461
+   },
+   "common_test": {
+    "n_patches": 184,
+    "n_nodules": 109
+   }
+  },
+  "summary": {
+   "n_configs": 11,
+   "n_with_slice": 11,
+   "inflation_mean": 4.539928102895593,
+   "inflation_min": 3.1136525631062995,
+   "inflation_max": 5.231059658600159,
+   "rank": {
+    "patient": {
+     "caaf_dice": 1,
+     "pcam_sobel": 2,
+     "pcam_hausdorff": 3,
+     "pa_resunet": 4,
+     "baseline_resunetpp": 5,
+     "caaf_laplacian": 6,
+     "ca_resunet": 7,
+     "pcam_dice": 8,
+     "caaf_sobel": 9,
+     "caaf_hausdorff": 10,
+     "pcam_laplacian": 11
+    },
+    "slice": {
+     "pcam_sobel": 1,
+     "pcam_laplacian": 2,
+     "pcam_dice": 3,
+     "baseline_resunetpp": 4,
+     "caaf_sobel": 5,
+     "ca_resunet": 6,
+     "caaf_dice": 7,
+     "caaf_laplacian": 8,
+     "pa_resunet": 9,
+     "pcam_hausdorff": 10,
+     "caaf_hausdorff": 11
+    }
+   },
+   "spread": {
+    "patient": 0.5637183478433059,
+    "slice": 2.300861089243952
+   },
+   "spearman_rho": -0.09090909090909091,
+   "spearman_p": 0.7903727377532903,
+   "gap_patient_paper": {
+    "n": 10,
+    "mean": -5.038553537767821,
+    "min": -9.885749713652842,
+    "max": -1.4432386458236408,
+    "n_above_paper": 0
+   },
+   "gap_slice_paper": {
+    "n": 10,
+    "mean": -0.490368218072993,
+    "min": -6.772097150546543,
+    "max": 3.0328061055952986,
+    "n_above_paper": 6
+   },
+   "paper_rank": {
+    "caaf_hausdorff": 1,
+    "caaf_sobel": 2,
+    "pcam_hausdorff": 3,
+    "pcam_sobel": 4,
+    "pcam_dice": 5,
+    "caaf_laplacian": 6,
+    "ca_resunet": 7,
+    "pcam_laplacian": 8,
+    "baseline_resunetpp": 9,
+    "pa_resunet": 10
+   }
+  },
+  "seed_variance": {
+   "seeds": [
+    7,
+    42,
+    123
+   ],
+   "dice": {
+    "7": 81.30165947049102,
+    "42": 80.99425028634715,
+    "123": 81.88295239178846
+   },
+   "n": 3,
+   "mean": 81.39295404954221,
+   "std": 0.45133012660031446,
+   "range": 0.8887021054413111
+  }
+ },
+ "lidc": {
+  "rows": [
+   {
+    "config": "baseline_resunetpp",
+    "label": "ResUNet++ (SE)",
+    "patient": {
+     "run": "baseline_resunetpp_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 76.07977532045761,
+     "dice_std": 21.22354107091014,
+     "iou": 65.32886211519998,
+     "sensitivity": 77.44509578653069,
+     "specificity": 99.63356550975703,
+     "dice_global": 79.20387148921765,
+     "dice_patient_mean": 77.92870044711313,
+     "n_patients": 84,
+     "pred_gt_ratio": 0.8345954715115874,
+     "dice_lt_50": 139,
+     "empty_pred": 11
+    },
+    "slice": null,
+    "paper": {
+     "dice": null,
+     "dice_std": null
+    },
+    "inflation": null,
+    "gap_slice_paper": null,
+    "gap_patient_paper": null,
+    "common": null
+   },
+   {
+    "config": "pa_resunet",
+    "label": "Position (PA)",
+    "patient": {
+     "run": "pa_resunet_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 75.5951950979198,
+     "dice_std": 22.1300695505325,
+     "iou": 64.92818464714054,
+     "sensitivity": 76.8871930246857,
+     "specificity": 99.66088806511972,
+     "dice_global": 79.01115760111576,
+     "dice_patient_mean": 77.28887305229141,
+     "n_patients": 84,
+     "pred_gt_ratio": 0.8174789766858258,
+     "dice_lt_50": 154,
+     "empty_pred": 9
+    },
+    "slice": null,
+    "paper": {
+     "dice": null,
+     "dice_std": null
+    },
+    "inflation": null,
+    "gap_slice_paper": null,
+    "gap_patient_paper": null,
+    "common": null
+   },
+   {
+    "config": "ca_resunet",
+    "label": "Channel (CA)",
+    "patient": {
+     "run": "ca_resunet_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 75.8602733489924,
+     "dice_std": 21.879018326522008,
+     "iou": 65.22845383565651,
+     "sensitivity": 77.37834177386634,
+     "specificity": 99.63727571667977,
+     "dice_global": 78.9355431503762,
+     "dice_patient_mean": 77.92229327591251,
+     "n_patients": 84,
+     "pred_gt_ratio": 0.8276817003694527,
+     "dice_lt_50": 145,
+     "empty_pred": 5
+    },
+    "slice": null,
+    "paper": {
+     "dice": null,
+     "dice_std": null
+    },
+    "inflation": null,
+    "gap_slice_paper": null,
+    "gap_patient_paper": null,
+    "common": null
+   },
+   {
+    "config": "pcam_dice",
+    "label": "PCAM + Dice",
+    "patient": {
+     "run": "pcam_dice_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 75.84781346672955,
+     "dice_std": 21.44894221988045,
+     "iou": 65.08905024078712,
+     "sensitivity": 76.78146643332833,
+     "specificity": 99.64485351663687,
+     "dice_global": 78.94660062659341,
+     "dice_patient_mean": 78.29545810316966,
+     "n_patients": 84,
+     "pred_gt_ratio": 0.8244878042597956,
+     "dice_lt_50": 148,
+     "empty_pred": 11
+    },
+    "slice": null,
+    "paper": {
+     "dice": 85.37,
+     "dice_std": null
+    },
+    "inflation": null,
+    "gap_slice_paper": null,
+    "gap_patient_paper": -9.522186533270457,
+    "common": null
+   },
+   {
+    "config": "caaf_dice",
+    "label": "CAAF + Dice",
+    "patient": {
+     "run": "caaf_dice_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 76.43435213404767,
+     "dice_std": 20.90980760071904,
+     "iou": 65.69720367163393,
+     "sensitivity": 77.26853884357641,
+     "specificity": 99.64970665143977,
+     "dice_global": 79.20037779614287,
+     "dice_patient_mean": 78.10371815824007,
+     "n_patients": 84,
+     "pred_gt_ratio": 0.824994771896249,
+     "dice_lt_50": 142,
+     "empty_pred": 4
+    },
+    "slice": null,
+    "paper": {
+     "dice": null,
+     "dice_std": null
+    },
+    "inflation": null,
+    "gap_slice_paper": null,
+    "gap_patient_paper": null,
+    "common": null
+   },
+   {
+    "config": "caaf_sobel",
+    "label": "CAAF + Sobel",
+    "patient": {
+     "run": "caaf_sobel_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 75.86279395716562,
+     "dice_std": 21.72957599021308,
+     "iou": 65.20973618363418,
+     "sensitivity": 76.70993643625575,
+     "specificity": 99.67912768802162,
+     "dice_global": 79.44153309569279,
+     "dice_patient_mean": 77.79783476478629,
+     "n_patients": 84,
+     "pred_gt_ratio": 0.8151152400808613,
+     "dice_lt_50": 143,
+     "empty_pred": 5
+    },
+    "slice": null,
+    "paper": {
+     "dice": 85.67,
+     "dice_std": 16.96
+    },
+    "inflation": null,
+    "gap_slice_paper": null,
+    "gap_patient_paper": -9.80720604283438,
+    "common": null
+   },
+   {
+    "config": "caaf_laplacian",
+    "label": "CAAF + Laplacian",
+    "patient": {
+     "run": "caaf_laplacian_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 75.97101649627808,
+     "dice_std": 22.069833659883553,
+     "iou": 65.43849705962155,
+     "sensitivity": 77.01394293145334,
+     "specificity": 99.6683791445987,
+     "dice_global": 79.2482577242635,
+     "dice_patient_mean": 78.48409937087047,
+     "n_patients": 84,
+     "pred_gt_ratio": 0.816807244567525,
+     "dice_lt_50": 148,
+     "empty_pred": 12
+    },
+    "slice": null,
+    "paper": {
+     "dice": 85.33,
+     "dice_std": 17.86
+    },
+    "inflation": null,
+    "gap_slice_paper": null,
+    "gap_patient_paper": -9.358983503721916,
+    "common": null
+   },
+   {
+    "config": "caaf_hausdorff",
+    "label": "CAAF + Hausdorff",
+    "patient": {
+     "run": "caaf_hausdorff_s42",
+     "commit": "93ea34b",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 75.49144758144303,
+     "dice_std": 22.252678664752782,
+     "iou": 64.86687081094402,
+     "sensitivity": 74.10401957684952,
+     "specificity": 99.73265422669603,
+     "dice_global": 78.50215671151484,
+     "dice_patient_mean": 78.25050990958515,
+     "n_patients": 84,
+     "pred_gt_ratio": 0.7747416049327951,
+     "dice_lt_50": 151,
+     "empty_pred": 11
+    },
+    "slice": null,
+    "paper": {
+     "dice": 85.92,
+     "dice_std": 16.7
+    },
+    "inflation": null,
+    "gap_slice_paper": null,
+    "gap_patient_paper": -10.428552418556976,
+    "common": null
+   }
+  ],
+  "leak": {
+   "patient": {
+    "n_train": 11988,
+    "n_val": 1466,
+    "n_test": 1200,
+    "n_test_nodules": 231,
+    "n_test_patients": 84,
+    "test_patch_nodule_in_train_frac": 0.0,
+    "patient_overlap_train_test": 0
+   },
+   "slice": {
+    "n_train": 12118,
+    "n_val": 1346,
+    "n_test": 1200,
+    "n_test_nodules": 915,
+    "n_test_patients": 544,
+    "test_patch_nodule_in_train_frac": 0.9683333333333334,
+    "patient_overlap_train_test": 543
+   },
+   "common_test": {
+    "n_patches": 101,
+    "n_nodules": 73
+   }
+  },
+  "summary": {
+   "n_configs": 8,
+   "n_with_slice": 0,
+   "gap_patient_paper": {
+    "n": 4,
+    "mean": -9.779232124595932,
+    "min": -10.428552418556976,
+    "max": -9.358983503721916,
+    "n_above_paper": 0
+   },
+   "paper_rank": {
+    "caaf_hausdorff": 1,
+    "caaf_sobel": 2,
+    "pcam_dice": 3,
+    "caaf_laplacian": 4
+   }
+  },
+  "seed_variance": null
+ }
+}

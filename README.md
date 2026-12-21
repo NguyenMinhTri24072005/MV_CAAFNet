@@ -7,7 +7,7 @@
 |---|---|
 | Mã nguồn / nhánh | `github.com/NguyenMinhTri24072005/MV_CAAFNet` (riêng tư), nhánh `main` |
 | Mã đóng băng thực nghiệm | tag `v3.3-phase8-freeze` (`commit 93ea34b`) — mọi run Phase 8 dùng chung mã này, trừ 2 run Phase 7 ở `commit b609fe5` (khác biệt duy nhất là bổ sung log, không đổi số học) |
-| Số run đã hoàn tất | **26** (18 trên LUNA16 gồm 13 run chuẩn + 5 run độ nhạy; 8 trên LIDC-IDRI), mỗi run 100 epoch |
+| Số run đã hoàn tất | **26** (18 trên LUNA16 gồm 13 run chuẩn + 5 run độ nhạy; 8 trên LIDC-IDRI), mỗi run 100 epoch; sau `CP-9` thêm 9 run LUNA16 chia theo lát (Phase 18.2, Mục 4.11) |
 | Tài liệu tác giả (gốc) | [`docs/PLANNING/SPECS.md`](docs/PLANNING/SPECS.md) (v3.2), [`docs/PLANNING/PLAN.md`](docs/PLANNING/PLAN.md), [`docs/PLANNING/OPEN_ISSUES.md`](docs/PLANNING/OPEN_ISSUES.md) (v3.0), [`docs/SPEC_REVIEW.md`](docs/SPEC_REVIEW.md) |
 | Bản tổng hợp luận điểm | [`reports/thesis_synthesis.md`](reports/thesis_synthesis.md) |
 
@@ -494,6 +494,42 @@ Diễn giải:
 
 Danh sách đầy đủ: `fig2_loss_dice_{sobel,laplacian,hausdorff}.png`, `fig3_dotplot_*`, `weights_*`, `diffmap_*`, `gradcam_*_aaf{1,2,3}_*`. Bản phân tích định tính chi tiết: [`reports/thesis_synthesis.md`](reports/thesis_synthesis.md).
 
+### 4.11. Đối chứng hai chế độ chia tập: theo lát vs theo bệnh nhân vs bài báo (Phase 18.4)
+
+Bổ sung sau `CP-9`, **không thay** các bảng Mục 4.1–4.10 (vẫn là kết quả chính, chia theo bệnh nhân). Phase 18.2 chạy lại đủ **11/11 cấu hình LUNA16** với chia **theo lát** (`make_splits --mode slice`, xáo ngẫu nhiên từng patch — cách bài báo nhiều khả năng đã làm), cùng mã đóng băng `v3.3-phase8-freeze`, cùng cấu hình `[P]`, cùng cỡ test 1200 patch; 9 run mới ở commit `d371089` (tệp đóng băng không đổi dòng nào so với `93ea34b`). Vai trò hai chế độ:
+
+- **Theo lát** — chỉ để **đối chứng công bằng 1–1 với bài báo**. Có rò rỉ: `98,5 %` patch test thuộc nốt có lát khác nằm trong train. Checkpoint `*__s1-slice` **không** đưa lên `app/models/registry.yaml`, **không** chấm NSCLC.
+- **Theo bệnh nhân** — **chuẩn y khoa** (0 % rò rỉ), là kết quả chính của khóa luận.
+
+Báo cáo đầy đủ (giao thức, mức rò rỉ, chỉ số phụ, thứ hạng): [`reports/compare_slice_vs_patient.md`](reports/compare_slice_vs_patient.md); số liệu đủ độ chính xác: [`reports/stats/compare_slice_vs_patient.json`](reports/stats/compare_slice_vs_patient.json). LUNA16, checkpoint `last`, Dice (%):
+
+| Cấu hình | **Theo lát** | **Theo bệnh nhân** | **Bài báo gốc** | Δ lát − bài báo | Δ BN − bài báo | Độ phồng (lát − BN) | Δ ghép cặp theo nốt (Wilcoxon `p`) |
+|---|---|---|---|---|---|---|---|
+| ResUNet++ (SE) | 86,10 ± 12,56 | 81,34 ± 18,86 | 83,89 | +2,21 | -2,55 | +4,76 | +4,81 (4,8e-07) |
+| Position (PA) | 85,82 ± 13,43 | 81,35 ± 18,97 | 82,79 | +3,03 | -1,44 | +4,48 | +3,70 (8,6e-04) |
+| Channel (CA) | 85,97 ± 12,97 | 81,10 ± 19,70 | 84,44 | +1,53 | -3,34 | +4,87 | +3,51 (9,3e-04) |
+| PCAM + Dice | 86,13 ± 12,59 | 81,10 ± 19,29 | 85,96 | +0,17 | -4,86 | +5,03 | +4,36 (3,9e-06) |
+| PCAM + Sobel | 86,41 ± 12,64 | 81,46 ± 19,00 | 87,46 | -1,05 | -6,00 | +4,95 | +4,19 (1,6e-05) |
+| PCAM + Laplacian | 86,14 ± 12,72 | 80,91 ± 19,68 | 84,14 | +2,00 | -3,23 | +5,23 | +3,70 (7,7e-07) |
+| PCAM + Hausdorff | 84,73 ± 13,63 | 81,43 ± 19,05 | 88,40 | -3,67 | -6,97 | +3,30 | +2,21 (0,0066) |
+| CAAF + Dice | 85,93 ± 13,25 | 81,47 ± 18,89 | — | — | — | +4,46 | +4,12 (1,3e-06) |
+| CAAF + Sobel | 86,09 ± 13,51 | 81,03 ± 19,53 | 88,97 | -2,88 | -7,94 | +5,06 | +4,34 (1,8e-05) |
+| CAAF + Laplacian | 85,89 ± 13,25 | 81,19 ± 19,00 | 85,37 | +0,52 | -4,18 | +4,70 | +3,71 (1,4e-05) |
+| CAAF + Hausdorff | 84,11 ± 14,98 | 80,99 ± 19,39 | 90,88 | -6,77 | -9,89 | +3,11 | +2,38 (7,7e-05) |
+
+*Δ ghép cặp*: chấm **cùng 184 patch test chung** (109 nốt) của hai cách chia bằng hai mô hình, lấy trung bình theo nốt rồi kiểm định Wilcoxon trên 109 nốt.
+
+![Dice theo bệnh nhân → theo lát, kèm bài báo](reports/figures/slice_vs_patient_dice.png)
+
+**Nhận xét (LUNA16).**
+
+1. **Rò rỉ lát làm Dice phồng đều ở cả 11 cấu hình**, trung bình **+4,54** điểm % (từ +3,11 đến +5,23). Đo ghép cặp trên đúng các patch chung, mức phồng vẫn **+2,21 đến +4,81** điểm % theo nốt, có ý nghĩa ở cả 11 cấu hình (`p ≤ 0,0066`). Mô hình đã thấy lát kề của cùng nốt khi train thì chấm cao hơn rõ rệt trên lát đó.
+2. **Theo lát, phần lớn khoảng chênh với bài báo biến mất**: lệch trung bình còn **-0,49** điểm % (theo bệnh nhân: -5,04); **6/10** cấu hình cao hơn bài báo (theo bệnh nhân: 0/10). Khoảng chênh còn lại lớn nhất ở **boundary loss Hausdorff** (`PCAM` -3,67, `CAAF` -6,77), phù hợp với cơ chế co mặt nạ của `bidir_soft` ở Mục 4.7 (theo lát, `Pred/GT` của 2 cấu hình Hausdorff = 0,905, các cấu hình khác 0,963–0,984); kế đến là **Sobel** (`PCAM` -1,05, `CAAF` -2,88).
+3. **Thứ hạng cấu hình không bền**: Spearman `ρ = -0,091` (`p = 0,79`) giữa hai cách chia. Theo bệnh nhân, 11 cấu hình chỉ cách nhau **0,56** điểm %, cùng cỡ với dao động giữa 3 seed của một cấu hình (`caaf_hausdorff`: 81,39 ± 0,45, biên độ 0,89). Vậy khác biệt giữa các cấu hình ở chế độ này nằm trong nhiễu. Ở cả hai chế độ, `CAAF + Hausdorff` đứng gần cuối (hạng 11/11 theo lát, 10/11 theo bệnh nhân), trong khi bài báo xếp nó đầu.
+4. **Giới hạn diễn giải.** Kết quả này **phù hợp** với giả thuyết rằng bài báo chia theo lát (`N1`), nhưng **không chứng minh** điều đó: bài báo còn khác về số mẫu (9.800 patch train, giao thức cắt dịch tâm của tài liệu [12] — đang tái hiện ở Phase 18B) và chi tiết huấn luyện.
+
+**LIDC-IDRI:** chờ 8 run theo lát của Phase 18.3. Bảng và hình sẽ tự điền khi chạy lại lệnh sinh báo cáo (Mục 5.4).
+
 ---
 
 ## 5. Hướng dẫn tái lập đầu-cuối
@@ -582,6 +618,12 @@ python -m src.visualize --run-dirs <run_dir> --kind {loss,dotplot,diffmap,gradca
 ### 5.4. Tái sinh bảng/hình chỉ từ CSV/JSON (không cần GPU)
 
 `src.stats_test`, `src.report`, `src.visualize` chỉ đọc CSV/JSON/`.npz` đã sinh, nên có thể chạy lại ở Local khi sao chép các thư mục run về `experiments/<ds>/<run>/`. `data/processed/luna16/{train,val,test}.h5` ở Local cho phép tính lại các kiểm tra rò rỉ/chỉ số mà không cần GPU.
+
+Báo cáo đối chứng hai chế độ chia tập (Mục 4.11) cũng sinh lại hoàn toàn ở Local:
+
+```powershell
+uv run python -X utf8 tools/compare_slice_vs_patient.py --exp-root experiments --data-root data --out-dir reports --ckpt last
+```
 
 ### 5.5. Kiểm thử
 
