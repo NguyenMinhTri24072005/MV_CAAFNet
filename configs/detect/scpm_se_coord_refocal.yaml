@@ -8,5 +8,8 @@ model:
   coord_maps: true                # [P] đầu vào 4 kênh: ảnh + 3 kênh tọa độ tương đối hộp phổi (z, y, x) ∈ [0, 1]
   se_3d: true                     # [P] khối Squeeze-and-Excitation 3D cuối mỗi tầng encoder (reduction 4)
   dilated_fusion: true            # [P] Dilated Fusion Block 3 nhánh dilation {1, 2, 3} ở đáy encoder
+data:
+  num_workers: 6                  # [A] Colab L4 có 8 vCPU (A100 12): chừa 2 cho tiến trình chính; không đổi dữ liệu
+                                  #     vì RNG mỗi mẫu = (seed, epoch, index), không phụ thuộc worker (D0 giữ 4)
 loss:
   cls_loss_mode: refocal          # [P] Re-Focal Loss (Eq. 16–17): w = 4 cho điểm dương khó p < t = 0,9
