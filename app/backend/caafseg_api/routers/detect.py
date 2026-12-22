@@ -2,7 +2,8 @@
 `Z7`, `Z9`, `Z11`).
 
 Chỉ chạy Detector, trả danh sách gợi ý Top-K để bác sĩ duyệt; **không tạo / sửa phân đoạn nào** (bước "Phân đoạn điểm
-này" là `POST .../segmentations` với `seed_source: "auto_detect"`). Chưa nạp Detector → `503 detector_unavailable`;
+này" là `POST .../segmentations` với `seed_source: "auto_detect"`). Vị trí và bán kính của các ứng viên được giữ trong
+thư mục phiên (`last_detect.json`) để bước phân đoạn tự tra bán kính (SPECS §20.5), không đổi schema API. Chưa nạp Detector → `503 detector_unavailable`;
 đang có lượt khác chạy → `503 detector_busy` + `Retry-After`. Gia hạn TTL phiên trước và sau khi chạy (CPU có thể mất
 vài phút). Log JSON chỉ ghi mẫu đường dẫn, `model`, 8 ký tự đầu `study_id`, thời gian, số ứng viên và cờ — không tọa độ,
 không dữ liệu ảnh / tag DICOM.
@@ -40,6 +41,8 @@ def run_detect(request: Request, response: Response, study_id: str,
             m.detections.labels(bundle.id, bundle.version, "error").inc()
             raise ApiError(400, "invalid_request", str(exc)) from exc
     get_study(request, response, study_id)          # gia hạn TTL lần nữa sau lượt chạy dài
+    study.save_last_detect(res.model, [{"z": c.zyx[0], "y": c.zyx[1], "x": c.zyx[2], "radius_mm": c.diameter_mm / 2.0}
+                                       for c in res.candidates])
     m.detect_seconds.labels(bundle.id, bundle.version).observe(res.elapsed_s)
     m.detections.labels(bundle.id, bundle.version, "ok" if res.candidates else "empty").inc()
     get_logger().info("detect", extra={"event": "detect", "model": res.model, "study": study.id[:8],

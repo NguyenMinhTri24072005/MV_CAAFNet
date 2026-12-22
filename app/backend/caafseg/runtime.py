@@ -4,7 +4,8 @@
 - **Suy luận theo lô có trần** `max_batch` (mặc định 8, ghi trong `bundle.yaml.runtime.max_batch`; biến môi trường
   `MAX_BATCH` ghi đè): PAM ở 64×64 có ma trận attention 4.096 × 4.096 fp32 ≈ 64 MiB mỗi patch.
 - Hợp đồng `interface_version: 1`: đầu vào `float32 [N, 1, 64, 64]` (đã cửa sổ HU về [0, 1]); đầu ra `prob float32
-  [N, 1, 64, 64]` (sau sigmoid) và tùy chọn `w [N, 2]`.
+  [N, 1, 64, 64]` (sau sigmoid) và tùy chọn `w [N, 2]`. `interface_version: 2` chỉ khác số kênh đầu vào (3 hoặc 4); số
+  kênh đọc từ chính `model.onnx`.
 - **Execution provider** (Phase 17, đánh giá hàng loạt trên Colab GPU): biến môi trường tùy chọn `ORT_PROVIDER`
   (`"cpu"` mặc định | `"cuda"`). `"cuda"` chỉ có hiệu lực khi `CUDAExecutionProvider` có trong
   `ort.get_available_providers()` (gói `onnxruntime-gpu`); thiếu → rơi an toàn về CPU kèm cảnh báo. Không đặt biến →
@@ -86,7 +87,9 @@ class OnnxModel:
         self.session = ort.InferenceSession(str(self.path), so, providers=resolve_providers(use_cuda))
         self.providers = list(self.session.get_providers())
         self.ort_provider = provider_label(self.providers)
-        self.input_name = self.session.get_inputs()[0].name
+        inp = self.session.get_inputs()[0]
+        self.input_name = inp.name
+        self.in_channels = inp.shape[1] if len(inp.shape) == 4 and isinstance(inp.shape[1], int) else 1
         outs = [o.name for o in self.session.get_outputs()]
         self.prob_name = "prob" if "prob" in outs else outs[0]
         self.w_name = "w" if "w" in outs else None
@@ -97,8 +100,8 @@ class OnnxModel:
 
     def predict(self, x: np.ndarray) -> tuple[np.ndarray, np.ndarray | None]:
         x = np.ascontiguousarray(x, dtype=np.float32)
-        if x.ndim != 4 or x.shape[1] != 1:
-            raise ValueError(f"đầu vào cần [N, 1, H, W], nhận {x.shape}")
+        if x.ndim != 4 or x.shape[1] != self.in_channels:
+            raise ValueError(f"đầu vào cần [N, {self.in_channels}, H, W], nhận {x.shape}")
         n = len(x)
         probs, ws = [], []
         names = [self.prob_name] + ([self.w_name] if self.w_name else [])

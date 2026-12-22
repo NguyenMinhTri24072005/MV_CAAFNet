@@ -5,7 +5,8 @@ Bundle = thư mục `<MODEL_STORE>/<id>/<version>/` gồm `bundle.yaml`, `model.
 **Mã băm của bundle** (`sha256` trong `registry.yaml`) = SHA-256 của tệp `SHA256SUMS`.
 
 Khi nạp: kiểm lại SHA-256 từng tệp (sai / thiếu / thừa → từ chối), đối chiếu mã băm với registry nếu có, từ chối
-`interface_version` / `preproc_version` không hỗ trợ.
+`interface_version` / `preproc_version` không hỗ trợ. Hỗ trợ song song `interface_version` 1 (`CAAF-ResUNet` 2D) và 2
+(`RGSN-CAAFNet-2.5D`, SPECS §20.4: thêm `interface.in_channels`, khối `scale_norm`, `prior`).
 
 `registry.yaml`: `bundles: [{id, version, uri, sha256, stage}]`, `stage ∈ {candidate, staging, production, archived}`,
 nhiều nhất một `production` (đúng một khi chạy dịch vụ). URI `file://<id>/<version>` (tương đối theo MODEL_STORE) hoặc
@@ -21,9 +22,9 @@ from typing import Any
 
 import yaml
 
-from caafseg.preprocess import Preprocessing
+from caafseg.preprocess import Preprocessing, Preprocessing25D
 
-SUPPORTED_INTERFACE_VERSIONS = (1,)
+SUPPORTED_INTERFACE_VERSIONS = (1, 2)
 STAGES = ("candidate", "staging", "production", "archived")
 SUMS_NAME = "SHA256SUMS"
 REQUIRED_FILES = ("bundle.yaml", "model.onnx")
@@ -113,6 +114,14 @@ class Bundle:
         return dict(self.meta.get("postprocessing") or {})
 
     @property
+    def interface_version(self) -> int:
+        return int(self.meta["interface"]["interface_version"])
+
+    @property
+    def in_channels(self) -> int:
+        return self.prep.in_channels if isinstance(self.prep, Preprocessing25D) else 1
+
+    @property
     def max_batch(self) -> int | None:
         return (self.meta.get("runtime") or {}).get("max_batch")
 
@@ -156,14 +165,18 @@ def load_bundle(bundle_dir: str | Path, verify: bool = True, expected_sha256: st
         raise BundleError("bundle.yaml không phải mapping")
     check_meta(meta)
     try:
-        prep = Preprocessing.from_dict(meta["preprocessing"])
-    except ValueError as exc:
+        v2 = int(meta["interface"]["interface_version"]) == 2
+        prep = Preprocessing25D.from_meta(meta) if v2 else Preprocessing.from_dict(meta["preprocessing"])
+    except (KeyError, TypeError, ValueError) as exc:
         raise BundleError(str(exc)) from exc
     shape = ((meta["interface"].get("input") or {}).get("shape")) or [None, 1, prep.patch_size, prep.patch_size]
     if list(shape[-2:]) != [prep.patch_size, prep.patch_size]:
         raise BundleError(f"interface.input.shape {shape} không khớp patch_size {prep.patch_size}")
-    return Bundle(path=bundle_dir, meta=meta, prep=prep, threshold=float(meta["postprocessing"]["threshold"]),
-                  digest=digest)
+    bundle = Bundle(path=bundle_dir, meta=meta, prep=prep, threshold=float(meta["postprocessing"]["threshold"]),
+                    digest=digest)
+    if v2 and list(shape[1:2]) != [bundle.in_channels]:
+        raise BundleError(f"interface.input.shape {shape} không khớp in_channels {bundle.in_channels}")
+    return bundle
 
 
 # ---------------------------------------------------------------------------

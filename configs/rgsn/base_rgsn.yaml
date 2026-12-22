@@ -1,0 +1,44 @@
+# Phần chung của bậc thang A1..A5 (SPECS §20.3–20.6). Các tệp a*.yaml chỉ ghi phần khác.
+# [S20] = khóa ở SPECS §20, [A] = giả định của nhóm. Kế thừa ../base.yaml (đóng băng, không sửa).
+base: ../base.yaml
+model:
+  name: rgsn_caaf
+  in_channels: 3                           # 3 = CT (z−1, z, z+1); 4 = thêm kênh tiên nghiệm P
+  mid_attn: caaf                           # caaf | se | spatial_gate — chú ý ở tầng 2 (32×32) và 3 (16×16); tầng 1 luôn là SE
+  gate:                                    # chỉ dùng khi mid_attn = spatial_gate (A4)
+    groups: 8                              # [S20] GroupNorm(8, C, affine=False)
+    hidden_ratio: 0.25                     # [A] số kênh ẩn của cổng = C/4 (đặc tả không nêu)
+    bias_init: 0.0                         # [S20] G⁽⁰⁾ = 0,5
+loss:
+  name: dice+hausdorff
+  hausdorff_mode: karimi_sq                # [S20]
+  bce_weight: 0.2                          # [S20]
+  boundary_warmup_epochs: 5                # [S20]
+  soft_target: false                       # true (A5): Dice và BCE tính với đích mềm đa bác sĩ
+data:
+  augment: true                            # [S20] D4
+  num_workers: 4
+  scale_norm: false                        # hộp L = clip(5·r̂, 24, 96) mm (A2 trở đi)
+  prior: false                             # kênh Gauss 3D có sàn (A3 trở đi), cần model.in_channels = 4
+  prior_dropout: 0.30                      # [S20] xác suất bỏ r̂: cắt cố định 64×64 px, P = 0
+  fixed_jitter_px: 6                       # [S20] nhánh cắt cố định dịch tâm đều ±6 px (số nguyên)
+  other_nodules: positive                  # [A] nốt khác trong khung: positive (như nhãn Phase 5) | background
+  noise:                                   # [S20] Phép đo 2 — nhiễu (c, r) sinh từ nhãn thật, đồng bộ lại sau CP-19 thì sửa ở đây
+    radius_mu_bins: [[6.0, 0.037], [10.0, -0.007], [20.0, -0.039], [.inf, -0.082]]   # [đường kính tối đa mm, μ_bin]
+    radius_sigma: 0.12                     # σ_r
+    radius_tail_sigma: 0.25
+    radius_tail_prob: 0.05
+    center_base_mm: 0.45                   # σ_c = 0,45 + 0,05·r_gt mm, mỗi trục
+    center_per_mm: 0.05
+train:
+  epochs: 100
+  batch_size: 16
+  optimizer:
+    name: adamw
+    lr: 1.0e-4
+  scheduler:
+    name: cosine
+eval:
+  threshold: 0.5
+  ckpt: best                               # [S20] chọn mô hình theo val nội bộ
+  noise_seed: 2024                         # [A] seed nhiễu của val/test, tách khỏi seed huấn luyện để 3 seed chấm trên cùng dữ liệu

@@ -7,6 +7,7 @@ Mỗi ca (`study_id` = 32 ký tự hex ngẫu nhiên) là một thư mục `<SES
     segs/<sid>.json       bản ghi provenance + số đo (`caafseg.edit.SegRecord`)
     segs/<sid>.npz        mặt nạ lưu gọn theo hộp bao (`bbox`, `crop`)
     segs/<sid>_ai_raw.npz bản AI gốc của mặt nạ `ai_edited`
+    last_detect.json      ứng viên của lượt quét gần nhất (z, y, x, radius_mm) để phân đoạn từ gợi ý biết bán kính
     tmp/                  tệp xuất / gói tạm (xóa ngay sau khi tải xong)
 
 TTL **trượt**: mỗi request vào ca gia hạn `SESSION_TTL_MIN`; ca hết hạn bị xóa cả thư mục (lần truy cập kế tiếp hoặc
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 import gc
 import json
+import math
 import re
 import secrets
 import shutil
@@ -36,6 +38,8 @@ from caafseg_api.errors import ApiError
 
 STUDY_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 UPLOADS_DIR = "_uploads"
+LAST_DETECT = "last_detect.json"
+MATCH_VOXELS = 2.0        # điểm click của giao diện có thể bị làm tròn; xa hơn thì coi như bác sĩ đã đổi vị trí
 
 
 def iso(ts: float) -> str:
@@ -114,6 +118,33 @@ class Study:
         i = self.info
         return Volume(hu=self.hu, spacing_zyx=self.spacing, origin_xyz=tuple(i["origin_xyz_mm"]),
                       direction=tuple(i["direction"]), meta=dict(i.get("meta") or {}))
+
+    # ---- gợi ý của Detector -------------------------------------------------
+    def save_last_detect(self, detector_model: str, candidates: list[dict[str, Any]]) -> None:
+        """Ghi đè (atomic) danh sách ứng viên của lượt quét gần nhất; mỗi mục `{z, y, x, radius_mm}`, theo score giảm dần."""
+        with self.lock:
+            tmp = self.dir / f"{LAST_DETECT}.part"
+            tmp.write_text(json.dumps({"detector_model": detector_model, "candidates": candidates}), encoding="utf-8")
+            tmp.replace(self.dir / LAST_DETECT)
+
+    def detected_radius(self, click_zyx: tuple[int, int, int], detector_model: str | None = None) -> float | None:
+        """Bán kính (mm) của ứng viên trùng điểm click, hoặc gần nhất trong `MATCH_VOXELS` voxel; None nếu không có.
+
+        `detector_model` khác Detector của lượt quét đã lưu → None (bán kính đó thuộc một danh sách gợi ý khác).
+        """
+        with self.lock:
+            try:
+                data = json.loads((self.dir / LAST_DETECT).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return None
+        if detector_model is not None and detector_model != data["detector_model"]:
+            return None
+        best = min(((math.dist(click_zyx, (c["z"], c["y"], c["x"])), i) for i, c in enumerate(data["candidates"])),
+                   default=(math.inf, -1))
+        if best[0] > MATCH_VOXELS:
+            return None
+        r = float(data["candidates"][best[1]]["radius_mm"])
+        return r if math.isfinite(r) and r > 0 else None
 
     # ---- phân đoạn -------------------------------------------------------
     @property

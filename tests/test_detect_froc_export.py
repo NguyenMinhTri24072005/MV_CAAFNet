@@ -778,6 +778,8 @@ def test_det_queue_is_torch_free_and_bundle_paths(tmp_path):
 FROZEN = ["src/models", "src/losses", "src/data/ct_utils.py", "src/data/preprocess_lidc.py",
           "src/data/preprocess_luna16.py", "src/data/pack_h5.py", "src/data/dataset.py", "src/train.py",
           "src/evaluate.py", "src/metrics.py"]
+# Mô hình Phase 20 nằm cạnh các tệp đóng băng nhưng là tệp mới (SPECS §20.4); mọi tệp mới khác vẫn bị chặn
+NEW_FILES_ALLOWED = {"src/models/rgsn_caaf.py"}
 
 
 def _git(*args):
@@ -793,7 +795,9 @@ def test_frozen_files_unchanged_since_phase8_tag():
     configs = [ln for ln in _git("ls-tree", "--name-only", tag, "configs/").stdout.splitlines() if ln.endswith(".yaml")]
     assert configs, "tag không có configs/*.yaml"
     paths = FROZEN + configs
-    diff = _git("diff", "--numstat", tag, "--", *paths)
+    allow = [f":(exclude){f}" for f in sorted(NEW_FILES_ALLOWED)]
+    assert _git("ls-tree", "-r", "--name-only", tag, "--", *sorted(NEW_FILES_ALLOWED)).stdout == ""   # đúng là tệp mới
+    diff = _git("diff", "--numstat", tag, "--", *paths, *allow)
     assert diff.returncode == 0 and diff.stdout.strip() == "", f"tệp đóng băng bị sửa:\n{diff.stdout}"
-    untracked = _git("ls-files", "--others", "--exclude-standard", "--", "src/models", "src/losses").stdout.strip()
+    untracked = _git("ls-files", "--others", "--exclude-standard", "--", "src/models", "src/losses", *allow).stdout.strip()
     assert untracked == "", f"tệp mới trong thư mục đóng băng:\n{untracked}"

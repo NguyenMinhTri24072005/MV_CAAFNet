@@ -46,13 +46,14 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+import inspect
 import json
 import math
 import os
 import platform
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
@@ -163,12 +164,20 @@ def miss_metrics() -> dict[str, float]:
             "abs_diam_2d_err_mm": nan, "seg_failure": 0.0}
 
 
+def accepts_radius(seg_fn: Callable[..., Any]) -> bool:
+    """`seg_fn` có nhận `radius_mm` không (chữ ký cũ chỉ có điểm click)."""
+    ps = inspect.signature(seg_fn).parameters
+    return "radius_mm" in ps or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in ps.values())
+
+
 def score_case_tier2(case: dict[str, Any], cands: np.ndarray, cand_zyx: Sequence[Sequence[int]], gt: Sequence[float],
-                     protocols: Sequence[str], seg_fn: Callable[[tuple[int, int, int]], tuple[dict[str, float], float]],
+                     protocols: Sequence[str], seg_fn: Callable[..., tuple[dict[str, float], float]],
                      min_score: float, seconds_detect: float) -> list[dict[str, Any]]:
     """Chấm một ca theo mọi giao thức. `cands` (đã sắp) + `cand_zyx` (voxel nguyên gốc cùng thứ tự);
-    `seg_fn(click_zyx) → (chỉ số mặt nạ của compare_masks, giây segment)` — gọi tối đa 1 lần cho mỗi ứng viên."""
+    `seg_fn(click_zyx, radius_mm=r̂) → (chỉ số mặt nạ của compare_masks, giây segment)` — gọi tối đa 1 lần cho mỗi ứng
+    viên; r̂ là bán kính Detector dự đoán (SPECS §20.5), bỏ qua nếu `seg_fn` không nhận `radius_mm`."""
     sugg = ui_suggestions(cands, min_score)
+    with_radius = accepts_radius(seg_fn)
     cache: dict[int, tuple[dict[str, float], float]] = {}
     rows = []
     for proto in protocols:
@@ -180,7 +189,8 @@ def score_case_tier2(case: dict[str, Any], cands: np.ndarray, cand_zyx: Sequence
         if sel["hit"]:
             i = int(sel["index"])
             if i not in cache:
-                cache[i] = seg_fn(tuple(int(v) for v in cand_zyx[i]))  # type: ignore[arg-type]
+                kw = {"radius_mm": float(sugg[i, 3])} if with_radius else {}
+                cache[i] = seg_fn(tuple(int(v) for v in cand_zyx[i]), **kw)
             m, sec = cache[i]
             z, y, x = (int(v) for v in cand_zyx[i])
             row.update({**m, "seed_score": float(sugg[i, 4]), "seed_z": z, "seed_y": y, "seed_x": x,
@@ -609,10 +619,11 @@ def run_case(spec: CaseSpec, det_bundle: Any, seg_bundle: Any, protocols: Sequen
         order = np.argsort(-np.array([c["score"] for c in cands]), kind="stable") if cands else np.zeros(0, int)
         zyx = [cands[i]["zyx"] for i in order]
 
-        def seg_fn(click):
+        def seg_fn(click, radius_mm=None):
             t0 = time.perf_counter()
+            r = radius_mm if radius_mm is not None and math.isfinite(radius_mm) and radius_mm > 0 else None
             try:
-                pred = segment(vol, click, seg_bundle, opts).mask
+                pred = segment(vol, click, seg_bundle, replace(opts, radius_mm=r)).mask
             except SegmentError:
                 pred = None
             return compare_masks(pred, gt_mask, vol.spacing_zyx), time.perf_counter() - t0

@@ -18,6 +18,10 @@ bundle `v1.0.0` cho kết quả trùng từng bit như trước:
   thành phần chồng lấp mặt nạ lát trước **và** có trọng tâm lệch không quá `centroid_jump_factor · r_ref` (mm). `r_ref` là
   `radius_mm`, hoặc bán kính tương đương của mặt nạ ở `z0` khi click tay. Lát rỗng sau bước lọc được đếm như lát rỗng.
   Sau khi định tâm lại, mặt nạ được lọc lại đúng quy tắc này trên xác suất mới.
+
+Bundle `interface_version: 2` (`RGSN-CAAFNet-2.5D`, §20.3–20.5) đi qua đúng các bước trên, chỉ khác lớp dự đoán
+(`_Predictor25D`): đầu vào 3 lát (+ kênh Gauss), hộp `L(r̂)` khi có `radius_mm`, và xác suất `64×64` được dán về lưới pixel gốc
+bằng `paste_prob` **trước** khi áp ngưỡng, bám thành phần và ghép khối.
 """
 from __future__ import annotations
 
@@ -31,10 +35,12 @@ from scipy import ndimage
 
 from caafseg.io import Volume
 from caafseg.measure import CONNECTIVITY_3D, measure
-from caafseg.preprocess import Preprocessing, make_model_input, patch_window
+from caafseg.preprocess import (Preprocessing, Preprocessing25D, make_model_input, make_model_input_25d, patch_window,
+                                sampling_25d)
 
 PredictFn = Callable[[np.ndarray], tuple[np.ndarray, Any]]
 CONNECTIVITY_2D = np.ones((3, 3), dtype=bool)   # 8-liên thông
+DEFAULT_JUMP_FACTOR = 0.5                       # δ khi cả tùy chọn lẫn bundle đều không khai báo
 
 
 class SegmentError(ValueError):
@@ -52,7 +58,7 @@ class SegmentOptions:
     # Kiểm soát lan truyền z (§20.5); None = theo `bundle.postprocessing` (không khai báo → tắt)
     radius_mm: float | None = None          # r̂ từ Detector; None = click tay
     tracked_propagation: bool | None = None
-    centroid_jump_factor: float = 0.5       # δ
+    centroid_jump_factor: float | None = None   # δ; None = theo bundle, không khai báo → 0,5
     adaptive_extent: bool | None = None
 
 
@@ -61,7 +67,7 @@ class SegmentResult:
     mask: np.ndarray                        # uint8 (Z, Y, X) cùng lưới với Volume.hu
     zs: list[int]                           # các lát đã dự đoán (lần cuối)
     center_yx: tuple[int, int]              # tâm patch cuối cùng
-    prob_patches: np.ndarray                # float32 (len(zs), S, S) — xác suất lần dự đoán cuối
+    prob_patches: np.ndarray                # float32 (len(zs), S, S) ở pixel gốc quanh center_yx — lần dự đoán cuối
     measurements: dict[str, Any]
     flags: list[str]
     click_zyx: tuple[int, int, int]
@@ -79,29 +85,59 @@ class SegmentResult:
 
 # ---------------------------------------------------------------------------
 class _Predictor:
-    """Dự đoán + bộ đệm theo `(z, cy, cx)` để không dự đoán lại cùng một patch."""
+    """Dự đoán + bộ đệm theo `(z, cy, cx)` để không dự đoán lại cùng một patch.
+
+    `probs` trả xác suất trên **cửa sổ pixel gốc** `size × size` có pixel `(cy, cx)` nằm ở `size // 2`. `edges` là
+    `(hàng đầu, hàng cuối, cột đầu, cột cuối)` của vùng mạng thực sự nhìn thấy trong cửa sổ đó.
+    """
 
     def __init__(self, volume: Volume, predict: PredictFn, prep: Preprocessing, threshold: float, max_batch: int):
         self.v, self.predict, self.prep, self.thr = volume, predict, prep, float(threshold)
         self.max_batch = max(1, int(max_batch))
+        self.size = prep.patch_size
+        self.edges = (0, self.size - 1, 0, self.size - 1)
         self.cache: dict[tuple[int, int, int], np.ndarray] = {}
         self.n_patches = 0
+
+    def _infer(self, chunk: list[int], cy: int, cx: int) -> np.ndarray:
+        p, _ = self.predict(make_model_input(self.v.hu, chunk, cy, cx, self.prep))
+        return np.asarray(p, dtype=np.float32).reshape(len(chunk), self.size, self.size)
 
     def probs(self, zs: list[int], cy: int, cx: int) -> np.ndarray:
         todo = [z for z in zs if (z, cy, cx) not in self.cache]
         for i in range(0, len(todo), self.max_batch):
             chunk = todo[i:i + self.max_batch]
-            x = make_model_input(self.v.hu, chunk, cy, cx, self.prep)
-            p, _ = self.predict(x)
-            p = np.asarray(p, dtype=np.float32).reshape(len(chunk), self.prep.patch_size, self.prep.patch_size)
+            p = self._infer(chunk, cy, cx)
             self.n_patches += len(chunk)
             for z, pz in zip(chunk, p):
                 self.cache[(z, cy, cx)] = pz
-        size = self.prep.patch_size
-        return np.stack([self.cache[(z, cy, cx)] for z in zs]) if zs else np.zeros((0, size, size), np.float32)
+        return np.stack([self.cache[(z, cy, cx)] for z in zs]) if zs else np.zeros((0, self.size, self.size), np.float32)
 
     def nonempty(self, prob: np.ndarray) -> bool:
         return bool((prob >= self.thr).any())
+
+
+class _Predictor25D(_Predictor):
+    """Bundle `interface_version: 2`. `z0` là lát click (gốc của `Δz` trong kênh Gauss), `radius_mm` là r̂ hoặc None."""
+
+    def __init__(self, volume: Volume, predict: PredictFn, prep: Preprocessing25D, threshold: float, max_batch: int, z0: int,
+                 radius_mm: float | None):
+        super().__init__(volume, predict, prep, threshold, max_batch)
+        self.prep25, self.z0, self.radius_mm = prep, z0, radius_mm
+        self.side_mm = sampling_25d().crop_side_mm(radius_mm) if prep.scale_norm and radius_mm is not None else None
+        if self.side_mm is not None:
+            hy, hx = (int(self.side_mm / 2.0 / float(s) + 1e-9) for s in volume.spacing_zyx[1:])
+            half = max(hy, hx) + 1                      # cửa sổ vuông vừa phủ hộp, chừa 1 px
+            self.size, self.edges = 2 * half, (half - hy, half + hy, half - hx, half + hx)
+
+    def _infer(self, chunk: list[int], cy: int, cx: int) -> np.ndarray:
+        x, box = make_model_input_25d(self.v.hu, chunk, cy, cx, self.v.spacing_zyx, self.z0, self.radius_mm, self.prep25)
+        p, _ = self.predict(x)
+        p = np.asarray(p, dtype=np.float32).reshape(len(chunk), box.size, box.size)
+        if box.fixed:
+            return p                                    # lưới mạng đã là lưới pixel gốc
+        local = box.shifted(self.size // 2 - cy, self.size // 2 - cx)
+        return np.stack([sampling_25d().paste_prob(q, local, (self.size, self.size)) for q in p])
 
 
 class _Tracker:
@@ -114,7 +150,7 @@ class _Tracker:
     def _binary(self, prob: np.ndarray, cy: int, cx: int) -> np.ndarray:
         """Pixel dương nằm trong ảnh (phần patch đệm ngoài biên không được tính)."""
         out = np.zeros(prob.shape, dtype=bool)
-        _, _, py, px = patch_window(cy, cx, self.pr.prep.patch_size, self.pr.v.shape[1:])
+        _, _, py, px = patch_window(cy, cx, self.pr.size, self.pr.v.shape[1:])
         out[py, px] = prob[py, px] >= self.pr.thr
         return out
 
@@ -133,7 +169,7 @@ class _Tracker:
         lab, n = ndimage.label(m, structure=CONNECTIVITY_2D)
         if n > 1:
             idx = np.argwhere(m)
-            half = self.pr.prep.patch_size // 2
+            half = self.pr.size // 2
             click = np.array([self.click[0] - cy + half, self.click[1] - cx + half])
             near = idx[int(np.argmin((((idx - click) * self.syx) ** 2).sum(1)))]
             m = lab == lab[tuple(near)]
@@ -216,7 +252,7 @@ def _assemble(pr: _Predictor, zs: list[int], cy: int, cx: int, z0: int | None = 
               tracker: _Tracker | None = None) -> tuple[np.ndarray, np.ndarray]:
     probs = pr.probs(zs, cy, cx)
     mask = np.zeros(pr.v.shape, dtype=np.uint8)
-    iy, ix, py, px = patch_window(cy, cx, pr.prep.patch_size, pr.v.shape[1:])
+    iy, ix, py, px = patch_window(cy, cx, pr.size, pr.v.shape[1:])
     if tracker is not None and z0 is not None:
         for z, m in tracker.track(dict(zip(zs, probs)), z0, cy, cx).items():
             mask[z, iy, ix] = m[py, px]
@@ -263,8 +299,8 @@ def domain_flags(volume: Volume, measurements: dict[str, Any], domain: dict[str,
     return flags
 
 
-def _propagation_settings(opts: SegmentOptions, post: dict[str, Any]) -> tuple[bool, bool, float]:
-    """`(bám thành phần?, trần thích ứng?, trần bán trục dọc mm)` sau khi áp mặc định của bundle (§20.5).
+def _propagation_settings(opts: SegmentOptions, post: dict[str, Any]) -> tuple[bool, bool, float, float]:
+    """`(bám thành phần?, trần thích ứng?, trần bán trục dọc mm, δ)` sau khi áp mặc định của bundle (§20.5).
 
     Bundle khai báo cờ trong `postprocessing.propagation` hoặc ngay trong `postprocessing`.
     """
@@ -278,11 +314,13 @@ def _propagation_settings(opts: SegmentOptions, post: dict[str, Any]) -> tuple[b
     if r is not None and not (math.isfinite(float(r)) and float(r) > 0):
         raise SegmentError(f"radius_mm phải hữu hạn và > 0, nhận {r!r}")
     tracked = flag("tracked_propagation")
-    if tracked and not (math.isfinite(float(opts.centroid_jump_factor)) and float(opts.centroid_jump_factor) > 0):
-        raise SegmentError(f"centroid_jump_factor phải > 0, nhận {opts.centroid_jump_factor!r}")
+    delta = opts.centroid_jump_factor
+    delta = float(declared.get("centroid_jump_factor", DEFAULT_JUMP_FACTOR) if delta is None else delta)
+    if tracked and not (math.isfinite(delta) and delta > 0):
+        raise SegmentError(f"centroid_jump_factor phải > 0, nhận {delta!r}")
     if r is not None and flag("adaptive_extent"):
-        return tracked, True, 2.0 * float(r) + 4.0
-    return tracked, False, opts.max_half_extent_mm
+        return tracked, True, 2.0 * float(r) + 4.0, delta
+    return tracked, False, opts.max_half_extent_mm, delta
 
 
 def segment(volume: Volume, click_zyx, model, options: SegmentOptions | None = None) -> SegmentResult:
@@ -305,9 +343,10 @@ def segment(volume: Volume, click_zyx, model, options: SegmentOptions | None = N
         raise SegmentError(f"điểm click {(z0, cy, cx)} nằm ngoài khối {volume.shape}")
     if opts.stop_after_empty < 1:
         raise SegmentError("stop_after_empty phải ≥ 1")
-    tracked, adaptive, extent_mm = _propagation_settings(opts, post)
-    pr = _Predictor(volume, predict, prep, thr, max_batch)
-    tracker = _Tracker(pr, (cy, cx), opts.radius_mm, opts.centroid_jump_factor) if tracked else None
+    tracked, adaptive, extent_mm, delta = _propagation_settings(opts, post)
+    pr = (_Predictor25D(volume, predict, prep, thr, max_batch, z0, opts.radius_mm) if isinstance(prep, Preprocessing25D)
+          else _Predictor(volume, predict, prep, thr, max_batch))
+    tracker = _Tracker(pr, (cy, cx), opts.radius_mm, delta) if tracked else None
     flags: list[str] = []
 
     if opts.z_range is not None:
@@ -352,19 +391,23 @@ def segment(volume: Volume, click_zyx, model, options: SegmentOptions | None = N
                             "recenter_iters": opts.recenter_iters, "user_z_range": opts.z_range}
     if tracked or adaptive:
         info["propagation"] = {"tracked": tracked, "adaptive_extent": adaptive, "radius_mm": opts.radius_mm,
-                               "centroid_jump_factor": opts.centroid_jump_factor if tracked else None}
+                               "centroid_jump_factor": delta if tracked else None}
+    if isinstance(pr, _Predictor25D):
+        info["input_25d"] = {"in_channels": pr.prep25.in_channels, "radius_mm": opts.radius_mm, "side_mm": pr.side_mm,
+                             "prior": pr.prep25.prior and opts.radius_mm is not None}
 
     meas = measure(mask, volume.hu, volume.spacing_zyx)
     # xác suất trung bình trong mặt nạ (chỉ có với mặt nạ AI)
-    iy, ix, py, px = patch_window(center[0], center[1], prep.patch_size, volume.shape[1:])
+    iy, ix, py, px = patch_window(center[0], center[1], pr.size, volume.shape[1:])
+    y0, y1, x0, x1 = pr.edges
     vals, touches = [], False
     for z, p in zip(zs, probs):
         mz = mask[z, iy, ix] > 0
         if mz.any():
             vals.append(p[py, px][mz])
-            full = np.zeros((prep.patch_size, prep.patch_size), bool)
+            full = np.zeros((pr.size, pr.size), bool)
             full[py, px] = mz
-            touches |= bool(full[0].any() or full[-1].any() or full[:, 0].any() or full[:, -1].any())
+            touches |= bool(full[y0].any() or full[y1].any() or full[:, x0].any() or full[:, x1].any())
     meas["mean_prob"] = float(np.concatenate(vals).mean()) if vals else float("nan")
     if touches:
         flags.append("touches_patch_border")

@@ -14,5 +14,8 @@
 !src/detect/coords_3d.py
 !src/detect/sphere.py
 !src/detect/froc.py
+# RGSN-CAAFNet-2.5D (SPECS §20.3): chỉ lõi lấy mẫu thuần NumPy — KHÔNG train_25d.py / dataset_25d.py / losses_25d.py
+!src/rgsn/__init__.py
+!src/rgsn/sampling_25d.py
 **/__pycache__
 **/*.pyc

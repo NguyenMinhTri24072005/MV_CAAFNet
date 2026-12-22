@@ -1,0 +1,4 @@
+# A4 = A3 + cổng không gian theo voxel có GroupNorm từng nhánh (H4)
+base: a3_gauss_prior.yaml
+model:
+  mid_attn: spatial_gate

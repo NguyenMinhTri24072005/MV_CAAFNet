@@ -1,0 +1,4 @@
+# A2 = A1 + chuẩn hóa tỷ lệ mặt phẳng theo r̃ (giả thuyết chính H1), chưa có kênh tiên nghiệm
+base: base_rgsn.yaml
+data:
+  scale_norm: true

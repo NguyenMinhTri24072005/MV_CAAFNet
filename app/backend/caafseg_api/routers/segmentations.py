@@ -44,8 +44,9 @@ def create_ai(request: Request, response: Response, study_id: str, body: Segment
     if not (c.z < nz and c.y < ny and c.x < nx):
         raise ApiError(400, "click_out_of_bounds", f"điểm click {(c.z, c.y, c.x)} nằm ngoài khối {(nz, ny, nx)}")
     m = metrics_of(request)
+    radius = study.detected_radius((c.z, c.y, c.x), body.detector_model) if body.seed_source == "auto_detect" else None
     try:
-        res = segment(study.volume(), (c.z, c.y, c.x), bundle, SegmentOptions(z_range=body.z_range))
+        res = segment(study.volume(), (c.z, c.y, c.x), bundle, SegmentOptions(z_range=body.z_range, radius_mm=radius))
     except SegmentError as exc:
         m.segmentations.labels(bundle.id, bundle.version, "no_nodule").inc()
         raise ApiError(422, "no_nodule", str(exc)) from exc
@@ -56,6 +57,7 @@ def create_ai(request: Request, response: Response, study_id: str, body: Segment
         study.save_seg(rec, res.mask)
     get_logger().info("segment", extra={"event": "segment", "model": bundle.label, "study": study.id[:8],
                                         "sid": rec.sid, "seed_source": rec.seed_source,
+                                        "has_radius": radius is not None,
                                         "timings": {"segment_s": round(res.seconds, 3), "n_patches": res.n_patches}})
     return seg_detail(rec, res.mask, seconds=round(res.seconds, 3), n_patches=res.n_patches)
 

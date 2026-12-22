@@ -161,7 +161,7 @@ def test_prior_is_zero_without_radius():
 # Nhãn đa bác sĩ
 # ---------------------------------------------------------------------------
 def test_soft_target_values_and_threshold_invariance():
-    # Theo công thức §20.4: R = 4, v = 1 → 0,5 + (1 − 2 + 0,5)/5 = 0,40 (ví dụ "0,30" trong SPECS là số viết nhầm, xem Z15)
+    # Theo công thức §20.4: R = 4, v = 1 → 0,5 + (1 − 2 + 0,5)/5 = 0,40
     assert np.allclose(S.soft_target(np.arange(5), 4), [0, 0.40, 0.60, 0.80, 1])
     assert np.allclose(S.soft_target(np.arange(4), 3), [0, 0.375, 0.625, 1])
     for r in (1, 2, 3, 4):
@@ -360,8 +360,12 @@ def test_merged_cluster_is_excluded_and_listed(raw, index_dir, tmp_path, monkeyp
 # ---------------------------------------------------------------------------
 # Ràng buộc mã
 # ---------------------------------------------------------------------------
+DATA_MODULES = ("__init__", "sampling_25d", "preprocess_25d", "pack_25d", "eval_internal_click")
+
+
 def test_rgsn_has_no_torch_and_sampling_needs_only_ct_utils():
-    for f in (ROOT / "src" / "rgsn").glob("*.py"):
+    """Đường dữ liệu và lõi lấy mẫu (được chép vào image backend) không chạm torch, kể cả import lười."""
+    for f in (ROOT / "src" / "rgsn" / f"{m}.py" for m in DATA_MODULES):
         names = [a.name for n in ast.walk(ast.parse(f.read_text("utf-8"))) if isinstance(n, ast.Import) for a in n.names]
         names += [n.module or "" for n in ast.walk(ast.parse(f.read_text("utf-8"))) if isinstance(n, ast.ImportFrom)]
         assert not [n for n in names if n.split(".")[0] == "torch" or n.startswith(("src.models", "src.losses"))], f.name

@@ -1,0 +1,7 @@
+# A3 = A2 + kênh tiên nghiệm Gauss 3D mềm có sàn
+base: base_rgsn.yaml
+model:
+  in_channels: 4
+data:
+  scale_norm: true
+  prior: true

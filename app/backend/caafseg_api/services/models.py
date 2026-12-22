@@ -106,7 +106,7 @@ class ModelService:
 def self_test(bundle: Bundle) -> None:
     """Tự kiểm 1 patch: chạy ONNX trên patch toàn khí, kiểm shape và giá trị trong [0, 1]."""
     s = bundle.prep.patch_size
-    prob, _ = bundle.model.predict(np.zeros((1, 1, s, s), np.float32))
+    prob, _ = bundle.model.predict(np.zeros((1, bundle.in_channels, s, s), np.float32))
     prob = np.asarray(prob)
     if prob.size != s * s or not np.isfinite(prob).all() or prob.min() < 0 or prob.max() > 1:
         raise BundleError("bundle không qua tự kiểm 1 patch")

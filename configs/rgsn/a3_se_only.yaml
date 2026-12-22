@@ -1,0 +1,4 @@
+# A3-SE = A3 nhưng tầng 2–3 dùng SEBlock thay PAM/CAM (đối chứng chú ý)
+base: a3_gauss_prior.yaml
+model:
+  mid_attn: se

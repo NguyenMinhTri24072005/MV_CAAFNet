@@ -1,0 +1,4 @@
+# A5 = A3 + nhãn mềm đa bác sĩ căn ngưỡng 0,5 (H5). Nếu A4 thắng A3 trên val: thêm --set model.mid_attn=spatial_gate
+base: a3_gauss_prior.yaml
+loss:
+  soft_target: true

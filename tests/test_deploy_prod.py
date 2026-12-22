@@ -71,6 +71,14 @@ def test_prod_large_data_on_disk_not_tmpfs(prod):
     assert "/spool" in dockerfile and "chown caafseg:caafseg /sessions /spool" in dockerfile
 
 
+def test_backend_image_has_only_numpy_part_of_rgsn():
+    """Image backend chép đúng 2 tệp thuần NumPy của `src/rgsn` (SPECS §20.3), khớp danh sách cho phép của dockerignore."""
+    dockerfile = (DEPLOY / "Dockerfile.backend").read_text(encoding="utf-8")
+    ignore = (DEPLOY / "Dockerfile.backend.dockerignore").read_text(encoding="utf-8").splitlines()
+    assert "COPY src/rgsn/__init__.py src/rgsn/sampling_25d.py /srv/repo/src/rgsn/" in dockerfile
+    assert [ln for ln in ignore if ln.startswith("!src/rgsn")] == ["!src/rgsn/__init__.py", "!src/rgsn/sampling_25d.py"]
+
+
 def test_prod_env_example_documents_tag_and_limits():
     env = (DEPLOY / ".env.example").read_text(encoding="utf-8")
     keys = dict(re.findall(r"^([A-Z_]+)=(.*)$", env, flags=re.M))
