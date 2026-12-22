@@ -1,7 +1,7 @@
 {
  "ckpt": "last",
  "seed": 42,
- "created": "2026-12-21T19:16:43",
+ "created": "2026-12-22T09:01:36",
  "luna16": {
   "rows": [
    {
@@ -729,15 +729,39 @@
      "dice_lt_50": 139,
      "empty_pred": 11
     },
-    "slice": null,
+    "slice": {
+     "run": "baseline_resunetpp_s42__s1-slice",
+     "commit": "1e59e3f",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 82.59022894264606,
+     "dice_std": 16.02454399870354,
+     "iou": 72.89824920994876,
+     "sensitivity": 84.35845013150181,
+     "specificity": 99.64373606857393,
+     "dice_global": 88.89652946800457,
+     "dice_patient_mean": 82.32198555201919,
+     "n_patients": 544,
+     "pred_gt_ratio": 0.9728259899443668,
+     "dice_lt_50": 59,
+     "empty_pred": 2
+    },
     "paper": {
      "dice": null,
      "dice_std": null
     },
-    "inflation": null,
+    "inflation": 6.51045362218845,
     "gap_slice_paper": null,
     "gap_patient_paper": null,
-    "common": null
+    "common": {
+     "n_patches": 101,
+     "n_nodules": 73,
+     "dice_patient": 77.83682232906692,
+     "dice_slice": 82.50604927460829,
+     "delta_patch": 4.669226945541371,
+     "delta_nodule": 4.8823098522663155,
+     "wilcoxon_p_nodule": 0.00048397933170047215
+    }
    },
    {
     "config": "pa_resunet",
@@ -759,15 +783,39 @@
      "dice_lt_50": 154,
      "empty_pred": 9
     },
-    "slice": null,
+    "slice": {
+     "run": "pa_resunet_s42__s1-slice",
+     "commit": "1e59e3f",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 82.22894921742221,
+     "dice_std": 16.21909013508692,
+     "iou": 72.43026508258352,
+     "sensitivity": 84.37197360558247,
+     "specificity": 99.64834221749257,
+     "dice_global": 88.59155910413506,
+     "dice_patient_mean": 81.82096104634739,
+     "n_patients": 544,
+     "pred_gt_ratio": 0.9651503882426442,
+     "dice_lt_50": 64,
+     "empty_pred": 1
+    },
     "paper": {
      "dice": null,
      "dice_std": null
     },
-    "inflation": null,
+    "inflation": 6.633754119502413,
     "gap_slice_paper": null,
     "gap_patient_paper": null,
-    "common": null
+    "common": {
+     "n_patches": 101,
+     "n_nodules": 73,
+     "dice_patient": 77.89555850379286,
+     "dice_slice": 81.78450975544494,
+     "delta_patch": 3.8889512516521076,
+     "delta_nodule": 3.7297087176224206,
+     "wilcoxon_p_nodule": 0.005286916126535325
+    }
    },
    {
     "config": "ca_resunet",
@@ -789,15 +837,39 @@
      "dice_lt_50": 145,
      "empty_pred": 5
     },
-    "slice": null,
+    "slice": {
+     "run": "ca_resunet_s42__s1-slice",
+     "commit": "1e59e3f",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 82.31292679473148,
+     "dice_std": 16.371843644105017,
+     "iou": 72.58525078444269,
+     "sensitivity": 84.33335193653498,
+     "specificity": 99.63491572661354,
+     "dice_global": 88.71521181968943,
+     "dice_patient_mean": 81.89824968290803,
+     "n_patients": 544,
+     "pred_gt_ratio": 0.9733436468033202,
+     "dice_lt_50": 68,
+     "empty_pred": 2
+    },
     "paper": {
      "dice": null,
      "dice_std": null
     },
-    "inflation": null,
+    "inflation": 6.452653445739088,
     "gap_slice_paper": null,
     "gap_patient_paper": null,
-    "common": null
+    "common": {
+     "n_patches": 101,
+     "n_nodules": 73,
+     "dice_patient": 79.73694831653216,
+     "dice_slice": 82.32172694309247,
+     "delta_patch": 2.58477862656032,
+     "delta_nodule": 2.1824555495583047,
+     "wilcoxon_p_nodule": 0.37529124163516536
+    }
    },
    {
     "config": "pcam_dice",
@@ -819,15 +891,39 @@
      "dice_lt_50": 148,
      "empty_pred": 11
     },
-    "slice": null,
+    "slice": {
+     "run": "pcam_dice_s42__s1-slice",
+     "commit": "1e59e3f",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 82.3070868451354,
+     "dice_std": 16.159870224139237,
+     "iou": 72.53399470039552,
+     "sensitivity": 84.15768157496318,
+     "specificity": 99.64095164458303,
+     "dice_global": 88.57678128965976,
+     "dice_patient_mean": 81.84167027043023,
+     "n_patients": 544,
+     "pred_gt_ratio": 0.9691190908279534,
+     "dice_lt_50": 68,
+     "empty_pred": 0
+    },
     "paper": {
      "dice": 85.37,
      "dice_std": null
     },
-    "inflation": null,
-    "gap_slice_paper": null,
+    "inflation": 6.459273378405854,
+    "gap_slice_paper": -3.062913154864603,
     "gap_patient_paper": -9.522186533270457,
-    "common": null
+    "common": {
+     "n_patches": 101,
+     "n_nodules": 73,
+     "dice_patient": 77.36929119632794,
+     "dice_slice": 83.06014049129803,
+     "delta_patch": 5.690849294970089,
+     "delta_nodule": 5.226180441780977,
+     "wilcoxon_p_nodule": 0.0038403717889672717
+    }
    },
    {
     "config": "caaf_dice",
@@ -849,15 +945,39 @@
      "dice_lt_50": 142,
      "empty_pred": 4
     },
-    "slice": null,
+    "slice": {
+     "run": "caaf_dice_s42__s1-slice",
+     "commit": "1e59e3f",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 82.36285910028276,
+     "dice_std": 15.541373857749115,
+     "iou": 72.42483089473669,
+     "sensitivity": 84.31664344472662,
+     "specificity": 99.6175553298095,
+     "dice_global": 88.45508203823036,
+     "dice_patient_mean": 81.95916203145138,
+     "n_patients": 544,
+     "pred_gt_ratio": 0.9778419064052599,
+     "dice_lt_50": 56,
+     "empty_pred": 0
+    },
     "paper": {
      "dice": null,
      "dice_std": null
     },
-    "inflation": null,
+    "inflation": 5.928506966235091,
     "gap_slice_paper": null,
     "gap_patient_paper": null,
-    "common": null
+    "common": {
+     "n_patches": 101,
+     "n_nodules": 73,
+     "dice_patient": 77.83954059396406,
+     "dice_slice": 81.60395836105934,
+     "delta_patch": 3.764417767095259,
+     "delta_nodule": 4.0144834804202,
+     "wilcoxon_p_nodule": 0.0028666487220080075
+    }
    },
    {
     "config": "caaf_sobel",
@@ -879,15 +999,39 @@
      "dice_lt_50": 143,
      "empty_pred": 5
     },
-    "slice": null,
+    "slice": {
+     "run": "caaf_sobel_s42__s1-slice",
+     "commit": "c8fa15e",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 82.87785722545496,
+     "dice_std": 15.614136063117902,
+     "iou": 73.22324941524006,
+     "sensitivity": 84.90790928097493,
+     "specificity": 99.64294799756239,
+     "dice_global": 89.1694947890341,
+     "dice_patient_mean": 82.58946750563558,
+     "n_patients": 544,
+     "pred_gt_ratio": 0.9776634040401035,
+     "dice_lt_50": 64,
+     "empty_pred": 0
+    },
     "paper": {
      "dice": 85.67,
      "dice_std": 16.96
     },
-    "inflation": null,
-    "gap_slice_paper": null,
+    "inflation": 7.015063268289339,
+    "gap_slice_paper": -2.7921427745450416,
     "gap_patient_paper": -9.80720604283438,
-    "common": null
+    "common": {
+     "n_patches": 101,
+     "n_nodules": 73,
+     "dice_patient": 78.74742802913309,
+     "dice_slice": 82.20704638445386,
+     "delta_patch": 3.459618355320779,
+     "delta_nodule": 3.767172563995351,
+     "wilcoxon_p_nodule": 0.00523551654942136
+    }
    },
    {
     "config": "caaf_laplacian",
@@ -909,15 +1053,39 @@
      "dice_lt_50": 148,
      "empty_pred": 12
     },
-    "slice": null,
+    "slice": {
+     "run": "caaf_laplacian_s42__s1-slice",
+     "commit": "c8fa15e",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 82.10471851714311,
+     "dice_std": 16.53504653025462,
+     "iou": 72.31100926326054,
+     "sensitivity": 84.23723934437993,
+     "specificity": 99.63376992228078,
+     "dice_global": 88.55676665530318,
+     "dice_patient_mean": 81.70046166642534,
+     "n_patients": 544,
+     "pred_gt_ratio": 0.9722785826912207,
+     "dice_lt_50": 66,
+     "empty_pred": 3
+    },
     "paper": {
      "dice": 85.33,
      "dice_std": 17.86
     },
-    "inflation": null,
-    "gap_slice_paper": null,
+    "inflation": 6.13370202086503,
+    "gap_slice_paper": -3.225281482856886,
     "gap_patient_paper": -9.358983503721916,
-    "common": null
+    "common": {
+     "n_patches": 101,
+     "n_nodules": 73,
+     "dice_patient": 78.39541855533663,
+     "dice_slice": 81.76513789259603,
+     "delta_patch": 3.369719337259381,
+     "delta_nodule": 3.0683985817486663,
+     "wilcoxon_p_nodule": 0.10367904930420933
+    }
    },
    {
     "config": "caaf_hausdorff",
@@ -939,15 +1107,39 @@
      "dice_lt_50": 151,
      "empty_pred": 11
     },
-    "slice": null,
+    "slice": {
+     "run": "caaf_hausdorff_s42__s1-slice",
+     "commit": "c8fa15e",
+     "epoch": 100,
+     "n": 1200,
+     "dice": 80.30088148844139,
+     "dice_std": 17.52578705391927,
+     "iou": 69.98309933733694,
+     "sensitivity": 79.54930840541341,
+     "specificity": 99.74207746900642,
+     "dice_global": 86.20246594764292,
+     "dice_patient_mean": 80.43960557745696,
+     "n_patients": 544,
+     "pred_gt_ratio": 0.8801297117186803,
+     "dice_lt_50": 82,
+     "empty_pred": 2
+    },
     "paper": {
      "dice": 85.92,
      "dice_std": 16.7
     },
-    "inflation": null,
-    "gap_slice_paper": null,
+    "inflation": 4.809433906998365,
+    "gap_slice_paper": -5.619118511558611,
     "gap_patient_paper": -10.428552418556976,
-    "common": null
+    "common": {
+     "n_patches": 101,
+     "n_nodules": 73,
+     "dice_patient": 77.72374531445554,
+     "dice_slice": 79.10412103583585,
+     "delta_patch": 1.3803757213803298,
+     "delta_nodule": 0.4325117595928267,
+     "wilcoxon_p_nodule": 0.9610126738156362
+    }
    }
   ],
   "leak": {
@@ -976,12 +1168,50 @@
   },
   "summary": {
    "n_configs": 8,
-   "n_with_slice": 0,
+   "n_with_slice": 8,
+   "inflation_mean": 6.242855091027954,
+   "inflation_min": 4.809433906998365,
+   "inflation_max": 7.015063268289339,
+   "rank": {
+    "patient": {
+     "caaf_dice": 1,
+     "baseline_resunetpp": 2,
+     "caaf_laplacian": 3,
+     "caaf_sobel": 4,
+     "ca_resunet": 5,
+     "pcam_dice": 6,
+     "pa_resunet": 7,
+     "caaf_hausdorff": 8
+    },
+    "slice": {
+     "caaf_sobel": 1,
+     "baseline_resunetpp": 2,
+     "caaf_dice": 3,
+     "ca_resunet": 4,
+     "pcam_dice": 5,
+     "pa_resunet": 6,
+     "caaf_laplacian": 7,
+     "caaf_hausdorff": 8
+    }
+   },
+   "spread": {
+    "patient": 0.9429045526046451,
+    "slice": 2.5769757370135693
+   },
+   "spearman_rho": 0.6190476190476191,
+   "spearman_p": 0.10173303745426478,
    "gap_patient_paper": {
     "n": 4,
     "mean": -9.779232124595932,
     "min": -10.428552418556976,
     "max": -9.358983503721916,
+    "n_above_paper": 0
+   },
+   "gap_slice_paper": {
+    "n": 4,
+    "mean": -3.6748639809562853,
+    "min": -5.619118511558611,
+    "max": -2.7921427745450416,
     "n_above_paper": 0
    },
    "paper_rank": {

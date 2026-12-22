@@ -23,3 +23,6 @@ __pycache__/
 
 # Model bundle (ONNX + weights.pt, ~50 MB mỗi bundle) — chỉ registry trong app/models/ được commit
 /models/
+
+# Notebook/tài liệu tạm của chủ dự án (không push)
+/docs/TEMPS/

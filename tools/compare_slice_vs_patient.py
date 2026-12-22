@@ -409,7 +409,7 @@ def render_markdown(data: dict, ckpt: str, seed: int, figure_rel: str | None) ->
         f"Sinh tự động bởi `tools/compare_slice_vs_patient.py` lúc {created} — checkpoint `{ckpt}`, seed {seed}, "
         "split `test`. Đơn vị %, std `ddof=1`; `—` = chưa có run hoặc bài báo không công bố.\n\n"
         "**Giao thức.** Hai cột của dự án dùng **cùng mã đóng băng `v3.3-phase8-freeze`** (`93ea34b`; tệp đóng băng "
-        "không đổi dòng nào ở `d371089`; 2 run Phase 7 ở `b609fe5` chỉ thiếu phần log bổ sung, số học như nhau), cùng "
+        "không đổi dòng nào ở `d371089`, `1e59e3f`, `c8fa15e`; 2 run Phase 7 ở `b609fe5` chỉ thiếu phần log bổ sung, số học như nhau), cùng "
         "cấu hình `[P]` (StepLR 30/0,1, không augmentation, λ = 1, 100 epoch), cùng cỡ test 1200 patch; **chỉ khác "
         "cách chia tập**: theo lát (`make_splits --mode slice`, xáo ngẫu nhiên từng patch như cách bài báo nhiều khả "
         "năng đã làm — **đối chứng công bằng với bài báo**) và theo bệnh nhân (`--mode patient`, 0% rò rỉ — **chuẩn y "
@@ -486,7 +486,7 @@ def render_figure(data: dict, out_path: Path, ckpt: str) -> str | None:
         ax.text(hi - 0.1, n_max - 0.45, "lát − BN", ha="right", va="center", fontsize=7.5, color="#666666")
     handles = [
         Line2D([], [], marker="o", ls="", color=C_PATIENT, markersize=8, label="Theo bệnh nhân (0% rò rỉ, chuẩn)"),
-        Line2D([], [], marker="o", ls="", color=C_SLICE, markersize=8, label="Theo lát (có rò rỉ, như bài báo)"),
+        Line2D([], [], marker="o", ls="", color=C_SLICE, markersize=8, label="Theo lát (có rò rỉ)"),
         Line2D([], [], marker="D", ls="", markerfacecolor="none", markeredgecolor=C_PAPER, markersize=7,
                label="Bài báo (Table 5–7)"),
     ]

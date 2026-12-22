@@ -7,7 +7,7 @@
 |---|---|
 | Mã nguồn / nhánh | `github.com/NguyenMinhTri24072005/MV_CAAFNet` (riêng tư), nhánh `main` |
 | Mã đóng băng thực nghiệm | tag `v3.3-phase8-freeze` (`commit 93ea34b`) — mọi run Phase 8 dùng chung mã này, trừ 2 run Phase 7 ở `commit b609fe5` (khác biệt duy nhất là bổ sung log, không đổi số học) |
-| Số run đã hoàn tất | **26** (18 trên LUNA16 gồm 13 run chuẩn + 5 run độ nhạy; 8 trên LIDC-IDRI), mỗi run 100 epoch; sau `CP-9` thêm 9 run LUNA16 chia theo lát (Phase 18.2, Mục 4.11) |
+| Số run đã hoàn tất | **26** (18 trên LUNA16 gồm 13 run chuẩn + 5 run độ nhạy; 8 trên LIDC-IDRI), mỗi run 100 epoch; sau `CP-9` thêm 9 run LUNA16 (Phase 18.2) và 8 run LIDC-IDRI (Phase 18.3) chia theo lát (Mục 4.11) |
 | Tài liệu tác giả (gốc) | [`docs/PLANNING/SPECS.md`](docs/PLANNING/SPECS.md) (v3.2), [`docs/PLANNING/PLAN.md`](docs/PLANNING/PLAN.md), [`docs/PLANNING/OPEN_ISSUES.md`](docs/PLANNING/OPEN_ISSUES.md) (v3.0), [`docs/SPEC_REVIEW.md`](docs/SPEC_REVIEW.md) |
 | Bản tổng hợp luận điểm | [`reports/thesis_synthesis.md`](reports/thesis_synthesis.md) |
 
@@ -528,7 +528,22 @@ Báo cáo đầy đủ (giao thức, mức rò rỉ, chỉ số phụ, thứ h�
 3. **Thứ hạng cấu hình không bền**: Spearman `ρ = -0,091` (`p = 0,79`) giữa hai cách chia. Theo bệnh nhân, 11 cấu hình chỉ cách nhau **0,56** điểm %, cùng cỡ với dao động giữa 3 seed của một cấu hình (`caaf_hausdorff`: 81,39 ± 0,45, biên độ 0,89). Vậy khác biệt giữa các cấu hình ở chế độ này nằm trong nhiễu. Ở cả hai chế độ, `CAAF + Hausdorff` đứng gần cuối (hạng 11/11 theo lát, 10/11 theo bệnh nhân), trong khi bài báo xếp nó đầu.
 4. **Giới hạn diễn giải.** Kết quả này **phù hợp** với giả thuyết rằng bài báo chia theo lát (`N1`), nhưng **không chứng minh** điều đó: bài báo còn khác về số mẫu (9.800 patch train, giao thức cắt dịch tâm của tài liệu [12] — đang tái hiện ở Phase 18B) và chi tiết huấn luyện.
 
-**LIDC-IDRI:** chờ 8 run theo lát của Phase 18.3. Bảng và hình sẽ tự điền khi chạy lại lệnh sinh báo cáo (Mục 5.4).
+**LIDC-IDRI** (Phase 18.3, 8/8 cấu hình, checkpoint `last`, Dice %; 5 run ở commit `1e59e3f`, 3 run ở `c8fa15e`, tệp đóng băng không đổi dòng nào so với `93ea34b`):
+
+| Cấu hình | **Theo lát** | **Theo bệnh nhân** | **Bài báo gốc** | Δ lát − bài báo | Δ BN − bài báo | Độ phồng (lát − BN) | Δ ghép cặp theo nốt (Wilcoxon `p`) |
+|---|---|---|---|---|---|---|---|
+| ResUNet++ (SE) | 82,59 ± 16,02 | 76,08 ± 21,22 | — | — | — | +6,51 | +4,88 (4,8e-04) |
+| Position (PA) | 82,23 ± 16,22 | 75,60 ± 22,13 | — | — | — | +6,63 | +3,73 (0,0053) |
+| Channel (CA) | 82,31 ± 16,37 | 75,86 ± 21,88 | — | — | — | +6,45 | +2,18 (0,38) |
+| PCAM + Dice | 82,31 ± 16,16 | 75,85 ± 21,45 | 85,37 | -3,06 | -9,52 | +6,46 | +5,23 (0,0038) |
+| CAAF + Dice | 82,36 ± 15,54 | 76,43 ± 20,91 | — | — | — | +5,93 | +4,01 (0,0029) |
+| CAAF + Sobel | 82,88 ± 15,61 | 75,86 ± 21,73 | 85,67 | -2,79 | -9,81 | +7,02 | +3,77 (0,0052) |
+| CAAF + Laplacian | 82,10 ± 16,54 | 75,97 ± 22,07 | 85,33 | -3,23 | -9,36 | +6,13 | +3,07 (0,1) |
+| CAAF + Hausdorff | 80,30 ± 17,53 | 75,49 ± 22,25 | 85,92 | -5,62 | -10,43 | +4,81 | +0,43 (0,96) |
+
+*Δ ghép cặp*: cùng 101 patch test chung (73 nốt) của hai cách chia.
+
+**Nhận xét (LIDC-IDRI).** Chia theo lát làm Dice tăng trung bình **+6,24** điểm % (từ +4,81 đến +7,02). Trên các patch chung, mức tăng theo nốt từ +0,43 đến +5,23 điểm %, có `p < 0,05` ở 5/8 cấu hình (chưa hiệu chỉnh nhiều phép so). Khoảng chênh với bài báo thu hẹp từ **-9,78** xuống **-3,67** điểm % nhưng không cấu hình nào vượt bài báo. `CAAF + Sobel` cao nhất khi chia theo lát (82,88), `CAAF + Hausdorff` thấp nhất ở cả hai cách chia.
 
 ---
 

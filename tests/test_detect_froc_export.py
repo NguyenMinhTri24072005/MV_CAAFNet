@@ -523,6 +523,26 @@ def test_registry_detect_matches_local_bundles():
         pytest.skip("models/caafdet-* không có ở máy này (bundle không theo dõi bằng git)")
 
 
+def test_resolve_train_lung_box_version(tmp_path):
+    """Z8: khóa trong `preprocess_3d_summary.json` của đúng tập huấn luyện → mặc định theo tập → báo lỗi, không đoán."""
+    f = edb.resolve_train_lung_box_version
+    summ = tmp_path / "preprocess_3d_summary.json"
+    assert f("luna16") == 1 and f("lidc") == 2
+    assert f("luna16", tmp_path) == 1                                  # không có tệp (Colab chỉ chép tệp trong manifest)
+    summ.write_text(json.dumps({"dataset": "luna16"}), encoding="utf-8")
+    assert f("luna16", tmp_path) == 1                                  # tệp hiện hành chưa ghi khóa
+    summ.write_text(json.dumps({"dataset": "luna16", "lung_box_version": 2}), encoding="utf-8")
+    assert f("luna16", tmp_path) == 2                                  # dữ liệu dựng lại, tự khai → ưu tiên
+    assert f("lidc", tmp_path) == 2
+    summ.write_text(json.dumps({"dataset": "lidc", "lung_box_version": 2}), encoding="utf-8")
+    assert f("luna16", tmp_path) == 1                                  # --parity-data trỏ sang tập khác → không lấy
+    summ.write_text(json.dumps({"dataset": "luna16", "lung_box_version": 9}), encoding="utf-8")
+    with pytest.raises(ValueError, match="lung_box_version"):
+        f("luna16", tmp_path)
+    with pytest.raises(ValueError, match="lung_box_version"):
+        f("tap_la")
+
+
 def test_bundle_meta_and_sha256sums(tmp_path):
     from caafseg.bundle import bundle_digest, verify_bundle
 
@@ -548,7 +568,13 @@ def test_bundle_meta_and_sha256sums(tmp_path):
     pre = meta["preprocessing"]
     assert pre["preproc_version"] == 2 and pre["storage_dtype"] == "int16" and pre["norm_mode"] == "zscore"
     assert pre["hu_window"] == [-1000.0, 400.0] and pre["pad_value_hu"] == -1000 and "pad_value_u8" not in pre
-    assert pre["lung_box_version"] == 2                     # Z8: bundle mới tự khai báo phiên bản hộp phổi
+    assert pre["lung_box_version"] == 1                     # Z8: dữ liệu huấn luyện luna16 dùng hộp phổi bản 1
+    for ds, given, want in (("lidc", None, 2), ("luna16", 2, 2)):
+        m = edb.build_det_bundle_meta(bundle_id="b", version="1.0.0", run_dir=run, ckpt="best",
+                                      cfg={**cfg, "dataset": ds}, git_commit="abc", opset=17, parity={},
+                                      latency_ms=None, metrics={}, sw_stride_cpu=64, score_thresh=0.5,
+                                      score_source="fallback", lung_box_version=given)
+        assert m["preprocessing"]["lung_box_version"] == want, (ds, given)
     cfg_w = load_det_config(BASELINE, ["data.norm_mode=window"])
     meta_w = edb.build_det_bundle_meta(bundle_id="b", version="1.0.0", run_dir=run, ckpt="best", cfg=cfg_w,
                                        git_commit="abc", opset=17, parity={}, latency_ms=None, metrics={},

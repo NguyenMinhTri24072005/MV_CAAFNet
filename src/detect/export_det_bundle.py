@@ -37,7 +37,7 @@ import pandas as pd
 import yaml
 
 from src.detect import froc
-from src.detect.coords_3d import (HU_WINDOW, LUNG_BOX_VERSION, PAD_HU_I16, PREPROC_VERSION, coord_maps, extract_window,
+from src.detect.coords_3d import (HU_WINDOW, LUNG_BOX_VERSIONS, PAD_HU_I16, PREPROC_VERSION, coord_maps, extract_window,
                                   load_scan_npz, normalize_volume)
 from src.detect.det_config import in_channels, level_strides, level_tags, model_arch
 from src.export_bundle import ID_RE, SEMVER_RE, config_stem, sha256_file, write_sha256sums
@@ -56,6 +56,12 @@ OPERATING_FPS = 1.0               # [A] ngưỡng mặc định của UI = đi�
 LICENSE = "Mã nguồn & trọng số dùng cho nghiên cứu; dữ liệu huấn luyện LUNA16 / LIDC-IDRI theo giấy phép TCIA (CC BY 3.0)."
 INTENDED_USE = "Gợi ý vị trí nốt phổi (tâm, bán kính) trên CT ngực để bác sĩ duyệt, cho nghiên cứu / giảng dạy."
 DISCLAIMER = "Công cụ nghiên cứu, không phải thiết bị y tế, không dùng cho chẩn đoán."
+
+
+# Z8: phiên bản hộp phổi của dữ liệu huấn luyện hiện hành (preprocess_3d_summary.json chưa ghi khóa lung_box_version):
+# luna16 = 1 (873/888 ca tạo trước commit 41c3e17, 15 ca chạy bù sau đó là bản 2), lidc = 2 (chạy lại toàn bộ sau 41c3e17).
+TRAIN_LUNG_BOX_VERSION = {"luna16": 1, "lidc": 2}
+SUMMARY_NAME = "preprocess_3d_summary.json"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -78,6 +84,26 @@ def build_parser() -> argparse.ArgumentParser:
 # ---------------------------------------------------------------------------
 def default_bundle_id(dataset: str, stem: str) -> str:
     return f"caafdet-{dataset}-{stem}".lower()
+
+
+def resolve_train_lung_box_version(train_dataset: str, data_dir: str | Path | None = None) -> int:
+    """Phiên bản hộp phổi của tập huấn luyện, ghi vào `bundle.yaml` để đường phục vụ cắt đúng như lúc train (`Z8`).
+
+    Ưu tiên khóa `lung_box_version` trong `<data_dir>/preprocess_3d_summary.json` (chỉ khi tệp đó đúng là của
+    `train_dataset`); không có → `TRAIN_LUNG_BOX_VERSION`. Tập lạ hoặc giá trị không hợp lệ → `ValueError`, không đoán."""
+    ds = str(train_dataset)
+    path = Path(data_dir) / SUMMARY_NAME if data_dir else None
+    version = None
+    if path is not None and path.is_file():
+        summary = json.loads(path.read_text(encoding="utf-8"))
+        if summary.get("dataset") == ds:
+            version = summary.get("lung_box_version")
+    if version is None:
+        version = TRAIN_LUNG_BOX_VERSION.get(ds)
+    if version not in LUNG_BOX_VERSIONS:
+        raise ValueError(f"không xác định được lung_box_version của tập huấn luyện {ds!r} (nhận {version!r}, "
+                         f"cần thuộc {LUNG_BOX_VERSIONS}) — ghi khóa này vào {SUMMARY_NAME}")
+    return int(version)
 
 
 def parity_windows(data_dir: str | Path | None, n: int, patch: int, coord: bool, seed: int = 0,
@@ -206,7 +232,10 @@ def collect_det_eval(run_dir: str | Path, ckpt: str) -> tuple[dict[str, Any], li
 
 def build_det_bundle_meta(*, bundle_id: str, version: str, run_dir: Path, ckpt: str, cfg: dict, git_commit: str,
                           opset: int, parity: dict, latency_ms: dict | None, metrics: dict, sw_stride_cpu: int,
-                          score_thresh: float, score_source: str) -> dict[str, Any]:
+                          score_thresh: float, score_source: str,
+                          lung_box_version: int | None = None) -> dict[str, Any]:
+    if lung_box_version is None:
+        lung_box_version = resolve_train_lung_box_version(cfg.get("dataset"))
     try:
         source_run = run_dir.resolve().relative_to(REPO_ROOT).as_posix()
     except ValueError:
@@ -249,7 +278,7 @@ def build_det_bundle_meta(*, bundle_id: str, version: str, run_dir: Path, ckpt: 
                           "hu_window": hu_window, "hu_std_min": 1e-6, "pad_value_hu": PAD_HU_I16,
                           "module": "src.detect.coords_3d", "normalize": "src.detect.coords_3d.normalize_volume",
                           # Z8: phiên bản hộp phổi của dữ liệu huấn luyện — caafseg.detect dùng đúng bản này khi phục vụ
-                          "lung_box_version": LUNG_BOX_VERSION},
+                          "lung_box_version": int(lung_box_version)},
         "postprocessing": {"local_max_kernel": 3, "nms_siou_thresh": float(ev["nms_siou"]),
                            "nms_min_dist_mm": float(ev["nms_min_dist_mm"]), "edge_mm": float(ev["edge_mm"]),
                            "max_candidates": int(ev["max_candidates"]), "default_score_thresh": float(score_thresh),
@@ -346,6 +375,8 @@ def export_det_bundle(run_dir: str | Path, version: str, ckpt: str = "best", bun
     bundle_id = bundle_id or default_bundle_id(ds, config_stem(run_dir))
     if not ID_RE.match(bundle_id):
         raise ValueError(f"--bundle-id không hợp lệ (chữ thường, số, '._-'): {bundle_id!r}")
+    pdata = parity_data if parity_data is not None else Path("data/detect_3d") / ds
+    lung_box_version = resolve_train_lung_box_version(ds, pdata)
     import torch
 
     from src.detect.model import DetExportWrapper, build_model
@@ -365,7 +396,6 @@ def export_det_bundle(run_dir: str | Path, version: str, ckpt: str = "best", bun
     tmp = Path(tempfile.mkdtemp(prefix=f".{bundle_id}-{version}-", dir=out_dir))
     try:
         names = export_onnx(wrapper, tmp / "model.onnx", cfg, opset)
-        pdata = parity_data if parity_data is not None else Path("data/detect_3d") / ds
         x, info = parity_windows(pdata, parity_n, P, in_channels(cfg) == 4, norm_mode=str(cfg["data"]["norm_mode"]),
                                  hu_window=tuple(cfg["data"]["hu_window"]))
         sess = onnx_session(tmp / "model.onnx")
@@ -384,7 +414,8 @@ def export_det_bundle(run_dir: str | Path, version: str, ckpt: str = "best", bun
         thr, src = operating_threshold(run_dir / f"eval_det_{ds}_val_{ckpt}" / "froc.csv")
         meta = build_det_bundle_meta(bundle_id=bundle_id, version=version, run_dir=run_dir, ckpt=ckpt, cfg=cfg,
                                      git_commit=git_commit(), opset=opset, parity=stats, latency_ms=latency,
-                                     metrics=metrics, sw_stride_cpu=sw_stride_cpu, score_thresh=thr, score_source=src)
+                                     metrics=metrics, sw_stride_cpu=sw_stride_cpu, score_thresh=thr, score_source=src,
+                                     lung_box_version=lung_box_version)
         meta["source_commit"] = (run_dir / "commit.txt").read_text(encoding="utf-8").strip() \
             if (run_dir / "commit.txt").is_file() else None
         digest = write_det_bundle_files(tmp, meta, run_dir, eval_dirs)
