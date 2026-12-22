@@ -11,7 +11,12 @@ tương đối theo hộp bao phổi, được `AvgPool3d` xuống từng tầng
 - Mỗi mức: 3 nhánh đầu `Conv3d 3³ → Norm → Act → Conv3d 1³` sinh `M_C` (logit; bias cuối `-2,19` → p ≈ 0,1),
   `M_R = softplus(r̂) + r_min` (mm, dương chặt — `Z1`), `M_O` (độ lệch tâm theo đơn vị `R`).
 
-`forward` trả `{"levels": [{"stride", "logits", "prob", "radius", "offset"}, ...]}` theo thứ tự stride 4 rồi 2.
+`model.arch: cpmnet` (Phase 19B, SPECS §19B.1) → `CPMNet`: đúng mã kiến trúc chính thức `HiLab-git/SCPM-Net/SCPMNet.py`
+(`scpmnet18`): encoder tới `6³`, FPN 64 kênh cộng gộp, kênh tọa độ ghép vào từng mức FPN, hai đầu ra cùng ở `48³` dùng
+chung 3 lớp tích chập 1³.
+
+`forward` trả `{"levels": [{"stride", "logits", "prob", "radius", "offset"}, ...]}` theo thứ tự stride 4 rồi 2
+(`cpmnet`: `Cls1` từ mức P2 của FPN rồi `Cls2` từ nhánh giải mã cuối, đều stride 2).
 """
 from __future__ import annotations
 
@@ -21,7 +26,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from src.detect.det_config import in_channels, level_strides
+from src.detect.det_config import in_channels, level_strides, level_tags, model_arch, stage_blocks
 
 
 def make_norm(kind: str, c: int, groups: int = 8) -> nn.Module:
@@ -44,21 +49,23 @@ def make_act(kind: str) -> nn.Module:
 
 class ConvNormAct(nn.Sequential):
     def __init__(self, cin: int, cout: int, k: int = 3, dilation: int = 1, norm: str = "groupnorm", groups: int = 8,
-                 act: str = "silu"):
-        super().__init__(nn.Conv3d(cin, cout, k, padding=dilation * (k // 2), dilation=dilation, bias=False),
+                 act: str = "silu", stride: int = 1):
+        super().__init__(nn.Conv3d(cin, cout, k, stride=stride, padding=dilation * (k // 2), dilation=dilation, bias=False),
                          make_norm(norm, cout, groups), make_act(act))
 
 
 class ResBlock3D(nn.Module):
-    """`act(norm(conv(act(norm(conv(x))))) + shortcut(x))`, shortcut 1³ + norm khi đổi số kênh."""
+    """`act(norm(conv(act(norm(conv(x))))) + shortcut(x))`, shortcut 1³ + norm khi đổi số kênh hoặc `stride > 1`."""
 
-    def __init__(self, cin: int, cout: int, norm: str = "groupnorm", groups: int = 8, act: str = "silu"):
+    def __init__(self, cin: int, cout: int, norm: str = "groupnorm", groups: int = 8, act: str = "silu",
+                 stride: int = 1):
         super().__init__()
-        self.conv1 = ConvNormAct(cin, cout, 3, 1, norm, groups, act)
+        self.conv1 = ConvNormAct(cin, cout, 3, 1, norm, groups, act, stride)
         self.conv2 = nn.Conv3d(cout, cout, 3, padding=1, bias=False)
         self.norm2 = make_norm(norm, cout, groups)
-        self.short = nn.Identity() if cin == cout else nn.Sequential(nn.Conv3d(cin, cout, 1, bias=False),
-                                                                     make_norm(norm, cout, groups))
+        self.short = nn.Identity() if cin == cout and stride == 1 else nn.Sequential(
+            nn.Conv3d(cin, cout, 1, stride=stride, bias=False),
+            make_norm(norm, cout, groups))
         self.act = make_act(act)
 
     def forward(self, x):
@@ -66,12 +73,12 @@ class ResBlock3D(nn.Module):
 
 
 class SE3D(nn.Module):
-    """Squeeze-and-Excitation 3D (`reduction = 4`)."""
+    """Squeeze-and-Excitation 3D (`reduction = 4` ở D0..D3; mã chính thức không giảm kênh → `reduction = 1`, ReLU)."""
 
-    def __init__(self, c: int, reduction: int = 4):
+    def __init__(self, c: int, reduction: int = 4, act: str = "silu"):
         super().__init__()
         hidden = max(1, int(c) // int(reduction))
-        self.fc = nn.Sequential(nn.AdaptiveAvgPool3d(1), nn.Conv3d(c, hidden, 1), nn.SiLU(inplace=True),
+        self.fc = nn.Sequential(nn.AdaptiveAvgPool3d(1), nn.Conv3d(c, hidden, 1), make_act(act),
                                 nn.Conv3d(hidden, c, 1), nn.Sigmoid())
 
     def forward(self, x):
@@ -197,10 +204,116 @@ class SCPMNet(nn.Module):
         return {"stride": stride, "logits": logits, "prob": torch.sigmoid(logits), "radius": r, "offset": off}
 
 
-def build_model(cfg: dict) -> SCPMNet:
+class SACFusion(nn.Module):
+    """Khối gộp giãn nở của mã chính thức (lớp `SAC`): 3 nhánh Conv3d 3³ `dilation ∈ dilations` cộng có trọng số
+    softmax học được (khởi tạo bằng nhau)."""
+
+    def __init__(self, c: int, dilations=(1, 2, 3)):
+        super().__init__()
+        self.branches = nn.ModuleList([nn.Conv3d(c, c, 3, padding=int(d), dilation=int(d)) for d in dilations])
+        self.weights = nn.Parameter(torch.ones(len(self.branches)))
+
+    def forward(self, x):
+        w = torch.softmax(self.weights, 0)
+        return sum(b(x) * w[i] for i, b in enumerate(self.branches))
+
+
+class PyramidFPN(nn.Module):
+    """FPN cộng gộp của mã chính thức (`Pyramid_3D`): `1³ lateral → phóng ×2 + cộng → 3³` ở 4 mức `48³, 24³, 12³, 6³`."""
+
+    def __init__(self, sizes, c: int, mode: str):
+        super().__init__()
+        self.mode = mode
+        # (lateral 1³, smooth 3³) từng mức P5 → P2, cùng thứ tự khai báo với mã gốc (`P5_1, P5_2, P4_1, …`)
+        self.steps = nn.ModuleList([nn.ModuleList([nn.Conv3d(int(s), c, 1), nn.Conv3d(c, c, 3, padding=1)])
+                                    for s in reversed(sizes)])
+
+    def forward(self, feats):
+        outs, up = [], None
+        for f, (lat, sm) in zip(reversed(feats), self.steps):
+            p = lat(f)
+            p = p if up is None else p + up
+            up = upsample2(p, self.mode) if len(outs) < len(self.steps) - 1 else None
+            outs.append(sm(p))
+        return outs[::-1]                                          # [P2 48³, P3 24³, P4 12³, P5 6³]
+
+
+def upsample2(x, mode: str):
+    return F.interpolate(x, scale_factor=2, mode=mode, **({} if mode == "nearest" else {"align_corners": False}))
+
+
+class CPMNet(nn.Module):
+    """Kiến trúc `scpmnet18` theo mã chính thức (SPECS §19B.1).
+
+    `channels = [C1..C4]` là số kênh 4 tầng dư (`[32, 64, 64, 64]`, thân `C1`), `blocks_per_stage` = `[2, 2, 3, 3]`,
+    `fpn_channels = 64`. Khác mã gốc có chủ ý: `norm` cấu hình được (`Z5`), khối gộp giãn nở đặt ở đáy encoder khi
+    `dilated_fusion: true` (chữ §3.1 + Hình 1; mã gốc có lớp `SAC` nhưng tắt), bias lớp phân loại và
+    `r = softplus(r̂) + r_min` (`Z1`). Thứ tự khai báo mô-đun trùng mã gốc để so khớp trọng số trực tiếp.
+    """
+
+    def __init__(self, cfg: dict):
+        super().__init__()
+        m = cfg["model"]
+        self.m = m
+        self.in_ch = in_channels(cfg)
+        self.strides = level_strides(cfg)
+        ch, c, nb = [int(v) for v in m["channels"]], int(m["fpn_channels"]), stage_blocks(m)
+        nk = dict(norm=m["norm"], groups=int(m["gn_groups"]), act=m["act"])
+        self.up_mode = m["upsample"]
+        self.stem = nn.Sequential(ConvNormAct(1, ch[0], 3, 1, **nk), ConvNormAct(ch[0], ch[0], 3, 1, **nk))
+        self.pool = nn.MaxPool3d(kernel_size=3, stride=2, padding=1)
+        stages, cin = [], ch[0]
+        for i, (co, n) in enumerate(zip(ch, nb)):
+            stages.append(nn.Sequential(*[ResBlock3D(cin if k == 0 else co, co, **nk, stride=2 if i and k == 0 else 1)
+                                          for k in range(n)]))
+            cin = co
+        self.stages = nn.ModuleList(stages)
+        self.se = nn.ModuleList([SE3D(k, int(m["se_reduction"]), m["act"]) if m["se_3d"] else nn.Identity()
+                                 for k in (ch[0], ch[0], ch[1], ch[2])])
+        extra = 3 if m["coord_maps"] else 0
+        self.fuse = nn.ModuleList([ConvNormAct(c + extra, c, 3, 1, **nk) for _ in range(4)])
+        self.dec = nn.ModuleList([ConvNormAct(c, c, 3, 1, **nk) for _ in range(3)])        # 12³, 24³, 48³
+        self.cls, self.radius, self.offset = nn.Conv3d(c, 1, 1), nn.Conv3d(c, 1, 1), nn.Conv3d(c, 3, 1)
+        self.fpn = PyramidFPN(ch, c, self.up_mode)
+        self.fusion = SACFusion(ch[3], tuple(m["dilations"])) if m["dilated_fusion"] else None
+        nn.init.normal_(self.cls.weight, std=0.01)
+        nn.init.constant_(self.cls.bias, float(m["cls_bias_init"]))
+        self.r_min = float(m["r_min_mm"])
+
+    def _head(self, f) -> dict:
+        logits = self.cls(f)
+        return {"stride": 2, "logits": logits, "prob": torch.sigmoid(logits),
+                "radius": F.softplus(self.radius(f)) + self.r_min, "offset": self.offset(f)}
+
+    def forward(self, x):
+        if x.dim() != 5 or x.shape[1] != self.in_ch:
+            raise ValueError(f"cần đầu vào [B, {self.in_ch}, D, H, W], nhận {tuple(x.shape)}")
+        coords = x[:, 1:4] if self.in_ch == 4 else None
+        h = self.se[0](self.pool(self.stem(x[:, :1])))
+        feats = []
+        for i, stage in enumerate(self.stages):
+            h = stage(h)
+            if i < 3:
+                h = self.se[i + 1](h)
+            elif self.fusion is not None:
+                h = self.fusion(h)
+            feats.append(h)
+        p = self.fpn(feats)
+        for i in range(4):
+            if coords is not None:
+                k = 2 ** (i + 1)
+                p[i] = torch.cat([p[i], F.avg_pool3d(coords, kernel_size=k, stride=k).to(p[i].dtype)], dim=1)
+            p[i] = self.fuse[i](p[i])
+        d = self.dec[0](upsample2(p[3], self.up_mode) + p[2])
+        d = self.dec[1](upsample2(d, self.up_mode) + p[1])
+        d = self.dec[2](upsample2(d, self.up_mode))
+        return {"levels": [self._head(p[0]), self._head(d)]}
+
+
+def build_model(cfg: dict) -> nn.Module:
     if cfg["model"].get("name", "scpm_net") != "scpm_net":
         raise ValueError(f"model.name không hỗ trợ: {cfg['model'].get('name')}")
-    return SCPMNet(cfg)
+    return CPMNet(cfg) if model_arch(cfg) == "cpmnet" else SCPMNet(cfg)
 
 
 def count_parameters(model: nn.Module) -> int:
@@ -208,9 +321,11 @@ def count_parameters(model: nn.Module) -> int:
 
 
 class DetExportWrapper(nn.Module):
-    """Trả bộ phẳng `(prob_s4, radius_s4, offset_s4[, prob_s2, radius_s2, offset_s2])` cho ONNX (trục batch động)."""
+    """Trả bộ phẳng `(prob_s4, radius_s4, offset_s4[, prob_s2, radius_s2, offset_s2])` cho ONNX (trục batch động).
 
-    def __init__(self, model: SCPMNet):
+    Hai mức cùng bước lưới (`cpmnet`) → tên `*_s2`, `*_s2b` (`det_config.level_tags`)."""
+
+    def __init__(self, model: nn.Module):
         super().__init__()
         self.inner = model
 
@@ -222,7 +337,7 @@ class DetExportWrapper(nn.Module):
 
 
 def output_names(cfg: dict) -> list[str]:
-    return [f"{k}_s{s}" for s in level_strides(cfg) for k in ("prob", "radius", "offset")]
+    return [f"{k}_{t}" for t in level_tags(cfg) for k in ("prob", "radius", "offset")]
 
 
 def prior_prob(bias: float) -> float:

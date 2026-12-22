@@ -15,6 +15,9 @@ from src.utils import load_config
 NORMS = ("groupnorm", "batchnorm", "instancenorm")
 ACTS = ("silu", "relu")
 UPSAMPLES = ("transpose", "trilinear")
+ARCHS = ("unet", "cpmnet")              # khóa TÙY CHỌN model.arch (Phase 19B); vắng mặt = "unet" (D0..D3)
+CPMNET_UPSAMPLES = ("nearest", "trilinear")
+CPMNET_POOLS = 4                        # 96³ → 48³ → 24³ → 12³ → 6³ (mã chính thức HiLab-git/SCPM-Net, SPECS §19B.1)
 CLS_MODES = ("focal", "refocal")
 RADIUS_MODES = ("mm", "normalized")
 OPTIMIZERS = ("sgd", "adamw")
@@ -56,15 +59,26 @@ def validate_det_config(cfg: dict) -> dict:
     ch = list(m["channels"])
     if len(ch) != 4 or any(int(c) <= 0 for c in ch):
         raise ValueError(f"model.channels cần 4 số dương [C1, C2, C3, C4], nhận {ch}")
-    if m["norm"] not in NORMS or m["act"] not in ACTS or m["upsample"] not in UPSAMPLES:
+    cpm = model_arch(cfg) == "cpmnet"
+    if m["norm"] not in NORMS or m["act"] not in ACTS or m["upsample"] not in (CPMNET_UPSAMPLES if cpm else UPSAMPLES):
         raise ValueError(f"model.norm/act/upsample không hợp lệ: {m['norm']}, {m['act']}, {m['upsample']}")
     if m["norm"] == "groupnorm" and any(int(c) % int(m["gn_groups"]) for c in ch):
         raise ValueError(f"mọi kênh {ch} phải chia hết cho gn_groups={m['gn_groups']}")
+    if cpm:
+        fc = int(m.get("fpn_channels", 0))
+        if fc <= 0 or (m["norm"] == "groupnorm" and fc % int(m["gn_groups"])):
+            raise ValueError(f"model.fpn_channels cần số dương chia hết gn_groups (arch cpmnet), nhận {fc}")
+        if not bool(m["two_level_head"]):
+            raise ValueError("arch cpmnet luôn có 2 đầu ra 48³ (two_level_head: true)")
+        stage_blocks(m)
+    elif isinstance(m["blocks_per_stage"], (list, tuple)):
+        raise ValueError("model.blocks_per_stage dạng danh sách chỉ dùng với arch cpmnet")
     if float(m["r_min_mm"]) <= 0:
         raise ValueError("model.r_min_mm phải > 0 (Z1: bán kính dương chặt)")
     ps = int(d["patch_size"])
-    if ps % (2 ** ENCODER_POOLS) or ps < 2 ** (ENCODER_POOLS + 1):
-        raise ValueError(f"data.patch_size {ps} phải chia hết cho {2 ** ENCODER_POOLS}")
+    pools = CPMNET_POOLS if cpm else ENCODER_POOLS
+    if ps % (2 ** pools) or ps < 2 ** (pools + 1):
+        raise ValueError(f"data.patch_size {ps} phải chia hết cho {2 ** pools}")
     if d["norm_mode"] not in NORM_MODES:
         raise ValueError(f"data.norm_mode phải thuộc {NORM_MODES} (Z3), nhận {d['norm_mode']!r}")
     hw = list(d["hu_window"])
@@ -121,9 +135,39 @@ def in_channels(cfg: dict) -> int:
     return 4 if bool(cfg["model"]["coord_maps"]) else 1
 
 
+def model_arch(cfg: dict) -> str:
+    """`model.arch` tùy chọn: `"unet"` (mặc định, D0..D3) | `"cpmnet"` (kiến trúc theo mã chính thức, Phase 19B)."""
+    arch = str(cfg["model"].get("arch", "unet"))
+    if arch not in ARCHS:
+        raise ValueError(f"model.arch phải thuộc {ARCHS}, nhận {arch!r}")
+    return arch
+
+
+def stage_blocks(model_cfg: dict) -> list[int]:
+    """Số khối dư của 4 tầng: số nguyên dùng chung hoặc danh sách 4 số (`[2, 2, 3, 3]` ở mã chính thức)."""
+    b = model_cfg["blocks_per_stage"]
+    out = [int(v) for v in b] if isinstance(b, (list, tuple)) else [int(b)] * 4
+    if len(out) != 4 or any(v <= 0 for v in out):
+        raise ValueError(f"model.blocks_per_stage cần 1 hoặc 4 số dương, nhận {b!r}")
+    return out
+
+
 def level_strides(cfg: dict) -> list[int]:
-    """Bước lưới các mức đầu ra: `[4]` hoặc `[4, 2]` khi `two_level_head: true`."""
+    """Bước lưới các mức đầu ra: `[4]`, `[4, 2]` khi `two_level_head: true`; arch `cpmnet` → `[2, 2]` (cả hai ở 48³)."""
+    if model_arch(cfg) == "cpmnet":
+        return [2, 2]
     return [4, 2] if bool(cfg["model"]["two_level_head"]) else [4]
+
+
+def level_tags(cfg: dict) -> list[str]:
+    """Hậu tố tên đầu ra từng mức, không trùng nhau: `[s4, s2]`; hai mức cùng bước lưới → `[s2, s2b]`."""
+    tags: list[str] = []
+    for s in level_strides(cfg):
+        t = f"s{s}"
+        while t in tags:
+            t += "b"
+        tags.append(t)
+    return tags
 
 
 # Cờ tắt của train_det → khóa config (thứ tự cố định để tên run tất định)

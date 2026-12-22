@@ -427,12 +427,13 @@ def test_notebook_14_det_run_queue_contract():
     cell1, rest = codes[0], "\n".join(codes[1:])
     assert re.search(r"^DET_RUN_QUEUE = None\b", cell1, re.M) and "DET_RUN_QUEUE" in cell1_vars(cell1)
     samples = _queue_samples(cell1)
-    assert len(samples) == 2, "cần 2 khối mẫu: LUNA16 D1 → D2 → D3 và LIDC D2 / D3"
-    luna, lidc = samples
+    assert len(samples) == 3, "cần 3 khối mẫu: LUNA16 D1 → D2 → D3, LIDC D2 / D3 và LUNA16 D4 (Phase 19B)"
+    luna, lidc, official = samples
+    assert [Path(j["config"]).stem for j in official] == ["scpm_official"] and official[0]["dataset"] == "luna16"
     assert [Path(j["config"]).stem for j in luna] == ["scpm_se_coord_refocal", "scpm_full_sioupp", "scpm_full_aug3d_cos"]
     assert [Path(j["config"]).stem for j in lidc] == ["scpm_full_sioupp", "scpm_full_aug3d_cos"]
     assert {j["dataset"] for j in luna} == {"luna16"} and {j["dataset"] for j in lidc} == {"lidc"}
-    for j in luna + lidc:
+    for j in luna + lidc + official:
         assert (ROOT / j["config"]).is_file() and j["version"] == "2.0.0" and set(j) <= set(JOB_KEYS)
         assert job_settings(j, {"export": True})["eval_datasets"] == [j["dataset"], "nsclc"]
     # chép dữ liệu: giữ mẫu cũ rồi mới cộng tập của hàng đợi

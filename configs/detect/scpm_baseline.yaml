@@ -12,10 +12,10 @@ model:
   act: silu                       # [A] silu | relu
   coord_maps: false               # [P] Z5: true → đầu vào 4 kênh (ảnh + 3 kênh tọa độ hộp phổi)
   se_3d: false                    # [P] khối SE-3D cuối mỗi tầng encoder
-  se_reduction: 4                 # [P]
+  se_reduction: 4                 # [A] bài không nêu; mã chính thức không giảm kênh (= 1, dùng ở D4)
   dilated_fusion: false           # [P] Dilated Fusion Block 3 nhánh ở đáy encoder
   dilations: [1, 2, 3]            # [P]
-  two_level_head: false           # [P] CPM-Net1 + CPM-Net2: thêm đầu ra 48³ (stride 2)
+  two_level_head: false           # [A] thêm đầu ra 48³ (stride 2); bản gốc có cả 2 đầu ra ở 48³ (Z13, D4)
   upsample: transpose             # [A] transpose (ConvTranspose3d k=2 s=2) | trilinear (Upsample + Conv3d 3×3×3)
   cls_bias_init: -2.19            # [A] Z1: bias lớp cuối M_C → xác suất ban đầu ≈ 0,1
   r_min_mm: 1.0                   # [F] Z1: r = softplus(r̂) + 1,0 mm (bán kính dương chặt)

@@ -381,12 +381,40 @@ def test_parity_gate_thresholds():
     p[0, 0, 0, 0, 0] += 2e-3
     assert not edb.det_parity_ok(edb.det_parity_stats(ref, [(p, r, o)], [4], 96, 0.05, 0.2))   # ΔM_C > 1e-3
     p, r, o = (a.copy() for a in ref[0])
-    r[1, 0, 2, 2, 2] += 6e-3
+    r[1, 0, 3, 5, 7] += 6e-3
     assert not edb.det_parity_ok(edb.det_parity_stats(ref, [(p, r, o)], [4], 96, 0.05, 0.2))   # ΔM_R > 5e-3 mm
     p, r, o = (a.copy() for a in ref[0])
     o[2, :, 3, 5, 7] += 0.05                                                                      # tâm Top-1 lệch 0,2 mm
     st = edb.det_parity_stats(ref, [(p, r, o)], [4], 96, 0.05, 0.2)
     assert st["topk_match_frac"] < 1.0 and not edb.det_parity_ok(st)
+
+
+def test_parity_radius_only_on_candidate_cells():
+    """`Z14`: ΔM_R ở ô nền (prob < ngưỡng) chỉ được ghi lại; ở ô ứng viên của một trong hai bản thì chặn bundle."""
+    ref = _levels(np.random.default_rng(0))
+
+    def stats(new, base=ref):
+        return edb.det_parity_stats(base, [new], [4], 96, 0.05, 0.2)
+
+    p, r, o = (a.copy() for a in ref[0])
+    r[1, 0, 2, 2, 2] += 6e-3                                              # ô nền (prob ≤ 0,04)
+    st = stats((p, r, o))
+    assert edb.det_parity_ok(st) and st["max_abs_radius_mm"] > 5e-3 and st["max_abs_radius_cand_mm"] == 0.0
+    assert st["n_cand_cells"] == 3 * 6
+    # ô chỉ vượt ngưỡng ở bản ONNX vẫn được xét
+    p0 = ref[0][0].copy()
+    p0[1, 0, 2, 2, 2] = 0.0499
+    p = p0.copy()
+    p[1, 0, 2, 2, 2] = 0.0501
+    st = stats((p, r, o), [(p0, ref[0][1], ref[0][2])])
+    assert st["n_cand_cells"] == 3 * 6 + 1 and st["max_abs_radius_cand_mm"] > 5e-3 and not edb.det_parity_ok(st)
+    # không có ô ứng viên → quay về mọi ô; NaN ở ô nền không được lọt
+    low = [(np.full_like(ref[0][0], 0.01), ref[0][1], ref[0][2])]
+    st = stats((low[0][0].copy(), r, o), low)
+    assert st["n_cand_cells"] == 0 and st["max_abs_radius_cand_mm"] > 5e-3 and not edb.det_parity_ok(st)
+    r = ref[0][1].copy()
+    r[1, 0, 2, 2, 2] = np.nan
+    assert not edb.det_parity_ok(stats((ref[0][0].copy(), r, o)))
 
 
 def test_topk_match_rules():
@@ -650,7 +678,7 @@ def test_train_eval_export_pipeline(toy_detect_data, tmp_path, capsys):
     par = meta["runtime"]["parity"]
     assert meta["task"] == "detect" and meta["patch_size_3d"] == [32, 32, 32] and meta["sw_stride_cpu"] == 64
     assert par["passed"] and par["n_windows"] == 16 and par["max_abs_prob"] <= 1e-3
-    assert par["max_abs_radius_mm"] <= 5e-3 and par["topk_match_frac"] == 1.0 and par["n_nodule_windows"] == 6
+    assert par["max_abs_radius_cand_mm"] <= 5e-3 and par["topk_match_frac"] == 1.0 and par["n_nodule_windows"] == 6
     assert meta["postprocessing"]["default_score_thresh_source"] in (
         "fallback", "val FROC @ 1 FP/scan")
     assert edb.main(["--run-dir", str(run), "--version", "1.0.0", "--out-dir", str(models)]) == 1   # bất biến
@@ -664,9 +692,10 @@ def test_train_eval_export_pipeline(toy_detect_data, tmp_path, capsys):
     assert rc == (0 if res["passed"] else 1) and len(res["center_errors_mm"]) == 2
 
 
-@pytest.mark.parametrize("cfg_name", ["scpm_full_sioupp", "scpm_full_aug3d_cos"])
+@pytest.mark.parametrize("cfg_name", ["scpm_full_sioupp", "scpm_full_aug3d_cos", "scpm_official"])
 def test_parity_two_level_head_coord_maps(cfg_name, toy_detect_data, tmp_path, capsys):
-    """Cổng parity ONNX ↔ PyTorch cho mô hình D2 / D3 (`two_level_head + coord_maps`, 4 kênh vào, 6 đầu ra 24³ + 48³)."""
+    """Cổng parity ONNX ↔ PyTorch cho mô hình D2 / D3 (`two_level_head + coord_maps`, 4 kênh vào, 6 đầu ra 24³ + 48³) và D4 (hai mức cùng
+    bước lưới 2 → tên đầu ra không trùng)."""
     pytest.importorskip("torch")
     pytest.importorskip("onnx")
     pytest.importorskip("onnxruntime")
@@ -694,11 +723,13 @@ def test_parity_two_level_head_coord_maps(cfg_name, toy_detect_data, tmp_path, c
     meta = yaml.safe_load((bdir / "bundle.yaml").read_text(encoding="utf-8"))
     par = meta["runtime"]["parity"]
     assert meta["in_channels"] == 4 and par["passed"] and par["n_windows"] == 16
-    assert par["max_abs_prob"] <= 1e-3 and par["max_abs_radius_mm"] <= 5e-3 and par["topk_match_frac"] == 1.0
+    assert par["max_abs_prob"] <= 1e-3 and par["max_abs_radius_cand_mm"] <= 5e-3 and par["topk_match_frac"] == 1.0
     import onnx
 
     names = [o.name for o in onnx.load(str(bdir / "model.onnx")).graph.output]
-    assert len(names) == 6 and meta["model"]["two_level_head"] is True
+    assert len(set(names)) == 6 and meta["model"]["two_level_head"] is True
+    assert names == [o["name"] for o in meta["interface"]["outputs"]]
+    assert meta["strides"] == ([2, 2] if cfg_name == "scpm_official" else [4, 2])
 
 
 def test_det_queue_is_torch_free_and_bundle_paths(tmp_path):

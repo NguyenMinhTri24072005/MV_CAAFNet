@@ -1,0 +1,6 @@
+# CPM-Net `D5` (Phase 19B, SPECS §19B) — TÙY CHỌN: D4 bỏ L_SIoU++ (dòng "CPM-Net" của Table 3–4 bài báo).
+# Chỉ chạy khi còn unit, để tách riêng đóng góp của L_SIoU++ trên đúng kiến trúc của tác giả.
+# Nhãn: [P] theo bài báo (Luo et al., MedIA 2022), [A] giả định của nhóm, [F] sửa lỗi bài báo.
+base: scpm_official.yaml
+loss:
+  lambda_siou: 0.0                # [P] CPM-Net: λ_s = 0 (§4.3)

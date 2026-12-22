@@ -1,0 +1,28 @@
+# SCPM-Net `D4` (Phase 19B, SPECS §19B) — cấu hình tốt nhất của bài báo (CPM-Net + L_SIoU++, Table 3–4) trên KIẾN TRÚC
+# theo mã chính thức `HiLab-git/SCPM-Net/SCPMNet.py` (`scpmnet18`): encoder tới 6³, FPN 64 kênh, hai đầu ra cùng 48³.
+# Quy tắc nguồn (Z13): chữ và Hình 1 cùng nói → theo bài; bài mơ hồ hoặc chữ/hình mâu thuẫn → theo mã chính thức.
+# Kế thừa D0 (cùng split detect_luna16.json, seed 42, nhãn Top-K, OHEM, đánh giá). Chọn checkpoint chỉ trên `val` (Z12).
+# Nhãn: [P] theo bài báo (Luo et al., MedIA 2022) hoặc mã chính thức của tác giả, [A] giả định của nhóm, [F] sửa lỗi.
+base: scpm_baseline.yaml
+model:
+  arch: cpmnet                    # [P] mã chính thức `scpmnet18` (khóa tùy chọn; vắng mặt = unet của D0..D3)
+  channels: [32, 64, 64, 64]      # [P] 4 tầng dư 48³, 24³, 12³, 6³ (thân 2 lớp Conv 32 kênh ở 96³)
+  fpn_channels: 64                # [P] số kênh FPN và hai nhánh đầu ra
+  blocks_per_stage: [2, 2, 3, 3]  # [P] `SCPMNet(BasicBlock, [2, 2, 3, 3])`
+  norm: groupnorm                 # [A] Z5: mã gốc BatchNorm3d; batch vật lý 4 trên 1 GPU → GroupNorm(8, C)
+  act: relu                       # [P] mã chính thức
+  coord_maps: true                # [P] ghép 3 kênh tọa độ ở 48³, 24³, 12³, 6³ sau FPN (chuẩn hóa theo hộp phổi: [A] Z5)
+  se_3d: true                     # [P] SE sau thân và sau 3 tầng dư đầu
+  se_reduction: 1                 # [P] mã chính thức: hai lớp Linear(C, C), không giảm kênh
+  dilated_fusion: true            # [P] §3.1 + Hình 1: gộp dilation 1, 2, 3 ở đáy encoder (lớp SAC; mã gốc để tắt — Z13)
+  two_level_head: true            # [P] Cls1 (P2 của FPN) + Cls2 (nhánh giải mã cuối), cả hai ở 48³ (R = 2 mm)
+  upsample: nearest               # [P] mã chính thức
+data:
+  num_workers: 6                  # [A] như D1..D3 (không đổi dữ liệu)
+loss:
+  cls_loss_mode: refocal          # [P] Re-Focal Loss (Eq. 16–17): w = 4, t = 0,9
+  radius_mode: normalized         # [P] SmoothL1 trên bán kính chuẩn hóa; chia cho bước lưới R là [A] (bài không nêu)
+  radius_beta: 0.1111111111111111 # [P] β = 1/9 (§3.5)
+  lambda_siou: 2.0                # [P] λ_s = 2 (§3.5); tách miền lồng nhau là [F] Z1 (trùng mã chính thức)
+train:
+  epochs: 170                     # [P] §3.5

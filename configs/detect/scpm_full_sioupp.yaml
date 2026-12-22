@@ -1,10 +1,10 @@
-# SCPM-Net `D2` (Phase 19, SPECS §19.1) — cấu hình đầy đủ của bài báo (Table 3): D1 + đầu dự đoán 2 mức
-# (CPM-Net1 24³ + CPM-Net2 48³) + L_SIoU++ (λ_s = 2,0, bản 3 miền an toàn fp32) + kênh [24, 48, 96, 192].
+# SCPM-Net `D2` (Phase 19, SPECS §19.1) — đủ thành phần của bài báo (Table 3) trên kiến trúc dự án: D1 + đầu ra 2 mức
+# (24³ + 48³; bản đúng kiến trúc tác giả là D4 `scpm_official.yaml`) + L_SIoU++ (λ_s = 2,0, bản 3 miền an toàn fp32) + kênh [24, 48, 96, 192].
 # Kế thừa `scpm_se_coord_refocal.yaml` (D1) → coord_maps, SE-3D, Dilated Fusion, Re-Focal vẫn bật.
 # Nhãn: [P] theo bài báo (Luo et al., MedIA 2022), [A] giả định của nhóm, [F] sửa lỗi bài báo.
 base: scpm_se_coord_refocal.yaml
 model:
   channels: [24, 48, 96, 192]     # [A] SPECS §15.2 bản đầy đủ (chia hết GroupNorm 8); D0/D1 = [16, 32, 64, 128]
-  two_level_head: true            # [P] CPM-Net1 + CPM-Net2: đầu ra stride 4 (24³) và stride 2 (48³)
+  two_level_head: true            # [A] đầu ra stride 4 (24³) và stride 2 (48³); bản gốc có cả 2 ở 48³ (Z13)
 loss:
-  lambda_siou: 2.0                # [A] SPECS §19.1 λ_s = 2,0; công thức L_SIoU++ tách 3 miền + clamp arccos là [F] Z1
+  lambda_siou: 2.0                # [P] λ_s = 2 (§3.5); công thức L_SIoU++ tách 3 miền + clamp arccos là [F] Z1

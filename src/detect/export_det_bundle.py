@@ -9,8 +9,10 @@ Bundle `<out-dir>/caafdet-<train_ds>-<config>/<X.Y.Z>/`:
 - `model.onnx`: `DetExportWrapper` trả `(prob_s4, radius_s4, offset_s4[, prob_s2, …])`, trục batch động, đầu vào
   `x float32 [N, C_in, 96, 96, 96]` (`vol_hu` int16 chuẩn hóa theo `norm_mode`, `C_in = 4` khi `coord_maps`).
 - **Cổng parity** trên `--parity-n` (16) cửa sổ 3D thật lấy từ `--parity-data` (nửa quanh nốt trong `targets.csv`, nửa
-  ngẫu nhiên trong khối): `max|ΔM_C| ≤ 1e-3`, `max|ΔM_R| ≤ 5e-3 mm`, và Top-5 sau Sphere NMS của mỗi cửa sổ trùng 100%
-  (cùng số ứng viên, mỗi tâm PyTorch có tâm ONNX lệch `< 0,1 mm`). Không đạt → xóa thư mục tạm, không ghi bundle, mã 1.
+  ngẫu nhiên trong khối): `max|ΔM_C| ≤ 1e-3` trên mọi ô, `max|ΔM_R| ≤ 5e-3 mm` trên các ô có thể thành ứng viên
+  (`M_C ≥ eval.score_thresh` ở PyTorch hoặc ONNX — `Z14`; mức lệch trên mọi ô vẫn ghi ở `max_abs_radius_mm`), và Top-5
+  sau Sphere NMS của mỗi cửa sổ trùng 100% (cùng số ứng viên, mỗi tâm PyTorch có tâm ONNX lệch `< 0,1 mm`). Không đạt →
+  xóa thư mục tạm, không ghi bundle, mã 1.
 - `bundle.yaml`: `task: detect`, `interface_version: 1`, `preproc_version: 2` (`storage_dtype: int16`, `norm_mode`), `in_channels`, `patch_size_3d`,
   `sw_stride_cpu`, `nms_siou_thresh`, `default_score_thresh` (ngưỡng điểm đạt `1 FP/scan` trên `val` nếu đã chạy
   `eval_det`, ngược lại `0,5` [A]); `SHA256SUMS` + mã băm bundle như §11.1; in dòng `registry_detect.yaml` mẫu.
@@ -37,14 +39,14 @@ import yaml
 from src.detect import froc
 from src.detect.coords_3d import (HU_WINDOW, LUNG_BOX_VERSION, PAD_HU_I16, PREPROC_VERSION, coord_maps, extract_window,
                                   load_scan_npz, normalize_volume)
-from src.detect.det_config import in_channels, level_strides
+from src.detect.det_config import in_channels, level_strides, level_tags, model_arch
 from src.export_bundle import ID_RE, SEMVER_RE, config_stem, sha256_file, write_sha256sums
 from src.utils import REPO_ROOT, RESOLVED_CONFIG_NAME, load_config
 
 TASK = "detect"
 INTERFACE_VERSION = 1
 PARITY_MAX_PROB = 1e-3
-PARITY_MAX_RADIUS_MM = 5e-3
+PARITY_MAX_RADIUS_MM = 5e-3      # chỉ xét ô ứng viên (Z14)
 PARITY_TOPK = 5
 PARITY_CENTER_TOL_MM = 0.1
 DEFAULT_SW_STRIDE_CPU = 64        # [A] Z7
@@ -144,24 +146,35 @@ def topk_match(a: np.ndarray, b: np.ndarray, tol_mm: float = PARITY_CENTER_TOL_M
 
 def det_parity_stats(ref, new, strides, patch: int, score_thresh: float, nms_siou: float,
                      nms_min_dist: float = 3.0) -> dict[str, Any]:
-    """So sánh đầu ra PyTorch (`ref`) và ONNX (`new`) — list theo mức các bộ `(prob, radius, offset)`."""
+    """So sánh đầu ra PyTorch (`ref`) và ONNX (`new`) — list theo mức các bộ `(prob, radius, offset)`.
+
+    Bán kính có hai số đo (`Z14`): `max_abs_radius_mm` trên mọi ô (chỉ ghi lại) và `max_abs_radius_cand_mm` trên ô có
+    `prob ≥ score_thresh` ở ít nhất một bản (dùng cho cổng — ô dưới ngưỡng bị `decode_window` loại nên bán kính ở đó
+    không vào kết quả nào). Không có ô ứng viên nào → `max_abs_radius_cand_mm` lấy mức lệch trên mọi ô."""
     d_prob = max(float(np.max(np.abs(np.asarray(r[0], np.float64) - np.asarray(n[0], np.float64))))
                  for r, n in zip(ref, new))
     d_rad = max(float(np.max(np.abs(np.asarray(r[1], np.float64) - np.asarray(n[1], np.float64))))
                 for r, n in zip(ref, new))
+    cand = []
+    for r, n in zip(ref, new):
+        m = (np.asarray(r[0]) >= score_thresh) | (np.asarray(n[0]) >= score_thresh)
+        cand.append(np.abs(np.asarray(r[1], np.float64)[m] - np.asarray(n[1], np.float64)[m]))
+    cand = np.concatenate(cand)
+    d_rad_cand = float(cand.max()) if cand.size else d_rad
     d_off = max(float(np.max(np.abs(np.asarray(r[2], np.float64) - np.asarray(n[2], np.float64))))
                 for r, n in zip(ref, new))
     nb = int(np.shape(ref[0][0])[0])
     match = [topk_match(window_topk(ref, b, strides, patch, score_thresh, nms_siou, nms_min_dist),
                         window_topk(new, b, strides, patch, score_thresh, nms_siou, nms_min_dist)) for b in range(nb)]
-    return {"n_windows": nb, "max_abs_prob": d_prob, "max_abs_radius_mm": d_rad, "max_abs_offset": d_off,
+    return {"n_windows": nb, "max_abs_prob": d_prob, "max_abs_radius_mm": d_rad,
+            "max_abs_radius_cand_mm": d_rad_cand, "n_cand_cells": int(cand.size), "max_abs_offset": d_off,
             "topk": PARITY_TOPK, "topk_match_frac": float(np.mean(match)) if match else float("nan"),
             "score_thresh": float(score_thresh)}
 
 
 def det_parity_ok(stats: dict[str, Any]) -> bool:
-    return (stats["max_abs_prob"] <= PARITY_MAX_PROB and stats["max_abs_radius_mm"] <= PARITY_MAX_RADIUS_MM
-            and stats["topk_match_frac"] == 1.0)
+    return bool(stats["max_abs_prob"] <= PARITY_MAX_PROB and stats["max_abs_radius_cand_mm"] <= PARITY_MAX_RADIUS_MM
+                and np.isfinite(stats["max_abs_radius_mm"]) and stats["topk_match_frac"] == 1.0)
 
 
 def operating_threshold(froc_csv: str | Path | None, fps_target: float = OPERATING_FPS,
@@ -202,11 +215,11 @@ def build_det_bundle_meta(*, bundle_id: str, version: str, run_dir: Path, ckpt: 
     P = int(cfg["data"]["patch_size"])
     strides = level_strides(cfg)
     outputs = []
-    for R in strides:
+    for R, tag in zip(strides, level_tags(cfg)):
         G = P // R
-        outputs += [{"name": f"prob_s{R}", "dtype": "float32", "shape": ["N", 1, G, G, G], "description": "M_C sau sigmoid"},
-                    {"name": f"radius_s{R}", "dtype": "float32", "shape": ["N", 1, G, G, G], "description": "M_R (mm)"},
-                    {"name": f"offset_s{R}", "dtype": "float32", "shape": ["N", 3, G, G, G],
+        outputs += [{"name": f"prob_{tag}", "dtype": "float32", "shape": ["N", 1, G, G, G], "description": "M_C sau sigmoid"},
+                    {"name": f"radius_{tag}", "dtype": "float32", "shape": ["N", 1, G, G, G], "description": "M_R (mm)"},
+                    {"name": f"offset_{tag}", "dtype": "float32", "shape": ["N", 3, G, G, G],
                      "description": f"M_O (đơn vị lưới, tâm = ws + (i + 0,5 + Δ)·{R})"}]
     ev = cfg["eval"]
     norm_mode = str(cfg["data"]["norm_mode"])
@@ -217,7 +230,7 @@ def build_det_bundle_meta(*, bundle_id: str, version: str, run_dir: Path, ckpt: 
         "id": bundle_id, "version": version, "task": TASK,
         "created": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "git_commit": git_commit, "source_run": source_run, "ckpt": ckpt, "train_dataset": cfg.get("dataset"),
-        "model": {"name": cfg["model"]["name"], "channels": list(cfg["model"]["channels"]),
+        "model": {"name": cfg["model"]["name"], "arch": model_arch(cfg), "channels": list(cfg["model"]["channels"]),
                   "coord_maps": bool(cfg["model"]["coord_maps"]), "se_3d": bool(cfg["model"]["se_3d"]),
                   "dilated_fusion": bool(cfg["model"]["dilated_fusion"]),
                   "two_level_head": bool(cfg["model"]["two_level_head"]), "seed": int(cfg["seed"])},
@@ -363,7 +376,7 @@ def export_det_bundle(run_dir: str | Path, version: str, ckpt: str = "best", bun
         stats["passed"] = det_parity_ok(stats)
         print(f"[parity] {stats}")
         if not stats["passed"]:
-            raise RuntimeError(f"parity KHÔNG đạt (max|ΔM_C| ≤ {PARITY_MAX_PROB}, max|ΔM_R| ≤ {PARITY_MAX_RADIUS_MM} mm, "
+            raise RuntimeError(f"parity KHÔNG đạt (max|ΔM_C| ≤ {PARITY_MAX_PROB}, max|ΔM_R| ở ô ứng viên ≤ {PARITY_MAX_RADIUS_MM} mm, "
                                f"Top-{PARITY_TOPK} trùng 100%): {stats}")
         latency = measure_latency(sess, x, names)
         torch.save({k: v.detach().cpu() for k, v in state["model"].items()}, tmp / "weights.pt")

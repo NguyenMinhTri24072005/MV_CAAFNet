@@ -273,7 +273,7 @@ class DetectionDataset:
         ignore_all = np.concatenate([touch.reshape(-1, 4), ig_rel.reshape(-1, 4)])
         item: dict[str, Any] = {"image": x.astype(np.float32), "scan_id": scan_id, "start": start,
                                 "n_nodules": np.int64(len(pos))}
-        for R in self.strides:
+        for R in dict.fromkeys(self.strides):       # arch cpmnet có 2 mức cùng bước lưới → dùng chung 1 bộ nhãn
             t = assign_targets((P // R,) * 3, R, pos, ignore_all, **self.label_kw)
             item[f"label_s{R}"] = t["label"]
             item[f"offset_s{R}"] = t["offset"]

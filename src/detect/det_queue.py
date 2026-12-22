@@ -8,7 +8,7 @@ biến của cell tham số (`job_settings`). Với từng job notebook:
    `saved_epoch < epochs` → thêm `--resume`), `skip_done` (`saved_epoch ≥ epochs` → in `[skip train]`, sang đánh giá);
 3. `eval_det` cho từng tập trong `eval_datasets` trừ tập đã có đủ `results.json` mới hơn checkpoint (`eval_is_fresh`);
 4. `export_det_bundle` nếu `export` và bundle chưa có `SHA256SUMS` mới hơn checkpoint (`bundle_is_fresh`).
-`runs_summary` gom mọi run trong `OUT_DIR` thành bảng so sánh D0..D3 (luna16 / lidc).
+`runs_summary` gom mọi run trong `OUT_DIR` thành bảng so sánh D0..D5 (luna16 / lidc).
 
 `saved_epoch` đọc `epoch` của `last.pt` (0-based → số epoch đã xong = `epoch + 1`; `torch` import lười), nếu không đọc
 được thì lấy dòng cuối hợp lệ của `train_log.csv` (dòng log ghi ngay trước `last.pt` nên có thể hơn 1 epoch khi phiên
@@ -27,7 +27,8 @@ from src.detect.export_det_bundle import default_bundle_id
 
 STATES = ("fresh", "resume", "skip_done")
 # Nhãn chuỗi tối ưu theo tên config (SPECS §19.1)
-D_LABELS = {"scpm_baseline": "D0", "scpm_se_coord_refocal": "D1", "scpm_full_sioupp": "D2", "scpm_full_aug3d_cos": "D3"}
+D_LABELS = {"scpm_baseline": "D0", "scpm_se_coord_refocal": "D1", "scpm_full_sioupp": "D2", "scpm_full_aug3d_cos": "D3",
+            "scpm_official": "D4", "cpm_official": "D5"}           # Phase 19B, SPECS §19B
 JOB_KEYS = ("config", "dataset", "version", "epochs", "run_name", "extra_set", "eval_datasets", "export", "bundle_id",
             "eval_ckpt", "export_ckpt", "batch_size", "grad_accum", "lr", "amp", "seed")
 

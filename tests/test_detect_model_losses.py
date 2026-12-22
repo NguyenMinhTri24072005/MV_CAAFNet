@@ -683,3 +683,112 @@ def test_d_configs_full_size_forward(label):
     assert {int(c.out_channels) for c in convs} >= set(cfg["model"]["channels"])
     base_params = count_parameters(build_model(load_det_config(BASELINE)))
     assert count_parameters(model) > base_params
+
+
+# ---------------------------------------------------------------------------
+# D4 / D5 — kiến trúc theo mã chính thức (Phase 19B, SPECS §19B)
+# ---------------------------------------------------------------------------
+D4 = CFG_DIR / "scpm_official.yaml"
+D5 = CFG_DIR / "cpm_official.yaml"
+OFFICIAL_PARAMS = 3_140_517             # scpmnet18() của HiLab-git/SCPM-Net
+
+
+def _small_d4(patch=32, **model):
+    cfg = load_det_config(D4)
+    cfg["model"].update({"channels": [8, 16, 16, 16], "fpn_channels": 16, "blocks_per_stage": 1, **model})
+    cfg["data"]["patch_size"] = patch
+    return validate_det_config(cfg)
+
+
+def test_d4_d5_config_values():
+    from src.detect.det_config import level_strides, level_tags, stage_blocks
+
+    cfg, base, d5 = load_det_config(D4), load_det_config(BASELINE), load_det_config(D5)
+    m, lo = cfg["model"], cfg["loss"]
+    assert m["arch"] == "cpmnet" and "arch" not in base["model"]            # khóa tùy chọn, D0..D3 không đổi
+    assert m["channels"] == [32, 64, 64, 64] and stage_blocks(m) == [2, 2, 3, 3] and m["se_reduction"] == 1
+    assert m["coord_maps"] and m["se_3d"] and m["dilated_fusion"]
+    assert (lo["cls_loss_mode"], lo["radius_mode"], lo["lambda_siou"]) == ("refocal", "normalized", 2.0)
+    assert lo["radius_beta"] == pytest.approx(1 / 9) and cfg["train"]["epochs"] == 170
+    assert {**cfg["train"], "epochs": 160} == base["train"]                 # cùng lịch, batch, optimizer
+    for sec in ("labels", "eval"):
+        assert cfg[sec] == base[sec]
+    assert level_strides(cfg) == [2, 2] and level_tags(cfg) == ["s2", "s2b"]
+    assert level_tags(load_det_config(D2)) == ["s4", "s2"]
+    assert d5["loss"]["lambda_siou"] == 0.0 and {**d5["loss"], "lambda_siou": 2.0} == lo and d5["model"] == m
+    for path in (D4, D5):
+        body = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.startswith("  ") and ":" in ln]
+        assert body and all(re.search(r"# \[[PAF]\]", ln) for ln in body)
+
+
+@pytest.mark.parametrize("items", [["model.arch=resnet"], ["model.fpn_channels=12"], ["model.two_level_head=false"],
+                                   ["model.blocks_per_stage=[2,2,3]"], ["model.upsample=transpose"],
+                                   ["data.patch_size=88"]])
+def test_d4_invalid_config_rejected(items):
+    with pytest.raises(ValueError):
+        load_det_config(D4, items)
+
+
+def test_blocks_list_rejected_for_unet():
+    with pytest.raises(ValueError):
+        load_det_config(BASELINE, ["model.blocks_per_stage=[2,2,3,3]"])
+
+
+def test_d4_param_count_matches_official_code():
+    torch = pytest.importorskip("torch")
+    from src.detect.model import build_model, count_parameters
+
+    cfg = load_det_config(D4)
+    with torch.device("meta"):
+        full = count_parameters(build_model(cfg))
+        cfg["model"].update(norm="batchnorm", dilated_fusion=False)
+        assert count_parameters(build_model(cfg)) == OFFICIAL_PARAMS
+    assert full == OFFICIAL_PARAMS + 3 * (64 * 64 * 27 + 64) + 3            # khối SAC: 3 Conv3d 3³ + 3 trọng số
+
+
+def test_d4_full_size_forward_both_heads_48():
+    torch = pytest.importorskip("torch")
+    from src.detect.model import DetExportWrapper, build_model, output_names
+
+    cfg = load_det_config(D4)
+    model = build_model(cfg).eval()
+    with torch.no_grad():
+        out = model(torch.rand(1, 4, 96, 96, 96))
+    assert [lv["prob"].shape[-3:] for lv in out["levels"]] == [(48, 48, 48)] * 2
+    assert all(torch.isfinite(lv["offset"]).all() and (lv["radius"] >= 1.0).all() for lv in out["levels"])
+    assert abs(float(out["levels"][1]["prob"].mean()) - 0.1) < 0.03         # bias −2,19
+    assert output_names(cfg) == ["prob_s2", "radius_s2", "offset_s2", "prob_s2b", "radius_s2b", "offset_s2b"]
+    assert DetExportWrapper(model) is not None
+
+
+def test_d4_loss_every_parameter_gets_gradient(toy_data):
+    """Hai mức cùng bước lưới dùng chung nhãn `*_s2`; mọi tham số (kể cả trọng số SAC, đầu ra chung) nhận gradient."""
+    torch = pytest.importorskip("torch")
+    from torch.utils.data import default_collate
+
+    from src.detect.model import build_model
+
+    cfg = _small_d4()
+    ds = DetectionDataset(toy_data[0], ["s1", "s2"], cfg, pos_fraction=1.0)
+    batch = default_collate([ds[0], ds[1]])
+    assert "label_s4" not in batch and batch["label_s2"].shape[-1] == 16
+    model = build_model(cfg)
+    total, parts = L.DetectionLoss(cfg)(model(batch["image"]), batch)
+    assert torch.isfinite(total) and parts["n_pos"] == 7 * 2 * int(batch["n_nodules"].sum()) and parts["siou"] > 0
+    total.backward()
+    bad = [n for n, p in model.named_parameters() if p.grad is None or not torch.isfinite(p.grad).all()]
+    assert not bad, bad
+
+
+def test_d4_overfit_one_sphere():
+    torch = pytest.importorskip("torch")
+    from src.detect.model import build_model
+    from src.detect.train_det import overfit_batch
+
+    torch.manual_seed(0)
+    cfg = _small_d4(coord_maps=False)
+    batch = _two_sphere_batch(torch, cfg, [(13.3, 15.6, 18.2, 4.0)])
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    res = overfit_batch(build_model(cfg).to(dev), batch, L.DetectionLoss(cfg), cfg, 150, dev, lr=3e-3,
+                        log=lambda *_: None)
+    assert res["passed"], res
