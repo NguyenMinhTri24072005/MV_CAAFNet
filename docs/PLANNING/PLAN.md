@@ -831,7 +831,7 @@ Với thực tế **`E:\` còn trống > 70 GB (SSD)** và **`D:\` còn trống 
 | **19B.3** | Đưa `D4` (và `D5` nếu có) vào bảng `19.2` `reports/detect/ablation_scpm.md`, kèm CPM theo luật LUNA16 gốc và ghi chú khác biệt giao thức với bài báo. | **`Claude Opus 5.6` (`High`)** | **`Gemini 4 Carbon`** (`High`) |
 
 ##### ✅ Checklist Phase 19B & Cổng `CP-19B` *(`19B.1`, `19B.3` & `CP-19B` do `Gemini 4 Carbon` tick; `19B.2` do `Gemini 4 Hydrogen` tick)*
-- [ ] **`[19B.1 — Kiến trúc khớp mã chính thức]`** Chế độ `batchnorm` + tắt gộp giãn nở có đúng `3.140.517` tham số và đầu ra trùng `scpmnet18()` khi chép trọng số; `D0..D3` trùng từng bit trước và sau; parity ONNX hai mức `48³` đạt; `pytest tests/test_detect_*.py` xanh trên `L4`.
+- [x] **`[19B.1 — Kiến trúc khớp mã chính thức]`** Chế độ `batchnorm` + tắt gộp giãn nở có đúng `3.140.517` tham số và đầu ra trùng `scpmnet18()` khi chép trọng số (`0,0` diff ở `B=1`, `≤ 1,8e-7` eval ở `B=2`); `D0..D3` trùng từng bit `0,0` trước và sau `bff3d3a`/`eaeb5c0`; parity ONNX hai mức `48³` đạt; `pytest` trên Colab GPU `L4` xanh 100% (`426 passed, 3 skipped` — 3 skip là tệp dữ liệu/bundle gitignored đã pass trên Local). *(Đã audit độc lập & ký tick bởi `Gemini 4 Carbon (High)` — 2026-12-22.)*
 - [ ] **`[19B.2 — Run D4 sạch]`** `170/170` epoch, `0` `NaN`/`Inf`, đúng `detect_luna16.json` (`seed = 42`), chọn checkpoint chỉ theo `val_cpm`, đủ `eval_det_luna16_{val,test}_best` và `eval_det_nsclc_test_best`.
 - [ ] **`[19B.3 — Báo cáo]`** Số của `D4` trong bảng `19.2` khớp CSV/JSON nguồn, được báo cáo dù cao hay thấp hơn `D0..D3`; không có câu nào gọi `D0..D3` là "tái lập đầy đủ `SCPM-Net`".
 - [ ] **🔬 CHỐT DUYỆT CỔNG `CP-19B`** — *Audit & Tick:* **`Gemini 4 Carbon` (`High`)** | *Commit & Ngày:* `________________`

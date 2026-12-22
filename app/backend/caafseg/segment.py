@@ -10,6 +10,14 @@
    điểm click hoặc gần nó nhất (mm).
 5. Số đo `measure` + xác suất trung bình trong mặt nạ.
 6. Cờ: `touches_patch_border`, `out_of_domain:<lý do>`, `max_half_extent_reached`.
+
+Kiểm soát lan truyền dọc trục z (SPECS §20.5) — **tắt** trừ khi `SegmentOptions` hoặc `bundle.postprocessing` bật, nên
+bundle `v1.0.0` cho kết quả trùng từng bit như trước:
+- `adaptive_extent`: có `radius_mm` thì trần bán trục dọc là `2,0·r̂ + 4,0` mm, không có thì giữ `max_half_extent_mm`.
+- `tracked_propagation`: ở `z0` chỉ giữ thành phần 8-liên thông chứa (hoặc gần nhất) điểm click; sang lát kế chỉ giữ hợp các
+  thành phần chồng lấp mặt nạ lát trước **và** có trọng tâm lệch không quá `centroid_jump_factor · r_ref` (mm). `r_ref` là
+  `radius_mm`, hoặc bán kính tương đương của mặt nạ ở `z0` khi click tay. Lát rỗng sau bước lọc được đếm như lát rỗng.
+  Sau khi định tâm lại, mặt nạ được lọc lại đúng quy tắc này trên xác suất mới.
 """
 from __future__ import annotations
 
@@ -26,6 +34,7 @@ from caafseg.measure import CONNECTIVITY_3D, measure
 from caafseg.preprocess import Preprocessing, make_model_input, patch_window
 
 PredictFn = Callable[[np.ndarray], tuple[np.ndarray, Any]]
+CONNECTIVITY_2D = np.ones((3, 3), dtype=bool)   # 8-liên thông
 
 
 class SegmentError(ValueError):
@@ -40,6 +49,11 @@ class SegmentOptions:
     recenter_iters: int = 1
     threshold: float | None = None          # None = threshold của bundle
     keep_largest_near_click: bool = True    # bước 4 (tắt chỉ để gỡ lỗi)
+    # Kiểm soát lan truyền z (§20.5); None = theo `bundle.postprocessing` (không khai báo → tắt)
+    radius_mm: float | None = None          # r̂ từ Detector; None = click tay
+    tracked_propagation: bool | None = None
+    centroid_jump_factor: float = 0.5       # δ
+    adaptive_extent: bool | None = None
 
 
 @dataclass
@@ -90,15 +104,77 @@ class _Predictor:
         return bool((prob >= self.thr).any())
 
 
-def _propagate(pr: _Predictor, z0: int, cy: int, cx: int, opts: SegmentOptions) -> tuple[list[int], bool]:
+class _Tracker:
+    """Bám thành phần liên thông 2D qua các lát (§20.5 mục 2), làm việc trong khung patch."""
+
+    def __init__(self, pr: _Predictor, click_yx: tuple[int, int], radius_mm: float | None, factor: float):
+        self.pr, self.click, self.radius_mm, self.factor = pr, click_yx, radius_mm, float(factor)
+        self.syx = np.asarray(pr.v.spacing_zyx[1:], dtype=np.float64)
+
+    def _binary(self, prob: np.ndarray, cy: int, cx: int) -> np.ndarray:
+        """Pixel dương nằm trong ảnh (phần patch đệm ngoài biên không được tính)."""
+        out = np.zeros(prob.shape, dtype=bool)
+        _, _, py, px = patch_window(cy, cx, self.pr.prep.patch_size, self.pr.v.shape[1:])
+        out[py, px] = prob[py, px] >= self.pr.thr
+        return out
+
+    def visible(self, prob: np.ndarray, cy: int, cx: int) -> bool:
+        return bool(self._binary(prob, cy, cx).any())
+
+    def _centroid_mm(self, mask: np.ndarray) -> np.ndarray:
+        ys, xs = np.nonzero(mask)
+        return np.array([ys.mean(), xs.mean()]) * self.syx
+
+    def seed(self, prob: np.ndarray, cy: int, cx: int) -> tuple[np.ndarray, float]:
+        """`(M_z0, δ·r_ref mm)`: thành phần chứa điểm click, hoặc gần nó nhất (mm)."""
+        m = self._binary(prob, cy, cx)
+        if not m.any():
+            raise SegmentError("không thấy nốt tại điểm click")
+        lab, n = ndimage.label(m, structure=CONNECTIVITY_2D)
+        if n > 1:
+            idx = np.argwhere(m)
+            half = self.pr.prep.patch_size // 2
+            click = np.array([self.click[0] - cy + half, self.click[1] - cx + half])
+            near = idx[int(np.argmin((((idx - click) * self.syx) ** 2).sum(1)))]
+            m = lab == lab[tuple(near)]
+        r_ref = self.radius_mm if self.radius_mm is not None else math.sqrt(m.sum() * self.syx.prod() / math.pi)
+        return m, self.factor * r_ref
+
+    def step(self, prob: np.ndarray, cy: int, cx: int, prev: np.ndarray, max_shift_mm: float) -> np.ndarray:
+        """Hợp các thành phần của lát kế chồng lấp `prev` và lệch trọng tâm không quá `max_shift_mm`."""
+        m = self._binary(prob, cy, cx)
+        lab, _ = ndimage.label(m, structure=CONNECTIVITY_2D)
+        c_prev = self._centroid_mm(prev)
+        keep = [i for i in np.unique(lab[prev & m])
+                if np.linalg.norm(self._centroid_mm(lab == i) - c_prev) <= max_shift_mm]
+        return np.isin(lab, keep) & m
+
+    def track(self, probs: dict[int, np.ndarray], z0: int, cy: int, cx: int) -> dict[int, np.ndarray]:
+        """Lọc các lát đã có xác suất, đi từ `z0` ra hai phía; lát rỗng giữ nguyên mặt nạ tham chiếu gần nhất."""
+        m0, lim = self.seed(probs[z0], cy, cx)
+        out = {z0: m0}
+        for zs in (sorted(z for z in probs if z > z0), sorted((z for z in probs if z < z0), reverse=True)):
+            prev = m0
+            for z in zs:
+                out[z] = self.step(probs[z], cy, cx, prev, lim)
+                if out[z].any():
+                    prev = out[z]
+        return out
+
+
+def _propagate(pr: _Predictor, z0: int, cy: int, cx: int, opts: SegmentOptions, extent_mm: float | None = None,
+               tracker: _Tracker | None = None) -> tuple[list[int], bool]:
     """Dải lát liên tục quanh `z0` (đã biết `z0` không rỗng). Trả `(zs_không_rỗng_sắp_xếp, chạm_max_extent)`."""
     nz = pr.v.shape[0]
     sz = float(pr.v.spacing_zyx[0])
-    max_k = int(math.floor(float(opts.max_half_extent_mm) / sz + 1e-9)) if opts.max_half_extent_mm else nz
+    extent = opts.max_half_extent_mm if extent_mm is None else extent_mm
+    max_k = int(math.floor(float(extent) / sz + 1e-9)) if extent else nz
+    m0, max_shift = tracker.seed(pr.probs([z0], cy, cx)[0], cy, cx) if tracker else (None, 0.0)
     hit_limit = False
     keep = [z0]
     for step in (+1, -1):
         k, n_empty = 1, 0
+        prev = m0
         while True:
             # khối các lát kế tiếp theo hướng này, trong giới hạn
             cand: list[int] = []
@@ -116,7 +192,13 @@ def _propagate(pr: _Predictor, z0: int, cy: int, cx: int, opts: SegmentOptions) 
             probs = pr.probs(cand, cy, cx)
             stopped = False
             for z, p in zip(cand, probs):
-                if pr.nonempty(p):
+                if tracker is not None and prev is not None:
+                    cur = tracker.step(p, cy, cx, prev, max_shift)
+                    ok = bool(cur.any())
+                    prev = cur if ok else prev
+                else:
+                    ok = pr.nonempty(p)
+                if ok:
                     n_empty = 0
                     keep.append(z)
                 else:
@@ -130,10 +212,15 @@ def _propagate(pr: _Predictor, z0: int, cy: int, cx: int, opts: SegmentOptions) 
     return sorted(keep), hit_limit
 
 
-def _assemble(pr: _Predictor, zs: list[int], cy: int, cx: int) -> tuple[np.ndarray, np.ndarray]:
+def _assemble(pr: _Predictor, zs: list[int], cy: int, cx: int, z0: int | None = None,
+              tracker: _Tracker | None = None) -> tuple[np.ndarray, np.ndarray]:
     probs = pr.probs(zs, cy, cx)
     mask = np.zeros(pr.v.shape, dtype=np.uint8)
     iy, ix, py, px = patch_window(cy, cx, pr.prep.patch_size, pr.v.shape[1:])
+    if tracker is not None and z0 is not None:
+        for z, m in tracker.track(dict(zip(zs, probs)), z0, cy, cx).items():
+            mask[z, iy, ix] = m[py, px]
+        return mask, probs
     for z, p in zip(zs, probs):
         mask[z, iy, ix] = (p[py, px] >= pr.thr).astype(np.uint8)
     return mask, probs
@@ -176,17 +263,41 @@ def domain_flags(volume: Volume, measurements: dict[str, Any], domain: dict[str,
     return flags
 
 
+def _propagation_settings(opts: SegmentOptions, post: dict[str, Any]) -> tuple[bool, bool, float]:
+    """`(bám thành phần?, trần thích ứng?, trần bán trục dọc mm)` sau khi áp mặc định của bundle (§20.5).
+
+    Bundle khai báo cờ trong `postprocessing.propagation` hoặc ngay trong `postprocessing`.
+    """
+    declared = {**post, **(post.get("propagation") or {})}
+
+    def flag(name: str) -> bool:
+        value = getattr(opts, name)
+        return bool(declared.get(name, False) if value is None else value)
+
+    r = opts.radius_mm
+    if r is not None and not (math.isfinite(float(r)) and float(r) > 0):
+        raise SegmentError(f"radius_mm phải hữu hạn và > 0, nhận {r!r}")
+    tracked = flag("tracked_propagation")
+    if tracked and not (math.isfinite(float(opts.centroid_jump_factor)) and float(opts.centroid_jump_factor) > 0):
+        raise SegmentError(f"centroid_jump_factor phải > 0, nhận {opts.centroid_jump_factor!r}")
+    if r is not None and flag("adaptive_extent"):
+        return tracked, True, 2.0 * float(r) + 4.0
+    return tracked, False, opts.max_half_extent_mm
+
+
 def segment(volume: Volume, click_zyx, model, options: SegmentOptions | None = None) -> SegmentResult:
     """`model` = `caafseg.bundle.Bundle` (dùng `bundle.model.predict`, `prep`, `threshold`, `domain`)
     hoặc bộ `(predict_fn, Preprocessing, threshold)` cho test."""
     t0 = time.perf_counter()
     opts = options or SegmentOptions()
+    post: dict[str, Any] = {}
     if isinstance(model, tuple):
         predict, prep, thr = model
         domain, label, max_batch = {}, None, 8
     else:
         predict, prep, thr = model.model.predict, model.prep, model.threshold
         domain, label, max_batch = model.domain, model.label, model.model.max_batch
+        post = getattr(model, "postprocessing", None) or {}
     thr = float(opts.threshold if opts.threshold is not None else thr)
     z0, cy, cx = (int(round(float(v))) for v in click_zyx)
     nz, ny, nx = volume.shape
@@ -194,7 +305,9 @@ def segment(volume: Volume, click_zyx, model, options: SegmentOptions | None = N
         raise SegmentError(f"điểm click {(z0, cy, cx)} nằm ngoài khối {volume.shape}")
     if opts.stop_after_empty < 1:
         raise SegmentError("stop_after_empty phải ≥ 1")
+    tracked, adaptive, extent_mm = _propagation_settings(opts, post)
     pr = _Predictor(volume, predict, prep, thr, max_batch)
+    tracker = _Tracker(pr, (cy, cx), opts.radius_mm, opts.centroid_jump_factor) if tracked else None
     flags: list[str] = []
 
     if opts.z_range is not None:
@@ -209,20 +322,21 @@ def segment(volume: Volume, click_zyx, model, options: SegmentOptions | None = N
     if not pr.nonempty(p0):
         raise SegmentError("không thấy nốt tại điểm click")
     if zs_fixed is None:
-        zs, hit = _propagate(pr, z0, cy, cx, opts)
+        zs, hit = _propagate(pr, z0, cy, cx, opts, extent_mm, tracker)
     else:
         zs, hit = zs_fixed, False
-    mask, probs = _assemble(pr, zs, cy, cx)
+    mask, probs = _assemble(pr, zs, cy, cx, z0, tracker)
     center = (cy, cx)
 
     for _ in range(max(0, int(opts.recenter_iters))):
         ncy, ncx = _inplane_centroid(mask)
         if (ncy, ncx) == center:
             break
-        if not pr.nonempty(pr.probs([z0], ncy, ncx)[0]):
+        p_new = pr.probs([z0], ncy, ncx)[0]
+        if not pr.nonempty(p_new) or (tracker is not None and not tracker.visible(p_new, ncy, ncx)):
             break
         # dải lát đã biết → chạy hết theo lô quanh tâm mới (§11.3 bước 3)
-        new_mask, new_probs = _assemble(pr, zs, ncy, ncx)
+        new_mask, new_probs = _assemble(pr, zs, ncy, ncx, z0, tracker)
         if not new_mask.any():
             break
         mask, probs, center = new_mask, new_probs, (ncy, ncx)
@@ -233,6 +347,12 @@ def segment(volume: Volume, click_zyx, model, options: SegmentOptions | None = N
         raise SegmentError("mặt nạ rỗng sau hậu xử lý")
     if hit:
         flags.append("max_half_extent_reached")
+
+    info: dict[str, Any] = {"threshold": thr, "stop_after_empty": opts.stop_after_empty, "max_half_extent_mm": extent_mm,
+                            "recenter_iters": opts.recenter_iters, "user_z_range": opts.z_range}
+    if tracked or adaptive:
+        info["propagation"] = {"tracked": tracked, "adaptive_extent": adaptive, "radius_mm": opts.radius_mm,
+                               "centroid_jump_factor": opts.centroid_jump_factor if tracked else None}
 
     meas = measure(mask, volume.hu, volume.spacing_zyx)
     # xác suất trung bình trong mặt nạ (chỉ có với mặt nạ AI)
@@ -253,6 +373,4 @@ def segment(volume: Volume, click_zyx, model, options: SegmentOptions | None = N
                          prob_patches=np.asarray(probs, np.float32), measurements=meas, flags=flags,
                          click_zyx=(z0, cy, cx), z_range=meas["z_range"], model=label,
                          seconds=time.perf_counter() - t0, n_patches=pr.n_patches,
-                         info={"threshold": thr, "stop_after_empty": opts.stop_after_empty,
-                               "max_half_extent_mm": opts.max_half_extent_mm,
-                               "recenter_iters": opts.recenter_iters, "user_z_range": opts.z_range})
+                         info=info)

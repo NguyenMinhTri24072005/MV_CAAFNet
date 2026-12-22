@@ -1241,6 +1241,9 @@ Bằng chứng về lưới: với `K = 7` trên 1.186 nốt LUNA16, **52,7%** �
 | P17 | `caafseg.eval.e2e_eval` | `--luna16-dir`, `--nsclc-dir`, `--splits`, `--selected`, `--model-store`, `--detect-model`, `--seg-model`, `--top-k`, `--min-score`, `--n-boot`, `--seed`, `--out-dir` | 12 |
 | P18B | `src.data.make_bcbic` *(Phase 18B — chạy Local, ngoài hợp đồng notebook)* | `--raw-dir`, `--lidc-dir`, `--index-dir`, `--src-interim-dir`, `--out-dir`, `--config`, `--bcbic-config`, `--workers`, `--limit` | 9 |
 | P18B | `tools/report_bcbic.py` *(dự kiến, công cụ hậu kiểm, ngoài hợp đồng notebook)* | `--exp-root`, `--out-dir`, `--ckpt` | 3 |
+| P20 | `src.rgsn.preprocess_25d` *(chạy Local, ngoài hợp đồng notebook)* | `--dataset`, `--raw-dir`, `--lidc-dir`, `--index-dir`, `--splits`, `--out-dir`, `--config`, `--workers`, `--limit` | 9 |
+| P20 | `src.rgsn.pack_25d` *(chạy Local, ngoài hợp đồng notebook)* | `--interim-dir`, `--splits`, `--out-dir`, `--qc-dir`, `--ref-interim-dir`, `--qc-samples`, `--allow-partial` | 7 |
+| P20 | `src.rgsn.eval_internal_click` *(chạy Local bằng `uv run --project app/backend`, ngoài hợp đồng notebook)* | `--luna16-dir`, `--lidc-dir`, `--index-dir`, `--splits-dir`, `--config`, `--model-store`, `--model`, `--out-dir`, `--cache-dir`, `--radius-repeats`, `--seed`, `--n-boot`, `--limit` | 13 |
 
 ---
 
