@@ -1,0 +1,21 @@
+% Thành phần của ứng dụng web
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=5pt]},
+  op/.style={draw,rounded corners=1.5pt,fill=blue!6,minimum height=0.95cm,minimum width=3.1cm,align=center},
+  mo/.style={op,fill=orange!18}, io/.style={op,fill=gray!12}]
+\node[draw,dashed,rounded corners=3pt,minimum width=3.9cm,minimum height=5.0cm] at (0,-1.6) {}; \node at (0,1.2) {Trình duyệt};
+\node[op] (f1) at (0,-1.6) {Khung xem ảnh,\\ công cụ chỉnh sửa};
+\node[op] (f2) at (0,-3.3) {Danh sách gợi ý,\\ bảng số đo};
+\node[op] (f3) at (0,0.1) {Hàm gọi API sinh\\ từ OpenAPI};
+\node[draw,dashed,rounded corners=3pt,minimum width=8.0cm,minimum height=5.0cm] at (8.0,-1.6) {}; \node at (8.0,1.2) {Máy chủ FastAPI (một tiến trình)};
+\node[op] (b1) at (6.1,0.1) {Bộ định tuyến,\\ kiểm tra đầu vào};
+\node[op] (b2) at (6.1,-1.6) {Phiên làm việc\\ trong bộ nhớ};
+\node[op] (b3) at (6.1,-3.3) {Suy luận, mỗi lúc\\ một lượt quét};
+\node[op] (b4) at (9.9,0.1) {Quản lý mô hình,\\ thay nóng};
+\node[mo] (b5) at (9.9,-1.6) {Thư viện \texttt{caafseg}};
+\node[mo] (b6) at (9.9,-3.3) {ONNX Runtime};
+\node[io,minimum width=2.6cm] (s1) at (14.3,0.1) {Danh mục và\\ gói mô hình};
+\draw[<->] (f3.east)--(b1.west) node[midway,above]{HTTP};
+\draw[<->] (f1)--(f3); \draw[<->] (f1)--(f2);
+\draw[->] (b1)--(b2); \draw[->] (b2)--(b3); \draw[->] (b1)--(b4); \draw[->] (b3.east)-- ++(0.35,0) |- (b5.west); \draw[->] (b4)--(b5); \draw[->] (b5)--(b6);
+\draw[->] (s1)--(b4);
+\end{tikzpicture}

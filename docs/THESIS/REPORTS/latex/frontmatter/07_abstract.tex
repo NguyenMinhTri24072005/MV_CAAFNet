@@ -1,0 +1,22 @@
+% !TEX root = ../main.tex
+% Limit: 500 words.
+\tieudephandau{ABSTRACT}
+\begin{english}
+% (1) Clinical context
+Early detection of pulmonary nodules on chest computed tomography (CT) improves the chance of successful lung cancer treatment. However, each scan contains hundreds of slices, and nodules are often small and easily confused with vessels. Readers need support in locating nodules in 3D and measuring their volume.
+
+% (2) Methods
+This project builds a two-stage system. For detection, we reproduce SCPM-Net and develop the D3 detector, which combines a two-level output head, a sphere-based intersection-over-union loss, and 3D data augmentation. For segmentation, we reproduce CAAF-ResUNet and propose RGSN-CAAFNet-2.5D. The proposed network normalizes the in-plane crop by the radius estimated in the detection stage, adds a soft 3D Gaussian prior channel, and stops propagation along the $z$-axis based on connected components.
+
+% (3) Data
+Models are trained and selected on LUNA16 and LIDC-IDRI. They are then evaluated at three levels on LNDb, an external pulmonary nodule dataset (\soen{ln.ca} scans). NSCLC-Radiogenomics (\soen{loc.nsclc.4} cases) serves as an extended test on lung cancer tumors. The main results are computed on nodules marked by all readers, and full-set results are reported alongside.
+
+% (4) Main quantitative results
+On LUNA16 test nodules marked by all four radiologists, D3 reaches a CPM of \enCpmDba\% (full set: \enCpmToan\%). RGSN-CAAFNet-2.5D reaches a nodule-level Dice of \enDiceLuna{} $\pm$ \enDiceLunaStd\% on LUNA16 (three random seeds) and \enDiceLidc\% on LIDC-IDRI, and runs \enNhanhCpu{} times faster than the original model on a CPU. When a physician reviews the top five suggestions, the combined system reaches a 3D Dice of \soen{gh.4.S5.k5.bn}\% on LUNA16, \soen{ght.4.luna16.k5.S5-S1.do} percentage points higher than the baseline system (Holm-adjusted \soen{ght.4.luna16.k5.S5-S1.p}). On LNDb, it reaches \soen{t3.lndb3.top5.S5.dice}\% on the \soen{ln.a3.not} nodules segmented by all three radiologists (missed nodules count as 0). The gain of \soen{t3.lndb3.top5.S5-S1.do} points over the baseline in this small group is not statistically significant (Holm-adjusted \soen{t3.lndb3.top5.S5-S1.p}). On the full LNDb set, the gain of \soen{t3.lndb.top5.S5-S1.do} points is statistically significant (Holm-adjusted \soen{t3.lndb.top5.S5-S1.p}).
+
+% (5) Significance and limitations
+We also build a CPU-based web application for the two-stage workflow, in which a physician reviews suggestions and edits masks. The benefit of the proposed model depends on the radius estimated in the detection stage. The project does not classify nodules as benign or malignant and has not been tested by physicians.
+
+\vspace{6pt}
+\noindent\textbf{Keywords:} \textit{pulmonary nodule, chest CT, 3D detection, medical image segmentation, attention mechanism, external validation.}
+\end{english}

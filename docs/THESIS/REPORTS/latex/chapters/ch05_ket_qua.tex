@@ -1,0 +1,250 @@
+% !TEX root = ../main.tex
+% KHÔNG gõ tay con số vào chương này. Số và bảng do scripts/ sinh vào generated/ và nhúng bằng \nhungbang.
+% Nhịp mỗi mục: câu hỏi -> bảng -> hình -> nhận xét có kiểm định -> tiểu kết.
+\chapter{KẾT QUẢ THỰC NGHIỆM VÀ ĐÁNH GIÁ}\label{ch:ket-qua}
+
+Chương này trả lời năm câu hỏi: bản phục dựng có khớp với công trình gốc không, bộ phát hiện cải tiến đến mức nào, từng thành phần của RGSN-CAAFNet-2.5D đóng góp ra sao, hệ thống ghép nối có tốt hơn hệ thống cơ sở không, và các kết quả đó có giữ được trên dữ liệu ngoại viện không.
+
+\section{Thiết lập đánh giá}\label{sec:thiet-lap}
+
+Các quy tắc sau áp dụng cho mọi thí nghiệm:
+\begin{itemize}
+  \item \textbf{Chọn mô hình.} Cấu hình và điểm lưu chỉ được chọn trên tập kiểm định. CAAF-ResUNet phục dựng là ngoại lệ: dùng trọng số của epoch cuối, vì bài báo gốc không có tập kiểm định riêng.
+  \item \textbf{Nhóm nốt chính.} Trên tập kiểm thử nội bộ, thước đo chính tính trên nốt 4/4, tức nốt được cả bốn bác sĩ đánh dấu. Trên LNDb, thước đo chính của phân đoạn và hệ thống ghép nối tính trên nốt 3/3. Kết quả toàn tập và từng mức đồng thuận nằm trong bảng hoặc ở Phụ lục~\ref{app:bang}.
+  \item \textbf{Đơn vị thống kê.} Kết luận dựa trên chỉ số theo bệnh nhân (Mục~\ref{sec:thong-ke}). Chỉ số theo lát và theo nốt được dùng để đối chiếu với công trình khác và để mô tả.
+  \item \textbf{Khoảng tin cậy.} Bootstrap theo bệnh nhân với 10.000 lần lấy mẫu và hạt giống 2024.
+  \item \textbf{Kiểm định.} Wilcoxon ghép cặp theo bệnh nhân, hiệu chỉnh Holm trong từng nhóm phép so. Cụm từ ``có ý nghĩa thống kê'' chỉ được dùng khi $p^{\text{Holm}}<0{,}05$.
+\end{itemize}
+
+\textbf{Lý do chọn nhóm 4/4.} Bộ phát hiện và LUNA16 được xây dựng trên nốt có ít nhất ba bác sĩ đồng thuận, nên đây là loại tổn thương mà hệ thống được huấn luyện để tìm. Nốt chỉ có một hoặc hai bác sĩ đánh dấu mang nhiều bất định: các bác sĩ không thống nhất đó có phải là nốt hay không, và đường biên chuẩn cũng thay đổi theo người vẽ. Nhóm 4/4 vì vậy cho nhãn đáng tin cậy nhất để so sánh các mô hình. Cách chọn này có hai điểm cần lưu ý khi đọc số liệu. Một là nốt 4/4 thường rõ hơn và dễ xử lý hơn, nên chỉ số trên nhóm này cao hơn trên toàn tập. Hai là nhóm chính được xác định ở giai đoạn tổng hợp báo cáo, sau khi mọi mô hình đã được huấn luyện và chọn xong. Việc chọn mô hình trên tập kiểm định vẫn dùng toàn bộ nốt và không thay đổi. Vì hai lý do này, báo cáo luôn nêu kèm kết quả toàn tập và chỉ ra những chỗ hai nhóm cho kết luận khác nhau.
+
+Ký hiệu của các mô hình được định nghĩa ở Chương~\ref{ch:phuong-phap}: D0 đến D4 là bộ phát hiện, A0 là CAAF-ResUNet 2D ở cấu hình tốt nhất, A1 đến A5 là các cấu hình của RGSN-CAAFNet-2.5D.
+
+\section{Kết quả phục dựng CAAF-ResUNet}\label{sec:kq-caaf}
+
+\subsection{Đối sánh theo các giao thức dữ liệu}
+
+Bảng~\ref{tab:caaf-giao-thuc} so kết quả phục dựng với số công bố dưới hai giao thức chia ngẫu nhiên. Bài báo gốc báo cáo trên toàn tập kiểm thử, nên phần đối chiếu dưới đây dùng cột toàn tập; cột 4/4 cho biết kết quả trên nhóm nốt chính.
+
+\nhungbang{tab_5_1a_caaf_giao_thuc}
+
+\textbf{Chia ngẫu nhiên theo lát} cho kết quả gần số công bố nhất xét trên toàn bộ cấu hình. Trên LUNA16, chênh lệch trung bình của \so{caaf.lech.n} cấu hình có số đối chiếu là \so{caaf.lech.lat.all.tb} điểm, dao động từ \so{caaf.lech.lat.all.min} đến \so{caaf.lech.lat.all.max}. Trên LIDC-IDRI, chênh lệch trung bình của \so{caaf.lech.nlidc} cấu hình là \so{caaf.lech.lidc.all.tb} điểm; nếu chỉ xét nốt 4/4, chênh lệch là \so{caaf.lech.lidc.4.tb} điểm.
+
+\textbf{Giao thức cắt dịch tâm} cho Dice trùng với cấu hình chính của bài báo: CAAF + Hausdorff đạt \so{caaf.hd.bc.all}\%, so với \so{caaf.paper.hd}\% đã công bố. Tuy nhiên, sự trùng khớp này không lặp lại ở các cấu hình khác. Các cấu hình không dùng Hausdorff đạt từ \so{caaf.bc.khac.all.min}\% đến \so{caaf.bc.khac.all.max}\%, cao hơn số công bố tối đa \so{caaf.lech.bc.all.max} điểm. Do đó, chưa thể khẳng định bài báo gốc đã dùng đúng giao thức này.
+
+Hai nhận xét rút ra từ bảng. Thứ nhất, giao thức chuẩn bị dữ liệu ảnh hưởng đến Dice nhiều hơn hẳn kiến trúc. Từ chia theo bệnh nhân sang cắt dịch tâm chia ngẫu nhiên theo mẫu, Dice toàn tập của cùng một cấu hình trên LUNA16 tăng từ \so{caaf.giao.all.min} đến \so{caaf.giao.all.max} điểm; trên nốt 4/4, mức tăng là \so{caaf.giao.4.min} đến \so{caaf.giao.4.max} điểm. Hai con số Dice chỉ so sánh được khi cùng giao thức. Thứ hai, thứ hạng mà bài báo công bố, với Hausdorff là mất mát tốt nhất trên LUNA16, không xuất hiện ở giao thức nào trong thí nghiệm của đề tài.
+
+\subsection{Đường cơ sở chia tách biệt theo bệnh nhân}
+
+Bảng~\ref{tab:caaf-benh-nhan} là đường cơ sở cho các phần sau. Khi mọi lát của một bệnh nhân chỉ thuộc một tập, Dice trên nốt 4/4 nằm trong khoảng \so{caaf.bn.luna16.4.min}--\so{caaf.bn.luna16.4.max}\% trên LUNA16 và \so{caaf.bn.lidc.4.min}--\so{caaf.bn.lidc.4.max}\% trên LIDC-IDRI. Trên toàn tập LIDC-IDRI, vốn gồm cả nốt chỉ có một hoặc hai bác sĩ khoanh, khoảng này giảm còn \so{caaf.bn.lidc.all.min}--\so{caaf.bn.lidc.all.max}\%.
+
+\nhungbang{tab_5_1b_caaf_benh_nhan}
+
+\textbf{Các kiến trúc cho kết quả rất gần nhau.} Trên nốt 4/4 của LUNA16, cấu hình tốt nhất và kém nhất cách nhau \so{caaf.luna16.4.bien} điểm. Khi huấn luyện cùng một cấu hình với ba hạt giống ngẫu nhiên, Dice đã dao động \so{caaf.seed.4.bien} điểm. Vì vậy, thứ tự trong bảng không đủ cơ sở để xếp hạng.
+
+\textbf{Trộn thích nghi so với trộn tĩnh.} Với mất mát Dice trên LUNA16, CAAF \so{cp.4.luna16.dice.huong} PCAM \so{cp.4.luna16.dice.do} điểm theo bệnh nhân (KTC 95\%: \so{cp.4.luna16.dice.ci}), nhưng khác biệt \so{cp.4.luna16.dice.yn} (Holm \so{cp.4.luna16.dice.p}). Ba phép so với mất mát biên trên LUNA16 cũng không đạt mức ý nghĩa. Trên LIDC-IDRI, CAAF \so{cp.4.lidc.dice.huong} PCAM \so{cp.4.lidc.dice.do} điểm và khác biệt \so{cp.4.lidc.dice.yn} (Holm \so{cp.4.lidc.dice.p}); trên toàn tập, độ chênh này chỉ còn \so{cp.all.lidc.dice} điểm (Holm \so{cp.all.lidc.dice.p}). Bảng~\ref{tab:b-caaf-pcam} liệt kê đầy đủ. Như vậy, thí nghiệm không xác nhận được lợi ích của trộn thích nghi như bài báo gốc đã nêu.
+
+\textbf{Mất mát Hausdorff làm mặt nạ nhỏ lại.} Trên nốt 4/4 của LUNA16, CAAF + Hausdorff có tỉ số Pred/GT \so{caaf.luna16.4.caaf_hausdorff.tt}, so với \so{caaf.luna16.4.caaf_dice.tt} của CAAF + Dice, và độ nhạy cũng thấp hơn (\so{caaf.luna16.4.caaf_hausdorff.sens}\% so với \so{caaf.luna16.4.caaf_dice.sens}\%). Theo~\eqref{eq:hd-bidir}, số hạng phạt vùng thừa tiếp tục tác động khi vùng thiếu đã được xử lý gần xong, nên mạng thiên về dự đoán nhỏ hơn thực tế. Ở hai lát đầu của Hình~\ref{fig:sai-khac}, phần thiếu của CAAF + Hausdorff tập trung ở viền nốt. Lát thứ ba cho thấy một lỗi khác: cả hai mô hình bỏ sót nốt thứ hai nằm trong khung.
+
+Hình~\ref{fig:huan-luyen} cho thấy cấu hình SE và CAAF + Dice đạt Dice huấn luyện trên 90\% nhưng dừng quanh 80\% ở tập kiểm định. Khoảng cách này gợi ý rằng giới hạn nằm ở dữ liệu và cách huấn luyện hơn là ở khối chú ý. Kiểm chứng trực tiếp ủng hộ nhận định này. Khi giữ nguyên kiến trúc CAAF, chỉ đổi sang mất mát Karimi~\eqref{eq:karimi}, thêm tăng cường hình học và lịch cosine, Dice theo lát đạt \so{caaf.imp.4}\% trên nốt 4/4 và \so{caaf.imp.all}\% trên toàn tập. Tính theo bệnh nhân trên nốt 4/4, cấu hình này \so{imp.4.hd.huong} CAAF + Hausdorff \so{imp.4.hd.do} điểm (KTC 95\%: \so{imp.4.hd.ci}) và khác biệt \so{imp.4.hd.yn} (Holm \so{imp.4.hd.p}). Đây chính là mô hình A0 trong các phần sau.
+
+\nhunghinh{fig_5_1_duong_cong_huan_luyen}{Dice trên tập huấn luyện và tập kiểm định LUNA16 theo epoch. Dice của RGSN tính trên khung chuẩn hóa tỷ lệ, của các mô hình còn lại trên khung cố định, nên chỉ so được xu hướng}{fig:huan-luyen}
+\nhunghinh[width=0.92\linewidth]{fig_5_2_ban_do_sai_khac}{Bản đồ sai khác trên ba lát kiểm thử LUNA16. Các lát được chọn tự động tại phân vị 90\%, 50\% và 10\% Dice của CAAF + Dice, trong nhóm có diện tích nốt từ trung vị trở lên}{fig:sai-khac}
+
+\section{Kết quả bộ phát hiện 3D}\label{sec:kq-detector}
+
+\subsection{So sánh các cấu hình từ D0 đến D4}
+
+Bảng~\ref{tab:detector} và Hình~\ref{fig:froc} trình bày kết quả của năm bộ phát hiện. Khi chấm trên nốt 4/4, những nốt có ít bác sĩ hơn được đưa vào danh sách bỏ qua: gợi ý trúng các nốt này không được tính là đúng, cũng không bị tính là dương tính giả.
+
+\nhungbang{tab_5_2_detector}
+\nhunghinh[width=0.88\linewidth]{fig_5_3_froc}{Đường cong FROC của các bộ phát hiện trên nốt 4/4 của tập kiểm thử LUNA16. Dấu tròn là bảy mốc dùng để tính CPM}{fig:froc}
+
+\textbf{Trên tập kiểm định}, D3 đạt CPM \so{d.val.D3.cpm}\%, cao hơn D0 \so{d.val.D3.dcpm.do} điểm (KTC 95\%: \so{d.val.D3.dcpm.ci}). Khác biệt \so{d.val.D3.w.yn} theo kiểm định Wilcoxon trên bệnh nhân (Holm \so{d.val.D3.w.p}). D1, D2 và D4 không khác D0 rõ rệt. D3 vì vậy được chọn làm bộ phát hiện của hệ thống.
+
+\textbf{Trên tập kiểm thử}, D3 có CPM cao nhất ở cả hai nhóm nốt. Trên \so{d.t4.not} nốt 4/4, D3 đạt \so{d.t4.D3.cpm}\%, hơn D0 \so{d.t4.D3.dcpm.do} điểm (KTC 95\%: \so{d.t4.D3.dcpm.ci}; Holm \so{d.t4.D3.w.p}). Trên toàn bộ \so{d.test.not} nốt, D3 đạt \so{d.test.D3.cpm}\%, hơn D0 \so{d.test.D3.dcpm.do} điểm (KTC 95\%: \so{d.test.D3.dcpm.ci}; Holm \so{d.test.D3.w.p}). Theo quy ước của báo cáo, cả hai độ chênh đều chưa có ý nghĩa thống kê. Trên nốt 4/4, D0 đã đạt \so{d.t4.D0.cpm}\%, nên khoảng còn lại để cải thiện là hẹp. Hướng cải thiện nhất quán trên cả hai tập, nhưng riêng tập kiểm thử nội bộ chưa đủ để khẳng định. Mục~\ref{sec:tang-1} kiểm tra lại câu hỏi này trên dữ liệu ngoại viện.
+
+\textbf{Đóng góp của từng bước.} Các thành phần kiến trúc của D1 và D2 không làm CPM tăng rõ rệt; trên tập kiểm thử, D1 còn thấp hơn D0. Phần cải thiện lớn xuất hiện khi thêm tăng cường dữ liệu và lịch cosine ở D3. Vì hai yếu tố này được thêm cùng lúc, thí nghiệm không tách được phần của mỗi yếu tố.
+
+\textbf{Chất lượng dẫn hướng.} Hệ thống hai giai đoạn cần nhiều hơn một vị trí đúng: bán kính cũng phải chính xác. Trên nốt 4/4, D3 có sai số tâm trung bình \so{d.t4.D3.tam}~mm và sai số bán kính \so{d.t4.D3.bk}~mm, đều thấp nhất trong năm mô hình. Mười gợi ý đầu của mỗi ca chứa \so{d.t4.D3.r10}\% số nốt.
+
+\textbf{Trên LIDC-IDRI}, đề tài chỉ huấn luyện cấu hình D0. Mô hình này đạt CPM \so{d.l4.D0.cpm}\% trên \so{d.l4.not} nốt 4/4 và \so{d.lall.D0.cpm}\% trên toàn bộ \so{d.lall.not} nốt có từ ba bác sĩ. Kết quả này được dùng cho phần ghép nối ở Mục~\ref{sec:ghep-noi-bo}.
+
+\subsection{Đối chiếu với SCPM-Net công bố}
+
+Bảng~\ref{tab:detector-bai-bao} chấm lại theo luật gốc của LUNA16 để đặt cạnh số công bố. Bài báo đánh giá trên toàn bộ nốt có từ ba bác sĩ, nên nhóm dưới của bảng là phép đối chiếu cùng tiêu chí chọn nốt.
+
+\nhungbang{tab_5_3_detector_bai_bao}
+
+Trên toàn tập, D4 đạt \so{d.test.D4.luna}\% với bước cửa sổ 64~mm. Khi dùng bước 24~mm như bài báo, kết quả tăng lên \so{d.test.D424.luna}\%, gần với mức \so{scpm.cpm}\% đã công bố. Bản phục dựng vì thế có thể coi là sát với mô hình gốc, dù đề tài huấn luyện trên ít ca hơn và chỉ dùng một lần chia. D3 đạt \so{d.test.D3.luna}\%, cao hơn số công bố, nhưng hai bên khác nhau về cách chia dữ liệu nên không thể kết luận D3 vượt SCPM-Net. Trên nốt 4/4, D3 đạt \so{d.t4.D3.luna}\% và D4 bước 24~mm đạt \so{d.t4.D424.luna}\%.
+
+So theo từng mốc trên toàn tập, D3 có độ nhạy cao hơn số công bố ở cả bảy mốc, chênh lệch lớn nhất ở $\tfrac18$ FP/ca (\so{d.test.D3.hon18} điểm). Với ứng dụng gợi ý cho bác sĩ, vùng ít dương tính giả là quan trọng nhất vì danh sách cần duyệt ngắn.
+
+\section{Kết quả nội bộ của RGSN-CAAFNet-2.5D}\label{sec:kq-rgsn}
+
+\subsection{Kiểm soát lan truyền theo trục z}
+
+Thí nghiệm đầu tiên đo riêng quy tắc dừng lan truyền~\eqref{eq:stop}. Mạng A0 được giữ nguyên trọng số, chỉ thay thuật toán dựng mặt nạ 3D (Bảng~\ref{tab:dung-lan-truyen}).
+
+\nhungbang{tab_5_4_dung_lan_truyen}
+
+Trên nốt 4/4 của LUNA16, Dice 3D tăng từ \so{stop.4.luna16_test.a0}\% lên \so{stop.4.luna16_test.bk}\% khi có bán kính, và lên \so{stop.4.luna16_test.click}\% khi chỉ có điểm bấm. Số lát thừa trung bình giảm từ \so{stop.4.luna16_test.a0.fp} xuống \so{stop.4.luna16_test.bk.fp}, sai số thể tích tuyệt đối giảm từ \so{stop.4.luna16_test.a0.dv}\% xuống \so{stop.4.luna16_test.bk.dv}\%. Trên nốt 4/4 của LIDC-IDRI, sai số thể tích giảm từ \so{stop.4.lidc_test.a0.dv}\% xuống \so{stop.4.lidc_test.bk.dv}\%. Khác biệt về Dice 3D có ý nghĩa thống kê trên cả hai tập (Holm \so{stop.4.luna16_test.bk.d.p} và \so{stop.4.lidc_test.bk.d.p}).
+
+Phép thử chặt hơn là nhóm bệnh nhân LIDC-IDRI chưa từng xuất hiện khi huấn luyện A0. Nhóm này chỉ có \so{stop.4.lidc_test_unseen.a0.n} bệnh nhân mang nốt 4/4, và Dice 3D gần như không đổi (\so{stop.4.lidc_test_unseen.bk.d} điểm khi có bán kính; Holm \so{stop.4.lidc_test_unseen.bk.d.p}). Trên toàn bộ \so{stop.all.lidc_test_unseen.a0.n} bệnh nhân của nhóm, Dice 3D tăng từ \so{stop.all.lidc_test_unseen.a0}\% lên \so{stop.all.lidc_test_unseen.bk}\% và khác biệt \so{stop.all.lidc_test_unseen.bk.d.yn} (Holm \so{stop.all.lidc_test_unseen.bk.d.p}; Bảng~\ref{tab:b-dung}). Quy tắc dừng vì vậy có ích nhất ở nhóm nốt khó, nơi mặt nạ của từng lát kém tin cậy. Số lát thừa giảm ở mọi nhóm dù mạng không được huấn luyện lại, cho thấy lan truyền quá đà là một nguyên nhân sai số có thật.
+
+Hệ số $\delta=0{,}5$ được chọn trên tập kiểm định LUNA16. Ở chế độ chỉ bấm, Dice 3D trên tập này là \so{stop.all.luna16_val.click}\% với $\delta=0{,}5$, so với \so{stop.val75}\% với $0{,}75$ và \so{stop.val100}\% với $1{,}0$.
+
+\subsection{Bậc thang cấu hình từ A1 đến A5}
+
+Bảng~\ref{tab:bac-thang} trình bày Dice theo nốt khi thêm dần từng thành phần. Thước đo này chỉ gồm các lát có nốt nên phản ánh chất lượng đường biên và không so trực tiếp với Dice 3D ở Bảng~\ref{tab:dung-lan-truyen}. Các con số chênh lệch dưới đây tính theo bệnh nhân (Bảng~\ref{tab:b-rgsn}), và kết quả kiểm thử tính trên \so{rg.n4.not} nốt 4/4 của \so{rg.n4.bn} bệnh nhân.
+
+\nhungbang{tab_5_5_bac_thang}
+
+\textbf{Tác động của toàn bộ dẫn hướng (A3 so với A1).} Khi có bán kính, A3 cao hơn A1 \so{rt.test4.guided.bn.A3-A1.do} điểm trên tập kiểm thử (KTC 95\%: \so{rt.test4.guided.bn.A3-A1.ci}; Holm \so{rt.test4.guided.bn.A3-A1.p}) và \so{rt.val.guided.bn.A3-A1.do} điểm trên tập kiểm định (Holm \so{rt.val.guided.bn.A3-A1.p}). Khác biệt có ý nghĩa thống kê trên cả hai tập, và cũng giữ được trên toàn tập kiểm thử (Holm \so{rt.test.guided.bn.A3-A1.p}).
+
+\textbf{Tách theo thành phần.} Riêng chuẩn hóa tỷ lệ (A2 so với A1) làm Dice tăng \so{rt.test4.guided.bn.A2-A1.do} điểm (KTC 95\%: \so{rt.test4.guided.bn.A2-A1.ci}; Holm \so{rt.test4.guided.bn.A2-A1.p}). Thêm kênh tiên nghiệm (A3 so với A2) tăng tiếp \so{rt.test4.guided.bn.A3-A2.do} điểm (KTC 95\%: \so{rt.test4.guided.bn.A3-A2.ci}; Holm \so{rt.test4.guided.bn.A3-A2.p}). Hai bước riêng lẻ đều chưa có ý nghĩa thống kê. Bằng chứng chắc chắn vì vậy thuộc về tổ hợp hai thành phần, không thuộc về từng thành phần.
+
+\textbf{Khi không có bán kính}, A3 và A1 cho kết quả tương tự (Holm \so{rt.test4.click.bn.A3-A1.p}). Điều này hợp lý, vì ở chế độ chỉ bấm A3 quay về khung cố định và kênh tiên nghiệm bằng 0. Huấn luyện có dẫn hướng không gây suy giảm có ý nghĩa ở chế độ này.
+
+\textbf{Khối chú ý và hai giả thuyết bổ sung.} A3-SE bỏ hoàn toàn PAM và CAM nhưng không khác A3 trên cả tập kiểm định (Holm \so{hy.val.A3-SE.p}) lẫn tập kiểm thử (Holm \so{hy.t4.A3-SE.p}). Trên tập kiểm định, cổng không gian A4 và nhãn mềm A5 cũng không khác A3 (Holm \so{hy.val.A4.p} và \so{hy.val.A5.p}). Trên nốt 4/4 của tập kiểm thử, A4 thấp hơn A3 \so{hy.t4.A4.do} điểm và khác biệt \so{hy.t4.A4.yn} (Holm \so{hy.t4.A4.p}); A5 chênh \so{hy.t4.A5} điểm (Holm \so{hy.t4.A5.p}). Như vậy, hai giả thuyết khai báo trước đều không được dữ liệu ủng hộ.
+
+\textbf{Độ ổn định.} Trên tập kiểm định có bán kính, các cấu hình từ A2 đến A5 chỉ cách nhau tối đa \so{rg.bien} điểm, trong khi độ lệch chuẩn giữa ba hạt giống của A3 là \so{rg.seed.std} điểm. Đề tài chọn A3 vì cấu hình này đơn giản hơn A4 và A5, đồng thời giữ được bộ điều phối của mô hình gốc. Với ba hạt giống, A3 đạt \so{rg.seed.4.guided}\% trên nốt 4/4 và \so{rg.seed.all.guided}\% trên toàn tập kiểm thử.
+
+\subsection{Kết quả trên LIDC-IDRI và theo dải đường kính}
+
+Kiến trúc A3 được huấn luyện lại trên LIDC-IDRI với cùng tham số, không điều chỉnh gì thêm (Bảng~\ref{tab:rgsn-lidc}).
+
+\nhungbang{tab_5_6_rgsn_lidc}
+
+Khi có bán kính, mô hình đạt Dice theo nốt \so{a3.4.lidc.guided.not}\% và Dice theo bệnh nhân \so{a3.4.lidc.guided.bn}\%. Tỉ số Pred/GT là \so{a3.4.lidc.guided.tt} trên LIDC-IDRI và \so{a3.4.luna16.guided.tt} trên LUNA16, tức mặt nạ hơi nhỏ hơn mặt nạ chuẩn. Dice theo nốt trên LIDC-IDRI tăng đều theo số bác sĩ đồng thuận, từ \so{a3.muc.lidc.1}\% ở nốt 1/4 lên \so{a3.muc.lidc.4}\% ở nốt 4/4 (Bảng~\ref{tab:b-a3-dong-thuan}).
+
+Bán kính giúp ích nhiều nhất ở nốt dưới 6~mm: Dice tăng từ \so{a3.4.luna16.click.0}\% lên \so{a3.4.luna16.guided.0}\% trên LUNA16 và từ \so{a3.4.lidc.click.0}\% lên \so{a3.4.lidc.guided.0}\% trên LIDC-IDRI. Ở dải 6 đến dưới 10~mm, hai chế độ gần như ngang nhau. Riêng dải từ 20~mm chỉ có \so{a3.4.luna16.n.20} nốt ở LUNA16 và \so{a3.4.lidc.n.20} nốt ở LIDC-IDRI, nên dữ liệu nội bộ chưa đủ để kết luận về tổn thương lớn.
+
+\subsection{Ghép nối hai giai đoạn trên dữ liệu nội bộ}\label{sec:ghep-noi-bo}
+
+Phần này nối bộ phát hiện với bộ phân đoạn và chấm toàn hệ thống trên tập kiểm thử nội bộ (Bảng~\ref{tab:ghep-noi-bo}). Trên LUNA16, S1 là hệ thống cơ sở gồm D0 và CAAF-ResUNet 2D v1.0.0, tức mô hình A0. S4 chỉ thay bộ phát hiện bằng D3, còn S5 thay cả hai. Trên LIDC-IDRI, hai hệ thống dùng chung bộ phát hiện D0 và chỉ khác bộ phân đoạn.
+
+\nhungbang{tab_5_7a_ghep_noi_bo}
+
+\textbf{Trên LUNA16}, khi bác sĩ duyệt năm gợi ý đầu, S5 đạt Dice 3D \so{gh.4.S5.k5.bn}\% theo bệnh nhân và \so{gh.4.S5.k5.not}\% theo nốt, với \so{gh.4.S5.k5.sotn}\% số nốt bị bỏ sót. Khi duyệt mười gợi ý, các con số tương ứng là \so{gh.4.S5.k10.bn}\%, \so{gh.4.S5.k10.not}\% và \so{gh.4.S5.k10.sotn}\%. So với hệ thống cơ sở S1, S5 cao hơn \so{ght.4.luna16.k5.S5-S1.do} điểm ở Top\nobreakdash-5 (KTC 95\%: \so{ght.4.luna16.k5.S5-S1.ci}; Holm \so{ght.4.luna16.k5.S5-S1.p}) và \so{ght.4.luna16.k10.S5-S1.do} điểm ở Top\nobreakdash-10 (Holm \so{ght.4.luna16.k10.S5-S1.p}). Khác biệt có ý nghĩa thống kê ở cả ba mức có bác sĩ duyệt.
+
+\textbf{Nguồn gốc của mức tăng.} Khi giữ nguyên D3 và chỉ thay cách phân đoạn, S5 cao hơn S4 \so{ght.4.luna16.k5.S5-S4.do} điểm ở Top\nobreakdash-5 (Holm \so{ght.4.luna16.k5.S5-S4.p}). Khi chỉ thay bộ phát hiện, S4 cao hơn S1 \so{ght.4.luna16.k5.S4-S1.do} điểm nhưng khác biệt \so{ght.4.luna16.k5.S4-S1.yn} (Holm \so{ght.4.luna16.k5.S4-S1.p}). Phần lớn mức tăng nội bộ vì vậy đến từ giai đoạn phân đoạn.
+
+Cần hiểu đúng phạm vi của kết luận này. Bước chuyển từ S4 sang S5 thay đồng thời mạng phân đoạn, bán kính dẫn hướng và quy tắc dừng lan truyền. Khi cả hai mạng cùng nhận một điểm bấm và cùng dùng quy tắc dừng, RGSN không vượt A0: trên nốt 4/4, RGSN chênh \so{cl.4.luna16_test.d} điểm trên LUNA16 (Holm \so{cl.4.luna16_test.d.p}) và \so{cl.4.lidc_test.d} điểm trên LIDC-IDRI (Holm \so{cl.4.lidc_test.d.p}). Một phần chênh lệch trên LIDC-IDRI có thể do A0 từng được huấn luyện trên LUNA16, tập có chung bệnh nhân với LIDC-IDRI; ở nhóm bệnh nhân A0 chưa gặp, độ chênh là \so{cl.4.lidc_test_unseen.d} điểm (Holm \so{cl.4.lidc_test_unseen.d.p}). Lợi ích của kiến trúc đề xuất vì thế đến từ cả tổ hợp gồm bán kính dẫn hướng và quy tắc dừng, không phải từ riêng mạng nơ-ron.
+
+\textbf{Trên LIDC-IDRI}, S5-LIDC cao hơn S1-LIDC \so{ght.4.lidc.k5.S5-LIDC-S1-LIDC.do} điểm ở Top\nobreakdash-5 (KTC 95\%: \so{ght.4.lidc.k5.S5-LIDC-S1-LIDC.ci}), nhưng khác biệt \so{ght.4.lidc.k5.S5-LIDC-S1-LIDC.yn} (Holm \so{ght.4.lidc.k5.S5-LIDC-S1-LIDC.p}). Ở giao thức Auto Top\nobreakdash-1, cả hai tập đều bỏ sót nhiều nốt vì một ca thường có nhiều nốt mà hệ thống chỉ lấy một gợi ý. Kết quả toàn tập và từng mức đồng thuận nằm ở Bảng~\ref{tab:b-ghep-kiem-dinh} và Bảng~\ref{tab:b-ghep-dong-thuan}; trên toàn tập LUNA16, S5 vẫn hơn S1 \so{ght.all.luna16.k5.S5-S1.do} điểm ở Top\nobreakdash-5 (Holm \so{ght.all.luna16.k5.S5-S1.p}).
+
+\subsection{Hiệu năng tính toán}
+
+Bảng~\ref{tab:hieu-nang} tổng hợp chi phí của các mô hình.
+
+\nhungbang{tab_5_7_hieu_nang}
+
+\textbf{Phân đoạn.} Bỏ PAM ở tầng $64\times64$ giúp A3 huấn luyện nhanh hơn CAAF-ResUNet 2D \so{ep.nhanh} lần trên GPU và suy luận nhanh hơn \so{cpu.nhanh} lần trên CPU (\so{cpu.A3} so với \so{cpu.A0}~ms mỗi lát), dù đầu vào có bốn kênh thay vì một. Mức tăng tốc trên CPU nhỏ hơn trên GPU, có thể do các tích chập ở độ phân giải cao, vốn không thay đổi, chiếm phần lớn thời gian trên CPU. Mạng SE vẫn nhanh nhất.
+
+\textbf{Phát hiện.} D3 có số tham số lớn nhất và chậm hơn D0 \so{cpu.cham} lần trên CPU. Quét một ca mất \so{quet.v2.min}--\so{quet.v2.max} phút, so với \so{quet.v1.min}--\so{quet.v1.max} phút của D0. Đây là chi phí đánh đổi lấy độ chính xác. Trong ứng dụng, quét chạy nền nên bác sĩ vẫn xem ảnh được trong lúc chờ.
+
+\textbf{Minh họa.} Hình~\ref{fig:dinh-tinh} so A3 với A0 trên ba nốt kiểm thử LUNA16, được chọn theo quy tắc cố định là nốt có đường kính trung vị trong mỗi dải. A3 bám biên tốt hơn ở nốt nhỏ và nốt vừa. Ở nốt lớn nhất, A3 thấp hơn A0, phù hợp với nhận xét rằng dữ liệu huấn luyện có rất ít nốt ở dải này.
+
+\nhunghinh[width=0.8\linewidth]{fig_5_4_dinh_tinh_noi_bo}{Mặt nạ của RGSN-CAAFNet-2.5D và CAAF-ResUNet 2D trên ba mặt cắt. Mỗi hàng là nốt có đường kính trung vị của một dải kích thước; số bên trái là đường kính và Dice 3D}{fig:dinh-tinh}
+
+\section{Đánh giá lâm sàng ngoại viện ba tầng trên tập nốt phổi LNDb}\label{sec:ngoai-vien}
+
+Mục này trả lời câu hỏi: khi chạy trên dữ liệu của bệnh viện khác nhưng cùng bài toán nốt phổi, hệ thống D3 kết hợp RGSN-CAAFNet-2.5D có tốt hơn hệ thống cơ sở hay không. LNDb~\cite{pedrosa2019lndb} gồm ca chụp từ một bệnh viện ở Bồ Đào Nha, do một đến ba bác sĩ đọc độc lập. Đề tài dùng \so{ln.ca} ca có nhãn công khai với \so{ln.not} nốt. Không mô hình nào được huấn luyện, chọn hay điều chỉnh trên tập này. Danh sách mô hình, bảy hệ thống ghép nối và các phép so được khóa trước khi chấm.
+
+\textbf{Nhóm nốt chính.} Kết quả chính của Tầng 2 và Tầng 3 tính trên \so{ln.a3.not} nốt 3/3 của \so{ln.a3.bn} bệnh nhân, tức nốt được cả ba bác sĩ khoanh. Nhóm này gần nhất với tiêu chí đồng thuận của dữ liệu huấn luyện. Các nhóm còn lại nằm ở Bảng~\ref{tab:b-phan-tang}. Cỡ mẫu nhỏ là hạn chế rõ nhất: với \so{ln.a3.bn} bệnh nhân và tám phép so, chỉ những chênh lệch lớn và ổn định mới đạt mức ý nghĩa sau hiệu chỉnh Holm. Vì vậy, các phép so quan trọng được báo cáo kèm trên nhóm từ hai bác sĩ (\so{ln.ge2.bn} bệnh nhân) và toàn tập (\so{ln.bn} bệnh nhân).
+
+\subsection{Tầng 1: bộ phát hiện độc lập}\label{sec:tang-1}
+
+Dữ liệu đầu ra ở mức ca chụp không cho phép tách riêng dương tính giả của nốt 3/3. Vì vậy, FROC và CPM được tính trên hai nhóm ca: \so{t1.ge2.n_scans} ca có từ hai bác sĩ đọc với \so{t1.ge2.n_targets} nốt đồng thuận, và toàn bộ \so{t1.lndb.n_scans} ca (Bảng~\ref{tab:tang-1}). Riêng nốt 3/3, đề tài đếm trực tiếp số nốt được bắt trúng trong các gợi ý đầu (Bảng~\ref{tab:ti-le-trung}).
+
+\nhungbang{tab_5_8_tang_1}
+\nhungbang{tab_5_8b_ti_le_trung}
+
+\textbf{D3 tốt hơn D0 trên cả hai nhóm ca.} Ở nhóm từ hai bác sĩ đọc, D3 đạt CPM \so{t1.ge2.D3.cpm}\%, hơn D0 \so{t1.ge2.D3.dcpm.do} điểm (KTC 95\%: \so{t1.ge2.D3.dcpm.ci}), và khác biệt \so{t1.ge2.D3-D0.yn} (Holm \so{t1.ge2.D3-D0.p}). Trên toàn tập, D3 đạt \so{t1.lndb.D3.cpm}\%, hơn D0 \so{t1.lndb.D3.dcpm.do} điểm (Holm \so{t1.lndb.D3-D0.p}). Trong \so{t1.r3.n_scans} ca có đủ ba bác sĩ đọc, độ nhạy tối đa của D3 là \so{t1.r3.D3.max}\%, so với \so{t1.r3.D0.max}\% của D0 (Bảng~\ref{tab:b-tang-1}). D4, bản phục dựng của SCPM-Net, không khác D0 có ý nghĩa thống kê ở nhóm nào. Như vậy, hướng cải thiện của D3 từng thấy trên dữ liệu nội bộ được xác nhận trên dữ liệu ngoại viện.
+
+\textbf{Trên \so{ln.a3.not} nốt 3/3}, năm gợi ý đầu của D3 chứa \so{tr.D3.top5}\% số nốt, so với \so{tr.D0.top5}\% của D0. Khi duyệt mười gợi ý, tỷ lệ của D3 là \so{tr.D3.top10}\%.
+
+\textbf{So với dữ liệu nội bộ}, CPM trên LNDb thấp hơn nhiều (\slCpmToan\% trên toàn tập kiểm thử LUNA16). Có hai yếu tố có thể góp phần. Nốt của LNDb nhỏ hơn: đường kính trung vị là \so{ln.dtv}~mm và \so{ln.nho}\% số nốt dưới 6~mm. Ngoài ra, các ca được đọc bởi ít bác sĩ hơn LIDC-IDRI, nên một số gợi ý bị tính là dương tính giả có thể là nốt chưa được đánh dấu.
+
+\subsection{Tầng 2: bộ phân đoạn độc lập}\label{sec:tang-2}
+
+Ở tầng này, mọi mô hình nhận cùng một điểm bấm và không nhận bán kính. Điểm bấm đặt tại tâm nốt, sau đó bị dịch ngẫu nhiên 3 hoặc 6 điểm ảnh để mô phỏng thao tác chưa chính xác (Bảng~\ref{tab:tang-2}).
+
+\nhungbang{tab_5_9_tang_2}
+
+\textbf{Dice 3D trên nốt 3/3.} RGSN huấn luyện trên LIDC-IDRI đạt \so{t2.lndb3.0.a3_lidc.dice}\% và bản huấn luyện trên LUNA16 đạt \so{t2.lndb3.0.a3_luna16.dice}\%, so với \so{t2.lndb3.0.v1.dice}\% của \mbox{CAAF-ResUNet} 2D v1.0.0. Mô hình CAAF huấn luyện theo giao thức cắt dịch tâm đạt \so{t2.lndb3.0.bcbic_caaf.dice}\%. Bản LUNA16 của RGSN hơn mô hình này \so{t2.lndb3.0.a3_luna16-bcbic_caaf.do} điểm và khác biệt \so{t2.lndb3.0.a3_luna16-bcbic_caaf.yn} (Holm \so{t2.lndb3.0.a3_luna16-bcbic_caaf.p}).
+
+\textbf{So với \mbox{CAAF-ResUNet} 2D v1.0.0}, RGSN (LUNA16) cao hơn \so{t2.lndb3.0.a3_luna16-v1.do} điểm (KTC 95\%: \so{t2.lndb3.0.a3_luna16-v1.ci}), nhưng khác biệt \so{t2.lndb3.0.a3_luna16-v1.yn} với \so{ln.a3.bn} bệnh nhân (Holm \so{t2.lndb3.0.a3_luna16-v1.p}). Trên hai nhóm đông hơn, độ chênh cùng chiều và có ý nghĩa thống kê: \so{t2.ge2.0.a3_luna16-v1} điểm ở nhóm từ hai bác sĩ (Holm \so{t2.ge2.0.a3_luna16-v1.p}) và \so{t2.lndb.0.a3_luna16-v1} điểm trên toàn tập (Holm \so{t2.lndb.0.a3_luna16-v1.p}).
+
+\textbf{Khi điểm bấm lệch 6 điểm ảnh}, RGSN (LUNA16) đạt \so{t2.lndb3.6.a3_luna16.dice}\% trên nốt 3/3, còn v1.0.0 đạt \so{t2.lndb3.6.v1.dice}\%. Độ chênh là \so{t2.lndb3.6.a3_luna16-v1} điểm (KTC 95\%: \so{t2.lndb3.6.a3_luna16-v1.ci}; Holm \so{t2.lndb3.6.a3_luna16-v1.p}). Trên toàn tập, độ chênh tăng từ \so{t2.lndb.0.a3_luna16-v1.do} điểm ở mức 0 điểm ảnh lên \so{t2.lndb.6.a3_luna16-v1.do} điểm ở mức 6 điểm ảnh (Holm \so{t2.lndb.6.a3_luna16-v1.p}). RGSN vì vậy ít nhạy hơn với điểm bấm lệch tâm.
+
+\textbf{Thể tích.} Sai số thể tích trung bình của v1.0.0 lên tới \so{t2.lndb3.0.v1.dv}\%, so với \so{t2.lndb3.0.a3_luna16.dv}\% của RGSN (LUNA16). Trung vị của hai mô hình lần lượt là \so{t2.lndb3.0.v1.dvtv}\% và \so{t2.lndb3.0.a3_luna16.dvtv}\%. Sự khác nhau lớn giữa trung bình và trung vị cho thấy v1.0.0 mắc lỗi rất nặng ở một số ít nốt, đúng với kiểu lan truyền quá đà đã nêu ở Mục~\ref{sec:rgsn}.
+
+\nhunghinh{fig_5_5_lndb}{Dice 3D trên LNDb: (a) Tầng 2 theo mức đồng thuận, điểm bấm tại tâm nốt; (b) Tầng 3 trên nốt 3/3 theo số gợi ý được duyệt, bỏ sót tính bằng 0. Thanh dọc là khoảng tin cậy 95\%}{fig:lndb}
+
+\textbf{Theo mức đồng thuận} (Hình~\ref{fig:lndb}a), Dice 3D của mọi mô hình cao nhất ở nốt 3/3. Nốt 3/3 cũng lớn hơn, với đường kính trung vị \so{nh.lndb3.dtv}~mm so với \so{nh.lndb2.dtv}~mm ở nhóm hai bác sĩ. Tuy vậy, kích thước không giải thích hết khác biệt: riêng với nốt dưới 6~mm, Dice theo nốt của RGSN (LUNA16) là \so{kt.lndb2.0.a3_luna16}\% ở nhóm hai bác sĩ và \so{kt.lndb3.0.a3_luna16}\% ở nhóm 3/3 (Bảng~\ref{tab:b-duong-kinh}). Kết quả này phù hợp với nhận định rằng nốt được mọi bác sĩ thống nhất có ranh giới rõ hơn và nhãn ổn định hơn.
+
+\subsection{Tầng 3: hệ thống ghép nối}\label{sec:tang-3}
+
+Tầng 3 mô phỏng cách dùng thực tế: bộ phát hiện đưa ra gợi ý, sau đó tâm và bán kính của gợi ý được chuyển sang bộ phân đoạn. Ở giao thức Auto Top\nobreakdash-1, hệ thống lấy gợi ý có điểm cao nhất. Ở giao thức Assisted Top\nobreakdash-$K$, bác sĩ được giả định chọn đúng nốt nếu nó nằm trong $K$ gợi ý đầu và có điểm vượt ngưỡng hiển thị. Ngưỡng này được chọn trên tập kiểm định của LUNA16, ở mức một dương tính giả mỗi ca. Kết quả nằm ở Bảng~\ref{tab:tang-3}, Bảng~\ref{tab:kiem-dinh-tang-3} và Hình~\ref{fig:lndb}b.
+
+\nhungbang{tab_5_10_tang_3}
+\nhungbang{tab_5_11_kiem_dinh_tang_3}
+
+\textbf{Hệ thống đề xuất S5} đạt Dice 3D \so{t3.lndb3.top5.S5.dice}\% theo bệnh nhân và \so{t3.lndb3.top5.S5.not}\% theo nốt ở Assisted Top\nobreakdash-5, bỏ sót \so{t3.lndb3.top5.S5.sotn}\% số nốt. Ở Top\nobreakdash-10, hai chỉ số Dice là \so{t3.lndb3.top10.S5.dice}\% và \so{t3.lndb3.top10.S5.not}\%. Khi chỉ tính các nốt được phát hiện, Dice 3D của S5 là \so{t3.lndb3.top5.S5.trung}\%. Phần sai số còn lại vì vậy đến từ cả nốt bỏ sót lẫn đường biên. Ở giao thức Auto Top\nobreakdash-1, tỷ lệ bỏ sót cao hơn nhiều vì một ca có thể chứa nhiều nốt, và gợi ý đầu tiên thường rơi vào nốt khác.
+
+\textbf{So với hệ thống cơ sở S1}, S5 cao hơn \so{t3.lndb3.top5.S5-S1.do} điểm trên nốt 3/3 (KTC 95\%: \so{t3.lndb3.top5.S5-S1.ci}). Khoảng tin cậy không chứa 0, nhưng kiểm định Wilcoxon sau hiệu chỉnh không đạt mức ý nghĩa (Holm \so{t3.lndb3.top5.S5-S1.p}). Hai kết quả này không mâu thuẫn. Bootstrap ước lượng chênh lệch trung bình, vốn chịu ảnh hưởng của một số bệnh nhân mà S1 bỏ sót nốt còn S5 bắt trúng. Kiểm định Wilcoxon dựa trên thứ hạng nên ít chịu ảnh hưởng của các bệnh nhân này. Khi có đủ mẫu, kết luận rõ ràng hơn: S5 cao hơn S1 \so{t3.ge2.top5.S5-S1.do} điểm ở nhóm từ hai bác sĩ (Holm \so{t3.ge2.top5.S5-S1.p}) và \so{t3.lndb.top5.S5-S1.do} điểm trên toàn tập (Holm \so{t3.lndb.top5.S5-S1.p}). Cả hai khác biệt đều có ý nghĩa thống kê.
+
+\textbf{Tách theo giai đoạn.} Trên toàn tập, cả hai giai đoạn cùng đóng góp: thay D0 bằng D3 (S4 so với S1) làm Dice 3D tăng \so{t3.lndb.top5.S4-S1.do} điểm (Holm \so{t3.lndb.top5.S4-S1.p}), và thay tiếp cách phân đoạn (S5 so với S4) tăng thêm \so{t3.lndb.top5.S5-S4.do} điểm (Holm \so{t3.lndb.top5.S5-S4.p}). Trên nốt 3/3, mức tăng tương ứng là \so{t3.lndb3.top5.S4-S1.do} và \so{t3.lndb3.top5.S5-S4.do} điểm, chưa đạt mức ý nghĩa.
+
+\textbf{So với hai mô hình huấn luyện theo giao thức cắt dịch tâm} (S2 và S3), S5 tốt hơn có ý nghĩa thống kê trên nốt 3/3 ở mọi giao thức có bác sĩ duyệt. Ở Top\nobreakdash-5, độ chênh là \so{t3.lndb3.top5.S5-S2.do} điểm (Holm \so{t3.lndb3.top5.S5-S2.p}) và \so{t3.lndb3.top5.S5-S3.do} điểm (Holm \so{t3.lndb3.top5.S5-S3.p}). Hai mô hình này có Dice nội bộ rất cao dưới giao thức của chúng (Bảng~\ref{tab:caaf-giao-thuc}), nhưng thấp hơn trên dữ liệu ngoại viện. Dice nội bộ dưới một giao thức riêng vì vậy không đủ để dự đoán kết quả khi triển khai.
+
+\textbf{Dữ liệu huấn luyện của RGSN.} Khi ghép với D3, bản LUNA16 (S5) tốt hơn bản LIDC-IDRI (S6) \so{t3.lndb3.top5.S6-S5.do} điểm và khác biệt \so{t3.lndb3.top5.S6-S5.yn} (Holm \so{t3.lndb3.top5.S6-S5.p}), trong khi ở Tầng 2 hai bản không khác nhau (Holm \so{t2.lndb3.0.a3_lidc-a3_luna16.p}). S5 được giữ làm hệ thống chính vì cặp mô hình này đã được chọn trước khi đánh giá ngoại viện.
+
+\subsection{Tiểu kết}
+
+Trên LNDb, bộ phát hiện D3 tốt hơn D0 có ý nghĩa thống kê ở cả hai nhóm ca. Hệ thống ghép nối S5 đạt Dice 3D \so{t3.lndb3.top5.S5.dice}\% trên nốt 3/3 ở Assisted Top\nobreakdash-5. So với hệ thống cơ sở, S5 cao hơn ở cả ba nhóm nốt; khác biệt có ý nghĩa thống kê ở nhóm từ hai bác sĩ và toàn tập, còn trên nốt 3/3 thì cỡ mẫu chưa đủ để kết luận.
+
+\section{Kiểm nghiệm mở rộng khác miền bệnh học trên NSCLC-Radiogenomics}\label{sec:nsclc}
+
+NSCLC-Radiogenomics~\cite{bakr2018nsclc} khác LNDb về bản chất tổn thương. Tập này gồm \so{loc.nsclc.4} bệnh nhân ung thư phổi không tế bào nhỏ ở giai đoạn phẫu thuật. Khối u có đường kính từ \so{loc.nsclc.dmin} đến \so{loc.nsclc.dmax}~mm, trung vị \so{cd.dnsclc}~mm, lớn hơn nhiều so với nốt trong dữ liệu huấn luyện. Mỗi khối u chỉ có một mặt nạ, và mặt nạ này bao gồm cả tua gai lẫn vùng kính mờ. Vì vậy, kết quả trên tập này không đại diện cho bài toán nốt phổi. Mục đích duy nhất là kiểm tra xem kiến trúc 2.5D có giữ được ưu thế khi gặp khối u ác tính lớn hay không. Một điểm cần lưu ý là \mbox{CAAF-ResUNet} 2D v1.0.0 từng được chọn trong số các mô hình phục dựng dựa trên chính tập này, nên điểm của v1.0.0 có thể cao hơn thực lực.
+
+\nhungbang{tab_5_12_nsclc_tang_1}
+
+\textbf{Tầng 1.} D3 đạt CPM \so{t1.nsclc.D3.cpm}\%, hơn D0 \so{t1.nsclc.D3.dcpm.do} điểm (KTC 95\%: \so{t1.nsclc.D3.dcpm.ci}; Holm \so{t1.nsclc.D3-D0.p}), tức chưa đạt mức ý nghĩa (Bảng~\ref{tab:nsclc-tang-1}). Năm gợi ý đầu của D3 chứa \so{t1.nsclc.D3.r5}\% số khối u, và mười gợi ý đầu chứa \so{t1.nsclc.D3.r10}\%. Khối u lớn dễ phát hiện hơn nốt nhỏ của LNDb.
+
+\nhungbang{tab_5_13_nsclc_tang_2}
+
+\textbf{Tầng 2.} RGSN (LUNA16) đạt \so{t2.nsclc.0.a3_luna16.dice}\% khi điểm bấm ở đúng tâm và \so{t2.nsclc.6.a3_luna16.dice}\% khi lệch 6 điểm ảnh (Bảng~\ref{tab:nsclc-tang-2}). Mô hình tốt hơn hai mô hình huấn luyện theo giao thức cắt dịch tâm, và cả hai khác biệt đều có ý nghĩa thống kê (Holm \so{t2.nsclc.0.a3_luna16-bcbic_caaf.p} và \so{t2.nsclc.0.a3_luna16-bcbic_pa.p}). So với v1.0.0, mức hơn chỉ là \so{t2.nsclc.0.a3_luna16-v1.do} điểm (Holm \so{t2.nsclc.0.a3_luna16-v1.p}), và sai số thể tích của hai mô hình cùng ở mức \so{t2.nsclc.0.v1.dv}\%. Khi không có bán kính, thí nghiệm chưa cho thấy kiến trúc mới giảm được sai lệch thể tích trên khối u lớn.
+
+\nhungbang{tab_5_14_nsclc_tang_3}
+
+\textbf{Tầng 3.} Ở Assisted Top\nobreakdash-5, S5 đạt \so{t3.nsclc.top5.S5.dice}\% và S6 đạt \so{t3.nsclc.top5.S6.dice}\%, cùng bỏ sót \so{t3.nsclc.top5.S5.sot}\% số ca (Bảng~\ref{tab:nsclc-tang-3}). Kết quả Top\nobreakdash-3 và Top\nobreakdash-5 trùng nhau vì mọi khối u vượt ngưỡng hiển thị đều đã nằm trong ba gợi ý đầu. S5 cao hơn S1 \so{t3.nsclc.top5.S5-S1.do} điểm (KTC 95\%: \so{t3.nsclc.top5.S5-S1.ci}; Holm \so{t3.nsclc.top5.S5-S1.p}) và cao hơn S4 \so{t3.nsclc.top5.S5-S4.do} điểm (Holm \so{t3.nsclc.top5.S5-S4.p}). Hai độ chênh này cùng chiều với LNDb nhưng chưa có ý nghĩa thống kê. So với S2 và S3, S5 cao hơn \so{t3.nsclc.top5.S5-S2.do} và \so{t3.nsclc.top5.S5-S3.do} điểm, và cả hai khác biệt đều có ý nghĩa thống kê (Bảng~\ref{tab:b-nsclc-kd}).
+
+\textbf{Minh họa.} Hình~\ref{fig:ca-dien-hinh} trình bày ba ca được chọn theo quy tắc cố định, gồm ca có Dice 3D của S5 cao nhất, trung vị và thấp nhất trong số các ca phát hiện trúng. Ở ca trung vị, mặt nạ của S4 lan từ khối u sang thành ngực, trong khi S5 dừng đúng trong phổi. Nhờ đó, Dice 3D tăng từ \so{h56.trungvi.S4}\% lên \so{h56.trungvi.S5}\%. Tuy vậy, cả hai mặt nạ đều nhỏ hơn mặt nạ chuẩn ở phần rìa mờ của khối u, và thể tích của S5 chỉ bằng \so{h56.trungvi.S5.tt} lần thể tích chuẩn. Ở ca thấp nhất, cả hai mô hình chỉ khoanh phần lõi đặc, còn mặt nạ chuẩn bao gồm cả vùng mờ và các tua xung quanh. Tỉ số thể tích của S5 ở ca này là \so{h56.thap.S5.tt}. Quy tắc dừng xử lý được lỗi lan quá đà, nhưng chưa giải quyết được phần thể tích bị hụt ở rìa.
+
+\nhunghinh[width=0.86\linewidth]{fig_5_6_dinh_tinh_ngoai_vien}{Ba ca NSCLC-Radiogenomics có Dice 3D của S5 cao nhất, trung vị và thấp nhất trong nhóm phát hiện trúng, ở giao thức Assisted Top-5}{fig:ca-dien-hinh}
+
+\section{Thảo luận và hạn chế}\label{sec:han-che}
+
+\subsection{Thảo luận}
+
+\textbf{Dữ liệu và cách huấn luyện quan trọng hơn khối chú ý.} Kết luận này lặp lại ở cả ba phần thí nghiệm. Mười một cấu hình CAAF-ResUNet gần như ngang nhau dưới cùng một giao thức, nhưng một thay đổi về mất mát, tăng cường dữ liệu và lịch học lại làm Dice tăng rõ rệt. Ở bộ phát hiện, bước cải thiện lớn nhất cũng là tăng cường dữ liệu và lịch học của D3. Với RGSN, thay toàn bộ PAM và CAM bằng SE không làm kết quả thay đổi có ý nghĩa.
+
+\textbf{Bán kính là tín hiệu nối hai giai đoạn.} Bộ phát hiện dự đoán bán kính trên nốt 4/4 với sai số trung bình \so{d.t4.D3.bk}~mm. Tín hiệu này giúp RGSN chọn khung cắt và giới hạn lan truyền. Trên LUNA16, dẫn hướng bằng bán kính làm tăng Dice có ý nghĩa thống kê, còn khi thiếu bán kính thì mức tăng biến mất. Kiến trúc đề xuất do đó phát huy tác dụng trong hệ thống hai giai đoạn hơn là khi dùng độc lập.
+
+\textbf{Ý nghĩa của giao thức chuẩn bị dữ liệu.} Bốn giao thức trong Mục~\ref{sec:du-lieu} trả lời bốn câu hỏi khác nhau. Chia theo lát và cắt dịch tâm chia ngẫu nhiên theo mẫu đo khả năng phân đoạn khi tập huấn luyện và kiểm thử có phân bố rất giống nhau. Hai giao thức chia theo bệnh nhân đo khả năng phân đoạn ở bệnh nhân mới. Dice của các giao thức chênh nhau tới hơn mười điểm, nên khi trích dẫn một con số Dice cần nêu rõ giao thức đi kèm. Kết quả trên LNDb cho thấy các mô hình có Dice nội bộ cao nhất không phải là các mô hình tốt nhất ở bệnh viện khác.
+
+\textbf{Mức đồng thuận của bác sĩ định hình chỉ số.} Ở cả dữ liệu nội bộ lẫn LNDb, chỉ số cao nhất ở nốt được mọi bác sĩ thống nhất. Con số trên nhóm này mô tả khả năng của hệ thống trên tổn thương rõ ràng. Con số toàn tập phản ánh cả những nốt mà chính các bác sĩ còn bất đồng, nên gần với điều kiện sử dụng hằng ngày hơn. Người đọc nên xem cả hai.
+
+\subsection{Hạn chế}
+
+\begin{enumerate}
+  \item \textbf{Cỡ mẫu của nhóm nốt chính còn nhỏ và nhóm được xác định muộn.} Trên LNDb, nhóm 3/3 chỉ có \so{ln.a3.bn} bệnh nhân, nên phép so giữa S5 và S1 chưa đạt mức ý nghĩa ở nhóm này. Quyết định lấy nhóm 4/4 và 3/3 làm thước đo chính được đưa ra ở giai đoạn tổng hợp báo cáo. Các kết quả toàn tập ở Phụ lục~\ref{app:bang} không chịu ảnh hưởng của quyết định này.
+  \item \textbf{Số lần huấn luyện lặp còn ít.} Chỉ CAAF + Hausdorff và A3 được huấn luyện với ba hạt giống. Các cấu hình khác, gồm cả năm bộ phát hiện, chỉ có một lần chạy, nên những chênh lệch nhỏ chưa tách được khỏi dao động ngẫu nhiên.
+  \item \textbf{Một số thay đổi được gộp chung.} D3 thêm tăng cường dữ liệu và lịch cosine cùng lúc; S5 thay cả mạng, bán kính dẫn hướng và quy tắc dừng so với S4. Thí nghiệm đo được tác động gộp, chưa đo được riêng từng yếu tố.
+  \item \textbf{Chưa so với mô hình 3D đầy đủ.} Đề tài chưa huấn luyện nnU-Net~3D hoặc mô hình tương đương trên cùng dữ liệu. Các phép so chỉ nằm trong cùng họ mô hình, nên chưa cho biết vị trí của RGSN so với phương pháp 3D.
+  \item \textbf{Phân đoạn phụ thuộc vào bán kính.} Khi bác sĩ bấm chọn thủ công, hệ thống không có bán kính và mất phần lợi thế của dẫn hướng. Tổn thương lớn có rìa mờ vẫn bị khoanh thiếu, như thấy ở NSCLC-Radiogenomics.
+  \item \textbf{Đánh giá ngoại viện còn hẹp.} Hai tập ngoại viện đến từ số ít cơ sở, và NSCLC-Radiogenomics đã góp phần định hướng thiết kế ở Mục~\ref{sec:rgsn}. Giao thức có bác sĩ duyệt mới được mô phỏng bằng máy, chưa được thử với bác sĩ thật.
+\end{enumerate}

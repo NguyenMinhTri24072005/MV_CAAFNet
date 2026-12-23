@@ -1,0 +1,37 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Ghép nối nội bộ: chênh lệch Dice 3D theo bệnh nhân}\label{tab:b-ghep-kiem-dinh}
+\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llcccccc@{}}
+\toprule
+& & \multicolumn{3}{c}{\textbf{Nốt 4/4}} & \multicolumn{3}{c}{\textbf{Toàn tập}}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+\textbf{Giao thức} & \textbf{Phép so} & $\Delta$ & KTC 95\% & $p$ Holm & $\Delta$ & KTC 95\% & $p$ Holm\\
+\midrule
+\multicolumn{8}{@{}l}{\textit{LUNA16}}\\
+\addlinespace[1pt]
+Auto Top-1 & S5 so với S1 & $-$0,06 & [$-$5,96; +5,83] & $0{,}720$ & +1,00 & [$-$4,13; +6,02] & $0{,}268$\\
+ & S5 so với S4 & +1,74 & [+0,13; +3,69] & $0{,}127$ & +1,75 & [+0,49; +3,26] & $0{,}117$\\
+ & S4 so với S1 & $-$1,79 & [$-$7,39; +3,73] & $0{,}720$ & $-$0,75 & [$-$5,58; +3,92] & $0{,}978$\\
+Assisted Top-3 & S5 so với S1 & \textbf{+7,25} & [+2,79; +12,41] & $0{,}012$ & \textbf{+7,42} & [+4,15; +11,04] & $<0{,}001$\\
+ & S5 so với S4 & \textbf{+4,45} & [+1,85; +7,41] & $0{,}008$ & \textbf{+4,11} & [+2,24; +6,20] & $<0{,}001$\\
+ & S4 so với S1 & +2,80 & [$-$0,38; +6,87] & $0{,}543$ & +3,31 & [+0,73; +6,38] & $0{,}062$\\
+Assisted Top-5 & S5 so với S1 & \textbf{+6,20} & [+1,76; +11,25] & $0{,}020$ & \textbf{+6,16} & [+2,41; +10,15] & $0{,}005$\\
+ & S5 so với S4 & \textbf{+4,47} & [+1,87; +7,43] & $0{,}011$ & \textbf{+4,53} & [+2,59; +6,72] & $<0{,}001$\\
+ & S4 so với S1 & +1,74 & [$-$1,67; +5,88] & $0{,}709$ & +1,62 & [$-$1,46; +5,00] & $0{,}867$\\
+Assisted Top-10 & S5 so với S1 & \textbf{+7,05} & [+2,80; +11,99] & $0{,}007$ & \textbf{+7,00} & [+3,28; +11,03] & $<0{,}001$\\
+ & S5 so với S4 & \textbf{+4,43} & [+1,83; +7,39] & $0{,}009$ & \textbf{+4,55} & [+2,61; +6,73] & $<0{,}001$\\
+ & S4 so với S1 & +2,62 & [$-$0,54; +6,65] & $0{,}523$ & +2,45 & [$-$0,64; +5,85] & $0{,}460$\\
+\addlinespace[3pt]
+\multicolumn{8}{@{}l}{\textit{LIDC-IDRI}}\\
+\addlinespace[1pt]
+Auto Top-1 & S5 so với S1 & +1,75 & [$-$1,00; +5,19] & $0{,}207$ & +1,13 & [$-$0,64; +3,38] & $0{,}262$\\
+Assisted Top-3 & S5 so với S1 & +2,15 & [$-$0,67; +5,59] & $0{,}757$ & +1,48 & [$-$0,37; +3,75] & $0{,}881$\\
+Assisted Top-5 & S5 so với S1 & +2,25 & [$-$0,61; +5,67] & $0{,}927$ & +1,50 & [$-$0,38; +3,79] & $0{,}998$\\
+Assisted Top-10 & S5 so với S1 & +2,18 & [$-$0,69; +5,61] & $0{,}757$ & +1,47 & [$-$0,41; +3,77] & $0{,}854$\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Số bệnh nhân: 72 và 93 trên LUNA16, 58 và 83 trên LIDC-IDRI. $\Delta$ tính bằng điểm phần trăm; chữ đậm khi $p$~Holm $<0{,}05$. Hiệu chỉnh Holm trong từng tập, nhóm nốt và giao thức.\end{minipage}
+\end{table}

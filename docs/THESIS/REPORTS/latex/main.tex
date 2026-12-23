@@ -1,0 +1,59 @@
+% !TEX program = xelatex
+% !TEX encoding = UTF-8
+% !BIB program = bibtex
+% ============================================================================
+%  NIÊN LUẬN NGÀNH KHOA HỌC MÁY TÍNH (CT208E) - ĐẠI HỌC CẦN THƠ
+%  Mở tệp này bằng TeXstudio rồi bấm F5 (Build & View).
+%  Dòng lệnh: xelatex main -> bibtex main -> xelatex main -> xelatex main
+% ============================================================================
+\documentclass[a4paper,12pt,oneside]{report} % cỡ chữ 13 pt đặt bằng scrextend trong preamble.tex
+\input{preamble}
+\input{meta}
+\input{generated/so_lieu}
+\input{generated/so_lieu_5_5} % sinh bởi scripts/sinh_muc_5_5.py
+
+\begin{document}
+
+% ---------- Hai trang bìa: không đánh số ----------
+\hypersetup{pageanchor=false}
+\input{frontmatter/01_bia_chinh}
+\input{frontmatter/02_bia_phu}
+\hypersetup{pageanchor=true}
+
+% ---------- Phần đầu: số La Mã thường ----------
+\cleardoublepage
+\pagenumbering{roman}
+\input{frontmatter/03_nhan_xet_gvhd}
+\input{frontmatter/04_loi_cam_on}
+\input{frontmatter/05_loi_cam_doan}
+\input{frontmatter/06_tom_luoc}
+\input{frontmatter/07_abstract}
+\mucluc
+\danhmucbang
+\danhmuchinh
+\input{frontmatter/08_tu_viet_tat}
+
+% ---------- Phần nội dung: số Ả Rập ----------
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/ch01_gioi_thieu}
+\input{chapters/ch02_co_so_ly_thuyet}
+\input{chapters/ch03_phuong_phap}
+\input{chapters/ch04_cai_dat}
+\input{chapters/ch05_ket_qua}
+\input{chapters/ch06_ket_luan}
+
+% ---------- Tài liệu tham khảo ----------
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{TÀI LIỆU THAM KHẢO}
+\bibliographystyle{ieeetr_vi}
+\bibliography{references}
+
+% ---------- Phụ lục ----------
+\appendix
+\input{appendices/app_a_huong_dan}
+\input{appendices/app_b_bang_chi_tiet}
+\input{appendices/app_c_tai_lap}
+
+\end{document}

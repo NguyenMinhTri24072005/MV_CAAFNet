@@ -1,0 +1,16 @@
+% Ghép nối hai giai đoạn
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=5pt]},
+  op/.style={draw,rounded corners=1.5pt,fill=blue!6,minimum height=1.15cm,minimum width=2.75cm,align=center},
+  mo/.style={op,fill=orange!18}, io/.style={op,fill=gray!12}]
+\node[io] (v) at (0,0) {Khối CT\\ lưới gốc};
+\node[mo] (d) at (3.6,0) {D3 trên lưới\\ 1~mm};
+\node[op] (n) at (7.2,0) {Sphere NMS,\\ xếp theo điểm};
+\node[op] (k) at (10.8,1.1) {Auto: lấy gợi ý\\ có điểm cao nhất};
+\node[op] (a) at (10.8,-1.1) {Assisted: bác sĩ chọn\\ trong $K$ gợi ý};
+\node[mo] (s) at (14.7,0) {RGSN trên\\ lưới gốc};
+\node[io,minimum width=1.7cm] (m) at (15.0,-2.3) {Mặt nạ\\ 3D};
+\draw[->] (v)--(d); \draw[->] (d)--(n); \draw[->] (n.east)-- ++(0.35,0) |- (k.west); \draw[->] (n.east)-- ++(0.35,0) |- (a.west);
+\draw[->] (k.east)-|([xshift=-10pt]s.north) node[pos=0.25,above]{$\hat{\vect c},\hat r$}; \draw[->] (a.east)-- ++(0.42,0) |- (s.west);
+\draw[->] (s.south-|m)--(m);
+\draw[->] (v.south)-- ++(0,-1.9) -| node[pos=0.25,below]{ảnh gốc, không lấy mẫu lại} ([xshift=-30pt]s.south);
+\end{tikzpicture}

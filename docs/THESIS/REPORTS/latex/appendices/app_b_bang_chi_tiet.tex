@@ -1,0 +1,55 @@
+% !TEX root = ../main.tex
+\chapter{CÁC BẢNG KẾT QUẢ CHI TIẾT}\label{app:bang}
+
+Phụ lục này trình bày kết quả trên toàn tập và theo từng mức đồng thuận của bác sĩ, bổ sung cho nhóm nốt chính ở Chương~\ref{ch:ket-qua}. Ký hiệu $x$/4 nghĩa là $x$ trong bốn bác sĩ của LIDC-IDRI đánh dấu nốt.
+
+\section{Phục dựng CAAF-ResUNet}
+
+Bảng~\ref{tab:b-caaf-phu} gồm IoU, Sensitivity và tỉ số Pred/GT cho ba giao thức dữ liệu trên LUNA16. Bảng~\ref{tab:b-caaf-dt-luna16} và Bảng~\ref{tab:b-caaf-dt-lidc} tách Dice theo mức đồng thuận. Bảng~\ref{tab:b-bcbic} so hai cách chia của giao thức cắt dịch tâm. Bảng~\ref{tab:b-caaf-pcam} là kiểm định đầy đủ giữa trộn thích nghi và trộn tĩnh.
+
+\nhungbang{tab_b_1_caaf_chi_so_phu}
+\nhungbang{tab_b_1d_caaf_dong_thuan_luna16}
+\nhungbang{tab_b_1e_caaf_dong_thuan_lidc}
+\nhungbang{tab_b_1c_bcbic_benh_nhan}
+\nhungbang{tab_b_1b_caaf_pcam}
+
+\FloatBarrier
+\section{Bộ phát hiện 3D}
+
+Bảng~\ref{tab:b-detector} gồm mọi phép so với D0 theo hai luật chấm. Bảng~\ref{tab:b-doi-chieu} đặt các bảng loại trừ trong bài báo SCPM-Net cạnh cấu hình gần nhất của đề tài.
+
+\nhungbang{tab_b_2_detector_kiem_dinh}
+\nhungbang{tab_b_2b_doi_chieu}
+
+\FloatBarrier
+\section{RGSN-CAAFNet-2.5D và ghép nối nội bộ}
+
+Bảng~\ref{tab:b-dung} là kết quả của quy tắc dừng lan truyền trên toàn tập kiểm thử. Bảng~\ref{tab:b-rgsn} gồm các phép kiểm định giữa A1, A2 và A3; hiệu chỉnh Holm thực hiện trong từng nhóm ba phép so có cùng tập, đầu vào và đơn vị. Bảng~\ref{tab:b-gia-thuyet} so ba cấu hình còn lại với A3. Bảng~\ref{tab:b-a3-toan-tap} và Bảng~\ref{tab:b-a3-dong-thuan} trình bày cấu hình A3 trên toàn tập và theo mức đồng thuận. Hai bảng cuối dành cho hệ thống ghép nối.
+
+\nhungbang{tab_b_3c_dung_toan_tap}
+\nhungbang{tab_b_3_rgsn_kiem_dinh}
+\nhungbang{tab_b_3b_gia_thuyet}
+\nhungbang{tab_b_3d_a3_toan_tap}
+\nhungbang{tab_b_3e_a3_dong_thuan}
+\nhungbang{tab_b_3f_ghep_kiem_dinh}
+\nhungbang{tab_b_3g_ghep_dong_thuan}
+
+\FloatBarrier
+\section{LNDb theo mức đồng thuận}
+
+Các bảng dưới đây bổ sung cho Mục~\ref{sec:ngoai-vien}: bộ phát hiện theo số bác sĩ đọc ca chụp, bộ phân đoạn và hệ thống ghép nối theo mức đồng thuận, và Dice 3D khi xét đồng thời đường kính và mức đồng thuận.
+
+\nhungbang{tab_b_4a_tang_1_nhom}
+\nhungbang{tab_b_4_ngoai_vien_phan_tang}
+\nhungbang{tab_b_4b_duong_kinh_dong_thuan}
+
+\FloatBarrier
+\section{Kiểm định của hai tập ngoại viện}
+
+Hiệu chỉnh Holm thực hiện trong từng nhóm nốt và từng giao thức, trên toàn bộ các phép so đã khai báo trước. Tên viết tắt của mô hình giống Bảng~\ref{tab:tang-3}.
+
+\nhungbang{tab_b_5a_tang_2_kiem_dinh}
+\nhungbang{tab_b_5_ngoai_vien_kiem_dinh}
+\nhungbang{tab_b_4c_nsclc_duong_kinh}
+\nhungbang{tab_b_5b_nsclc_kiem_dinh}
+\FloatBarrier

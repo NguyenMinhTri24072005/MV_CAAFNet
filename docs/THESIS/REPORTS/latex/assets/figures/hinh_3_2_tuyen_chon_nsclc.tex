@@ -1,0 +1,18 @@
+% Hai phễu chọn ca ngoại viện
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=5pt]},
+  op/.style={draw,rounded corners=1.5pt,fill=blue!6,minimum height=1.0cm,text width=6.4cm,align=center},
+  fin/.style={op,fill=orange!18}]
+\foreach \x/\ten in {0/LNDb (đánh giá chính),7.6/NSCLC-Radiogenomics (kiểm nghiệm mở rộng)} \node[font=\footnotesize\bfseries] at (\x,0.85) {\ten};
+\node[op] (b0) at (0,0) {294 ca CT được thu thập};
+\node[op] (b1) at (0,-1.55) {\so{ln.ca} ca có nhãn công khai};
+\node[op] (b2) at (0,-3.1) {\so{ln.not} nốt đích từ 3~mm ở \so{ln.bn} bệnh nhân};
+\node[op] (b3) at (0,-4.65) {\so{ln.ge2.not} nốt có từ hai bác sĩ khoanh ở \so{ln.ge2.bn} bệnh nhân};
+\node[fin] (b4) at (0,-6.2) {\textbf{\so{ln.a3.not} nốt 3/3} ở \so{ln.a3.bn} bệnh nhân: nhóm báo cáo chính};
+\draw[->] (b0)--(b1); \draw[->] (b1)--(b2); \draw[->] (b2)--(b3); \draw[->] (b3)--(b4);
+\node[op] (a0) at (7.6,0) {\so{loc.nsclc.0} bệnh nhân};
+\node[op] (a1) at (7.6,-1.55) {\so{loc.nsclc.1}: có mặt nạ khối u gốc trên CT};
+\node[op] (a2) at (7.6,-3.1) {\so{loc.nsclc.2}: ghép được mặt nạ với đúng chuỗi ảnh};
+\node[op] (a3) at (7.6,-4.65) {\so{loc.nsclc.3}: lát $\le$ 2,5~mm, đường kính $\le$ 30~mm};
+\node[fin] (a4) at (7.6,-6.2) {\textbf{\so{loc.nsclc.4}}: mặt nạ nằm gọn trong khung $64\times64$ điểm ảnh};
+\draw[->] (a0)--(a1); \draw[->] (a1)--(a2); \draw[->] (a2)--(a3); \draw[->] (a3)--(a4);
+\end{tikzpicture}

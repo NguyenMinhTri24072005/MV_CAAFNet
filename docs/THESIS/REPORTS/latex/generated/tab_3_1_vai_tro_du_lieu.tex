@@ -1,0 +1,19 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Vai trò của bốn bộ dữ liệu trong đề tài}\label{tab:vai-tro-du-lieu}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}P{3.3cm}P{2.1cm}P{3.6cm}L@{}}
+\toprule
+\textbf{Bộ dữ liệu} & \textbf{Số ca dùng} & \textbf{Nhãn} & \textbf{Vai trò}\\
+\midrule
+LUNA16~\cite{setio2017luna16} & 888 ca chụp & Tâm và đường kính nốt; mặt nạ ánh xạ từ LIDC-IDRI & Huấn luyện, chọn mô hình và kiểm thử nội bộ cho cả phát hiện và phân đoạn\\
+\addlinespace
+LIDC-IDRI~\cite{armato2011lidc} & 1.018 ca chụp & Đường biên của tối đa bốn bác sĩ & Huấn luyện và kiểm thử nội bộ cho phân đoạn, độc lập với LUNA16\\
+\addlinespace
+LNDb~\cite{pedrosa2019lndb} & 236 ca chụp & Mặt nạ riêng của một đến ba bác sĩ & Đánh giá ngoại viện chính, cùng bài toán nốt phổi\\
+\addlinespace
+NSCLC-Radiogenomics~\cite{bakr2018nsclc} & 66 bệnh nhân & Một mặt nạ khối u bán tự động & Kiểm nghiệm mở rộng trên khối u ung thư phổi\\
+\bottomrule
+\end{tabularx}
+\end{table}

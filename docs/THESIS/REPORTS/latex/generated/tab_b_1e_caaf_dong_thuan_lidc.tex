@@ -1,0 +1,24 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Dice theo lát (\%) trên LIDC-IDRI theo số bác sĩ đồng thuận}\label{tab:b-caaf-dt-lidc}
+\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccccccc@{}}
+\toprule
+& \multicolumn{5}{c}{\textbf{Theo bệnh nhân}} & \multicolumn{5}{c}{\textbf{Theo lát}}\\
+\cmidrule(lr){2-6}\cmidrule(lr){7-11}
+\textbf{Cấu hình} & 1/4 & 2/4 & 3/4 & \textbf{4/4} & Toàn tập & 1/4 & 2/4 & 3/4 & \textbf{4/4} & Toàn tập\\
+\midrule
+ResUNet++ (SE) & 69,12 & 69,17 & 76,10 & 82,19 & 76,08 & 79,45 & 79,01 & 82,19 & 86,01 & 82,59\\
+PA-ResUNet & 69,95 & 69,02 & 73,70 & 81,87 & 75,60 & 77,74 & 78,52 & 83,42 & 85,79 & 82,23\\
+CA-ResUNet & 69,10 & 68,72 & 74,10 & 82,85 & 75,86 & 78,57 & 78,04 & 83,16 & 85,82 & 82,31\\
+PCAM + Dice & 68,42 & 69,31 & 74,20 & 82,91 & 75,85 & 78,43 & 78,09 & 83,14 & 85,87 & 82,31\\
+CAAF + Dice & 70,96 & 69,09 & 75,80 & 82,28 & 76,43 & 78,58 & 78,59 & 82,68 & 85,91 & 82,36\\
+CAAF + Sobel & 69,13 & 67,84 & 76,06 & 82,19 & 75,86 & 78,40 & 79,50 & 82,78 & 86,84 & 82,88\\
+CAAF + Laplacian & 69,32 & 68,51 & 74,97 & 82,64 & 75,97 & 78,01 & 78,22 & 82,53 & 85,84 & 82,10\\
+CAAF + Hausdorff & 68,78 & 68,02 & 72,68 & 83,11 & 75,49 & 75,74 & 73,80 & 81,53 & 85,01 & 80,30\\
+\midrule
+Số lát & 259 & 185 & 253 & 503 & 1.200 & 284 & 203 & 214 & 499 & 1.200\\
+\bottomrule
+\end{tabular*}
+\end{table}

@@ -1,0 +1,42 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Các thông số chính khi phục dựng CAAF-ResUNet và nguồn gốc của từng thông số}\label{tab:thong-so-phuc-dung}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}P{3.9cm}P{3.5cm}P{1.75cm}L@{}}
+\toprule
+\textbf{Thông số} & \textbf{Giá trị dùng} & \textbf{Nguồn} & \textbf{Ghi chú}\\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Kiến trúc}}\\
+\addlinespace[1pt]
+Số kênh các tầng & 32, 64, 128, 256 & Bài báo & --\\
+Tốc độ giãn nở của ASPP & 6, 12, 18 & Bài báo & Không có nhánh gộp toàn cục, theo sơ đồ gốc\\
+Lưới gộp của AAC & $8\times8$ & Bài báo & Tính một lần từ tầng đầu, dùng chung cho ba khối AAF\\
+Nhánh tắt của khối dư & Conv $3\times3$ & Bổ sung & Giảm răng cưa khi bước trượt bằng 2\\
+Truy vấn và khóa của PAM & $C/8$ kênh & Bổ sung & Theo DANet; $\gamma$ khởi tạo bằng 0\\
+Kết nối tắt & Lấy trước khối chú ý & Bổ sung & Nhánh giải mã nhận đặc trưng chưa qua chú ý\\
+\addlinespace[3pt]
+\multicolumn{4}{@{}l}{\textit{Hàm mất mát}}\\
+\addlinespace[1pt]
+Trọng số biên $\lambda$ & 1 & Bài báo & --\\
+Dạng mất mát Hausdorff & Khả vi hai chiều & Hiệu chỉnh & Có đạo hàm cho cả vùng thừa và vùng thiếu, công thức~\eqref{eq:hd-bidir}\\
+Neo BCE, hệ số $\alpha$ & 0,2 & Hiệu chỉnh & Giữ đạo hàm khi hàm sigmoid bão hòa (Mục~\ref{sec:on-dinh})\\
+Khởi động biên & 5 epoch & Hiệu chỉnh & Tránh mất mát biên lấn át ở đầu quá trình huấn luyện\\
+\addlinespace[3pt]
+\multicolumn{4}{@{}l}{\textit{Huấn luyện và đánh giá}}\\
+\addlinespace[1pt]
+Bộ tối ưu, tốc độ học & AdamW, $10^{-4}$ & Bài báo & Suy giảm trọng số 0,01 là giá trị bổ sung\\
+Lịch tốc độ học & Giảm 10 lần mỗi 30 epoch & Bài báo & 100 epoch\\
+Kích thước lô & 16 & Bổ sung & --\\
+Điểm lưu dùng để báo cáo & Epoch cuối & Bổ sung & Bài báo không dùng tập kiểm định riêng\\
+Ngưỡng nhị phân & 0,5 & Bổ sung & --\\
+\addlinespace[3pt]
+\multicolumn{4}{@{}l}{\textit{Dữ liệu}}\\
+\addlinespace[1pt]
+Cửa sổ HU & $[-1000,\,400]$ & Bổ sung & Giữ khoảng cách điểm ảnh gốc\\
+Tâm khung cắt & Trọng tâm 3D của nốt & Bổ sung & Cùng một tâm cho mọi lát của nốt\\
+\bottomrule
+\end{tabularx}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Bài báo: lấy từ văn bản, công thức hoặc hình của~\cite{pham2025caaf}. Bổ sung: bài báo không nêu, đề tài tự chọn. Hiệu chỉnh: thay đổi so với công thức gốc để đạo hàm hoạt động đúng.\end{minipage}
+\end{table}

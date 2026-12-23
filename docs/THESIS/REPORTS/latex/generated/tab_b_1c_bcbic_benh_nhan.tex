@@ -1,0 +1,20 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Giao thức cắt dịch tâm khi chia theo bệnh nhân, đặt cạnh cách chia ngẫu nhiên theo mẫu}\label{tab:b-bcbic}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+& \multicolumn{4}{c}{\textbf{Chia theo bệnh nhân}} & \multicolumn{2}{c}{\textbf{Chia theo mẫu}}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}
+\textbf{Cấu hình} & Dice 4/4 & Dice toàn tập & Sens. & Pred/GT & Dice 4/4 & Dice toàn tập\\
+\midrule
+ResUNet++ (SE) & 88,23 & 84,28 $\pm$ 19,63 & 84,84 & 0,992 & 95,55 & 95,12 $\pm$ 7,23\\
+PCAM + Dice & 89,17 & 84,65 $\pm$ 19,14 & 85,19 & 0,986 & 95,49 & 95,14 $\pm$ 5,57\\
+CAAF + Dice & 88,40 & 85,14 $\pm$ 17,76 & 85,35 & 0,975 & 95,40 & 95,01 $\pm$ 6,01\\
+CAAF + Hausdorff & 88,95 & 85,66 $\pm$ 18,16 & 84,95 & 0,956 & 91,61 & 90,91 $\pm$ 8,66\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Hai cách chia dùng cùng một bộ mẫu. Bốn cấu hình đại diện được huấn luyện thêm với cách chia theo bệnh nhân.\end{minipage}
+\end{table}

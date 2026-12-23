@@ -1,0 +1,21 @@
+% TỰ SINH bởi scripts/sinh_muc_5_5.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Tầng 2 trên NSCLC-Radiogenomics: điểm bấm tại tâm khối u, không có bán kính}\label{tab:nsclc-tang-2}
+\scriptsize\setlength{\tabcolsep}{1.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccccccc@{}}
+\toprule
+& \multicolumn{5}{c}{\textbf{Dice 3D (\%) theo độ lệch điểm bấm}} & $|\Delta\mathcal{V}|$ & $|\Delta d|$ & \textbf{Lát} & \textbf{Thất} & \textbf{$p$}\\
+\cmidrule(lr){2-6}
+\textbf{Bộ phân đoạn} & 0 px & KTC 95\% & 0 px, nốt & 3 px & 6 px & (\%) & (mm) & \textbf{thừa} & \textbf{bại} & \textbf{Holm}\\
+\midrule
+CAAF (BCBIC) & 68,18 & [64,6; 71,7] & 68,18 & 68,13 & 68,27 & 42,0 & 3,50 & 0,33 & 0,0 & $<0{,}001$\\
+PA (BCBIC) & 69,29 & [65,9; 72,6] & 69,29 & 69,46 & 69,35 & 40,2 & 3,40 & 0,62 & 0,0 & $0{,}008$\\
+CAAF v1.0.0 & 71,41 & [67,9; 74,7] & 71,41 & 71,28 & 71,27 & 35,7 & \textbf{3,18} & 2,48 & 0,0 & $0{,}581$\\
+RGSN (LUNA16) & \textbf{71,66} & [68,2; 75,0] & \textbf{71,66} & \textbf{71,64} & \textbf{71,73} & 35,7 & 3,38 & 1,88 & 0,0 & --\\
+RGSN (LIDC) & 71,35 & [67,9; 74,8] & 71,35 & 70,80 & 71,67 & \textbf{35,0} & 3,41 & 2,47 & 0,0 & $0{,}916$\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Ký hiệu như Bảng~\ref{tab:tang-2}. Mỗi bệnh nhân có một khối u, nên trung bình theo nốt và theo bệnh nhân trùng nhau.\end{minipage}
+\end{table}

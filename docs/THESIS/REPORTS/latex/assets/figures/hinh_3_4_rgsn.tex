@@ -1,0 +1,33 @@
+% RGSN-CAAFNet-2.5D (A3)
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=5pt]},
+  io/.style={draw,rounded corners=1.5pt,fill=gray!12,minimum height=0.95cm,minimum width=2.7cm,align=center},
+  nw/.style={draw,rounded corners=1.5pt,fill=orange!18,minimum height=0.95cm,minimum width=2.7cm,align=center},
+  enc/.style={draw,fill=blue!12,minimum height=0.72cm,minimum width=2.3cm},
+  dec/.style={draw,fill=blue!6,minimum height=0.72cm,minimum width=1.7cm},
+  se/.style={draw,rounded corners=1.5pt,fill=orange!18,minimum height=0.72cm,minimum width=1.3cm},
+  att/.style={draw,rounded corners=1.5pt,fill=green!10,minimum height=0.72cm,minimum width=1.3cm}]
+\node[io] (v) at (0,0) {Ảnh CT, tâm $\hat{\vect c}$,\\ bán kính $\hat r$};
+\node[nw] (c) at (0,-1.9) {Cắt khung $L(\hat r)$,\\ đưa về $64\times64$};
+\node[nw] (p) at (0,-3.8) {Tiên nghiệm\\ Gauss $P$};
+\node[io,minimum width=1.75cm] (i) at (3.2,-2.85) {$4\times64^2$};
+\draw[->] (v)--(c); \draw[->] (v.west)-- ++(-0.35,0) |- (p.west);
+\draw[->] (c.east)-|(i.north) node[pos=0.28,above]{3 lát}; \draw[->] (p.east)-|(i.south) node[pos=0.28,below]{1 kênh};
+\node[enc] (e1) at (6.3,0) {$32$, $64^2$};
+\node[enc] (e2) at (6.3,-1.9) {$64$, $32^2$};
+\node[enc] (e3) at (6.3,-3.8) {$128$, $16^2$};
+\node[enc,fill=gray!15] (b) at (6.3,-5.5) {$256$, $8^2$, ASPP};
+\node[se] (s1) at (8.7,-0.95) {SE};
+\node[att] (a2) at (8.7,-2.85) {AAF};
+\node[att] (a3) at (8.7,-4.7) {AAF};
+\node[dec] (d3) at (11.4,-3.8) {$16^2$}; \node[dec] (d2) at (11.4,-1.9) {$32^2$}; \node[dec] (d1) at (11.4,0) {$64^2$};
+\draw[->] (i.east)-- ++(0.45,0) |- (e1.west);
+\draw[->] (e1.south)|-(s1); \draw[->] (s1.south)|-([yshift=-3pt]e2.east);
+\draw[->] (e2.south)|-(a2); \draw[->] (a2.south)|-([yshift=-3pt]e3.east);
+\draw[->] (e3.south)|-(a3); \draw[->] (a3.south)|-([yshift=3pt]b.east);
+\draw[->] ([yshift=-5pt]b.east)-|(d3.south); \draw[->] (d3)--(d2); \draw[->] (d2)--(d1);
+\draw[->,dashed] (e1)--(d1); \draw[->,dashed] ([yshift=5pt]e2.east)--([yshift=5pt]d2.west); \draw[->,dashed] ([yshift=5pt]e3.east)--([yshift=5pt]d3.west);
+\node[nw,minimum width=2.3cm] (o) at (14.4,0) {Khôi phục\\ về lưới gốc};
+\node[nw,minimum width=2.3cm] (t) at (14.4,-1.9) {Lan truyền có\\ kiểm tra liên thông};
+\node[io,minimum width=2.3cm] (m) at (14.4,-3.8) {Mặt nạ 3D};
+\draw[->] (d1)--(o); \draw[->] (o)--(t); \draw[->] (t)--(m);
+\end{tikzpicture}

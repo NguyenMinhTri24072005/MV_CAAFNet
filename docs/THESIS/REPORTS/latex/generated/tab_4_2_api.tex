@@ -1,0 +1,27 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Các điểm truy cập chính của máy chủ}\label{tab:api}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}P{1.6cm}P{7.9cm}L@{}}
+\toprule
+\textbf{Lệnh} & \textbf{Đường dẫn} & \textbf{Chức năng}\\
+\midrule
+POST & \texttt{/studies} & Tải ca chụp hoặc gói kết quả, tạo phiên làm việc\\
+GET & \texttt{/studies/\{study\_id\}/slices/\{z\}} & Ảnh một lát theo cửa sổ HU\\
+POST & \texttt{/studies/\{study\_id\}/detect} & Quét gợi ý nốt, trả về danh sách ứng viên\\
+POST & \texttt{/studies/\{study\_id\}/segmentations} & Phân đoạn 3D từ một điểm, kèm bán kính nếu có\\
+PATCH & \texttt{/studies/\{study\_id\}/segmentations/\{sid\}} & Lưu chỉnh sửa theo lát, có kiểm tra phiên bản\\
+GET & \texttt{/studies/\{study\_id\}/segmentations/\{sid\}} & Mặt nạ, số đo và nguồn gốc của mặt nạ\\
+GET & \texttt{/studies/\{study\_id\}/export-package} & Tải gói kết quả của ca\\
+POST & \texttt{/studies/import-package} & Mở lại gói kết quả đã lưu\\
+DELETE & \texttt{/studies/\{study\_id\}} & Xóa phiên và mọi dữ liệu của phiên\\
+GET & \texttt{/info} & Phiên bản và mô hình đang phục vụ\\
+POST & \texttt{/admin/reload-detect-registry} & Nạp lại bộ phát hiện theo danh mục mô hình\\
+POST & \texttt{/admin/reload-registry} & Nạp lại bộ phân đoạn theo danh mục mô hình\\
+GET & \texttt{/readyz} & Kiểm tra dịch vụ đã sẵn sàng\\
+\bottomrule
+\end{tabularx}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Các đường dẫn, trừ \texttt{/readyz}, có tiền tố \texttt{/api/v1}. Hai lệnh nạp lại mô hình cần mã quản trị.\end{minipage}
+\end{table}

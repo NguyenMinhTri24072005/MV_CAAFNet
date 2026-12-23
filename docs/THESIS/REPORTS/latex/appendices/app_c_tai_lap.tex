@@ -1,0 +1,54 @@
+% !TEX root = ../main.tex
+\chapter{CẤU TRÚC KHO MÃ VÀ LỆNH TÁI LẬP}\label{app:tai-lap}
+
+\section{Cấu trúc kho mã nguồn}
+
+\begin{table}[htbp]
+\centering
+\caption{Các thư mục chính của kho mã}\label{tab:c-thu-muc}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}P{4.4cm}L@{}}
+\toprule
+\textbf{Thư mục} & \textbf{Nội dung}\\
+\midrule
+\texttt{configs/} & Cấu hình YAML của ba họ mô hình; mỗi tệp chỉ ghi phần khác với cấu hình gốc\\
+\texttt{src/data/}, \texttt{src/models/}, \texttt{src/losses/} & Tiền xử lý, mạng và hàm mất mát của CAAF-ResUNet phục dựng\\
+\texttt{src/detect/} & Bộ phát hiện 3D: tiền xử lý, mạng, hàm mất mát, FROC, xuất gói mô hình\\
+\texttt{src/rgsn/} & RGSN-CAAFNet-2.5D: lấy mẫu khung cắt, huấn luyện, đánh giá, thống kê theo bệnh nhân\\
+\texttt{app/backend/}, \texttt{app/frontend/} & Thư viện suy luận, máy chủ và giao diện web\\
+\texttt{notebooks/} & Notebook Colab gọi các lệnh trong mã nguồn\\
+\texttt{tools/} & Tải dữ liệu ngoại viện, đo bộ nhớ, đo tốc độ, diễn tập thay nóng, lập báo cáo\\
+\texttt{tests/} & Kiểm thử của phần nghiên cứu\\
+\texttt{reports/} & Bảng, hình và tệp JSON kết quả\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Danh mục lệnh tái lập kết quả}
+
+Các lệnh chạy từ thư mục gốc. Phần trong ngoặc nhọn là đường dẫn tùy máy. Trong bảng, \texttt{PY} viết tắt cho \texttt{uv run python -m}.
+
+\begin{table}[htbp]
+\centering
+\caption{Lệnh tái lập theo từng bước}\label{tab:c-lenh}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}P{3.2cm}L@{}}
+\toprule
+\textbf{Bước} & \textbf{Lệnh}\\
+\midrule
+Cài môi trường & \texttt{uv venv -{}-python 3.12.10} rồi \texttt{uv pip install -r requirements-local.txt}\\\addlinespace
+Lập chỉ mục & \texttt{PY src.data.build\_index -{}-lidc-dir <LIDC> -{}-luna16-dir <LUNA16> -{}-out-dir data/index}\\\addlinespace
+Tiền xử lý 2D & \texttt{PY src.data.preprocess\_luna16 -{}-out-dir data/interim/luna16}\\\addlinespace
+Chia tập, đóng gói & \texttt{PY src.data.make\_splits}, sau đó \texttt{PY src.data.pack\_h5}\\\addlinespace
+Huấn luyện CAAF & \texttt{PY src.train -{}-config configs/caaf\_hausdorff.yaml -{}-dataset luna16 -{}-data-dir <dl> -{}-out-dir experiments}\\\addlinespace
+Đánh giá CAAF & \texttt{PY src.evaluate -{}-run-dir <run> -{}-ckpt last -{}-split test}\\\addlinespace
+Huấn luyện bộ phát hiện & \texttt{PY src.detect.train\_det -{}-config configs/detect/scpm\_full\_aug3d\_cos.yaml}\\\addlinespace
+Huấn luyện RGSN & \texttt{PY src.rgsn.train\_25d -{}-config configs/rgsn/a3\_gauss\_prior.yaml}\\\addlinespace
+Đo Dice 3D nội bộ & \texttt{PY src.rgsn.eval\_internal\_click -{}-luna16-dir <LUNA16> -{}-lidc-dir <LIDC>}\\\addlinespace
+Diễn tập thay nóng & \texttt{app/backend/.venv/Scripts/python.exe tools/rehearse\_hotswap.py}\\\addlinespace
+Sinh bảng và hình của báo cáo & \texttt{sinh\_noi\_bo.py} và \texttt{sinh\_muc\_5\_5.py} trong \texttt{scripts/} của báo cáo\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Mỗi lệnh có tùy chọn \texttt{-{}-help} liệt kê đầy đủ tham số. Trọng số và dữ liệu không nằm trong kho mã vì dung lượng lớn và vì điều khoản của từng bộ dữ liệu.

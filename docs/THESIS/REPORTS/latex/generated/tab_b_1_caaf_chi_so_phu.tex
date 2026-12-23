@@ -1,0 +1,27 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Chỉ số của mười một cấu hình trên toàn tập kiểm thử LUNA16 theo ba giao thức dữ liệu}\label{tab:b-caaf-phu}
+\tiny\setlength{\tabcolsep}{1pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccccccccc@{}}
+\toprule
+& \multicolumn{4}{c}{\textbf{Theo bệnh nhân}} & \multicolumn{4}{c}{\textbf{Theo lát}} & \multicolumn{4}{c}{\textbf{Cắt dịch tâm}}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-13}
+\textbf{Cấu hình} & Dice & IoU & Sens. & P/G & Dice & IoU & Sens. & P/G & Dice & IoU & Sens. & P/G\\
+\midrule
+ResUNet++ (SE) & 81,3 $\pm$ 18,9 & 71,8 & 84,4 & 0,96 & 86,1 $\pm$ 12,6 & 77,3 & 87,4 & 0,98 & 95,1 $\pm$ 7,2 & 91,3 & 95,2 & 0,99\\
+PA-ResUNet & 81,3 $\pm$ 19,0 & 71,9 & 84,2 & 0,96 & 85,8 $\pm$ 13,4 & 77,1 & 86,9 & 0,98 & 95,3 $\pm$ 5,2 & 91,5 & 95,1 & 0,99\\
+CA-ResUNet & 81,1 $\pm$ 19,7 & 71,7 & 84,3 & 0,96 & 86,0 $\pm$ 13,0 & 77,2 & 87,1 & 0,98 & 95,1 $\pm$ 7,0 & 91,2 & 94,9 & 0,99\\\addlinespace[2pt]
+PCAM + Dice & 81,1 $\pm$ 19,3 & 71,6 & 84,5 & 0,97 & 86,1 $\pm$ 12,6 & 77,4 & 87,4 & 0,98 & 95,1 $\pm$ 5,6 & 91,2 & 95,0 & 0,99\\
+PCAM + Sobel & 81,5 $\pm$ 19,0 & 72,0 & 84,1 & 0,96 & 86,4 $\pm$ 12,6 & 77,8 & 87,6 & 0,98 & 94,9 $\pm$ 6,8 & 90,9 & 94,7 & 0,99\\
+PCAM + Laplacian & 80,9 $\pm$ 19,7 & 71,5 & 83,7 & 0,96 & 86,1 $\pm$ 12,7 & 77,4 & 87,1 & 0,98 & 94,9 $\pm$ 7,1 & 91,0 & 94,9 & 0,99\\
+PCAM + Hausdorff & 81,4 $\pm$ 19,1 & 72,0 & 81,4 & 0,90 & 84,7 $\pm$ 13,6 & 75,5 & 83,1 & 0,91 & 91,1 $\pm$ 7,9 & 84,4 & 88,7 & 0,92\\\addlinespace[2pt]
+CAAF + Dice & 81,5 $\pm$ 18,9 & 72,0 & 84,1 & 0,96 & 85,9 $\pm$ 13,3 & 77,2 & 87,3 & 0,98 & 95,0 $\pm$ 6,0 & 91,0 & 94,7 & 0,99\\
+CAAF + Sobel & 81,0 $\pm$ 19,5 & 71,6 & 83,6 & 0,95 & 86,1 $\pm$ 13,5 & 77,5 & 86,6 & 0,96 & 95,0 $\pm$ 6,2 & 91,0 & 94,8 & 0,98\\
+CAAF + Laplacian & 81,2 $\pm$ 19,0 & 71,6 & 83,5 & 0,95 & 85,9 $\pm$ 13,2 & 77,2 & 86,9 & 0,98 & 95,0 $\pm$ 5,9 & 90,9 & 94,8 & 0,99\\
+CAAF + Hausdorff & 81,0 $\pm$ 19,4 & 71,5 & 80,4 & 0,87 & 84,1 $\pm$ 15,0 & 74,8 & 82,6 & 0,90 & 90,9 $\pm$ 8,7 & 84,2 & 88,5 & 0,91\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Trung bình theo 1.200 mẫu, kèm độ lệch chuẩn của Dice. Dice, IoU và Sensitivity (Sens.) tính bằng \%, P/G là tỉ số diện tích Pred/GT. Cột ``Cắt dịch tâm'' chia ngẫu nhiên theo mẫu.\end{minipage}
+\end{table}

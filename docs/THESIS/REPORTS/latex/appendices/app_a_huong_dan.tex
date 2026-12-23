@@ -1,0 +1,33 @@
+% !TEX root = ../main.tex
+\chapter{HƯỚNG DẪN CÀI ĐẶT VÀ SỬ DỤNG}\label{app:huong-dan}
+
+\section{Yêu cầu hệ thống và cài đặt}
+
+Ứng dụng chạy trên Windows, Linux hoặc macOS có CPU 64-bit từ 4 luồng và bộ nhớ từ 8~GB. Không cần GPU. Có hai cách cài đặt:
+
+\textbf{Chạy trực tiếp trên Windows.} Cài \texttt{uv} và \texttt{pnpm}, đặt các gói mô hình vào thư mục \texttt{models/}, rồi chạy \texttt{app\textbackslash start.bat}. Chương trình khởi động máy chủ, chờ mô hình nạp xong và mở giao diện tại \texttt{http://localhost:3000}.
+
+\textbf{Chạy bằng Docker.} Trong thư mục \nolinkurl{app/deploy}, sao chép \texttt{.env.example} thành \texttt{.env} rồi chạy \texttt{docker compose up -d -{}-build -{}-wait}. Giao diện nằm tại \texttt{http://127.0.0.1:8080}. Các gói mô hình không nằm trong ảnh Docker mà được gắn vào ở chế độ chỉ đọc.
+
+\section{Quy trình phát hiện và phân đoạn}
+
+\begin{enumerate}
+  \item \textbf{Tải ca chụp.} Chọn một tệp nén chứa chuỗi DICOM, một cặp tệp \texttt{.mhd}/\texttt{.raw} hoặc một tệp NIfTI. Nếu ảnh không hợp lệ, ứng dụng nêu rõ nguyên nhân.
+  \item \textbf{Quét gợi ý.} Bấm nút quét nốt. Quá trình này mất vài phút trên CPU phổ thông; trong lúc chờ vẫn xem được ảnh. Có thể giảm ngưỡng điểm để hiện thêm ứng viên.
+  \item \textbf{Phân đoạn.} Chọn một gợi ý và yêu cầu phân đoạn. Nếu nốt không có trong danh sách, chọn công cụ chấm điểm và bấm vào tâm nốt.
+  \item \textbf{Chỉnh sửa.} Dùng cọ, tẩy, đa giác hoặc lasso trên từng lát. Hoàn tác bằng \texttt{Ctrl+Z}. Sau khi lưu, số đo được tính lại.
+  \item \textbf{Xuất kết quả.} Tải gói kết quả gồm mặt nạ NIfTI, số đo và thông tin nguồn gốc. Gói này mở lại được bằng ứng dụng, còn mặt nạ mở được bằng các phần mềm ảnh y tế khác.
+\end{enumerate}
+
+\section{Thay nóng mô hình}\label{app:thay-nong}
+
+Thao tác này dành cho người quản trị và yêu cầu máy chủ được khởi động với biến môi trường \texttt{ADMIN\_TOKEN}.
+
+\begin{enumerate}
+  \item Chép gói mô hình mới vào thư mục mô hình, theo cấu trúc \texttt{<tên>/<phiên bản>/}.
+  \item Trong \nolinkurl{app/models/registry.yaml} (bộ phân đoạn) và \nolinkurl{registry_detect.yaml} (bộ phát hiện), thêm mục mới kèm mã băm. Đổi trạng thái của gói mới thành \texttt{production} và gói cũ thành \texttt{archived}.
+  \item Gửi lệnh \texttt{POST} tới \nolinkurl{/api/v1/admin/reload-registry} và \nolinkurl{/api/v1/admin/reload-detect-registry}, kèm tiêu đề \texttt{Authorization: Bearer <mã quản trị>}.
+  \item Kiểm tra trường \texttt{swapped} trong phản hồi và phiên bản tại \nolinkurl{/api/v1/info}. Nếu \texttt{swapped} là \texttt{false}, gói cũ vẫn đang phục vụ và trường \texttt{error} cho biết nguyên nhân.
+\end{enumerate}
+
+Để khôi phục, đổi lại hai trạng thái trên rồi gọi lại các lệnh nạp. Tệp gói cũ không bị xóa khi thay mô hình.

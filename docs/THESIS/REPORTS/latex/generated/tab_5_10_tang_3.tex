@@ -1,0 +1,23 @@
+% TỰ SINH bởi scripts/sinh_muc_5_5.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Tầng 3 trên LNDb, nốt 3/3: tỷ lệ bỏ sót và Dice 3D của bảy hệ thống ghép nối (\%)}\label{tab:tang-3}
+\scriptsize\setlength{\tabcolsep}{1pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llcccccccccccc@{}}
+\toprule
+& & \multicolumn{3}{c}{\textbf{Auto Top-1}} & \multicolumn{3}{c}{\textbf{Assisted Top-3}} & \multicolumn{3}{c}{\textbf{Assisted Top-5}} & \multicolumn{3}{c}{\textbf{Assisted Top-10}}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}\cmidrule(lr){12-14}
+\textbf{Mã} & \textbf{Hệ thống} & sót & BN & nốt & sót & BN & nốt & sót & BN & nốt & sót & BN & nốt\\
+\midrule
+S1 & D0 + v1 & 41,9 & 48,14 & 43,24 & 19,2 & 66,31 & 63,18 & 18,2 & 66,96 & 64,66 & 18,2 & 66,96 & 64,66\\
+S2 & D3 + CAAF-B & 35,9 & 50,69 & 44,74 & \textbf{11,6} & 67,38 & 64,70 & \textbf{11,6} & 67,38 & 64,70 & \textbf{10,6} & 67,64 & 65,28\\
+S3 & D3 + PA-B & 35,9 & 50,29 & 44,48 & \textbf{11,6} & 67,24 & 65,01 & \textbf{11,6} & 67,24 & 65,01 & \textbf{10,6} & 67,24 & 65,01\\
+S4 & D3 + v1 & 35,9 & 52,17 & 46,41 & \textbf{11,6} & 71,33 & 69,43 & \textbf{11,6} & 71,33 & 69,43 & \textbf{10,6} & 71,98 & 70,90\\
+S5 & D3 + RGSN-L16 & 35,9 & 53,34 & 47,33 & \textbf{11,6} & \textbf{72,85} & \textbf{70,90} & \textbf{11,6} & \textbf{72,85} & \textbf{70,90} & \textbf{10,6} & \textbf{73,63} & \textbf{72,66}\\
+S6 & D3 + RGSN-LIDC & 35,9 & 51,97 & 46,19 & \textbf{11,6} & 71,19 & 69,43 & \textbf{11,6} & 71,19 & 69,43 & \textbf{10,6} & 71,90 & 71,04\\
+S7 & D4 + RGSN-L16 & \textbf{31,3} & \textbf{57,21} & \textbf{51,12} & 13,1 & 71,84 & 69,40 & 13,1 & 71,84 & 69,40 & 12,1 & 72,62 & 71,16\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize v1: CAAF v1.0.0; hậu tố L16 và LIDC chỉ tập huấn luyện của RGSN; CAAF-B và PA-B là hai mô hình huấn luyện theo giao thức cắt dịch tâm (BCBIC). Nốt bị bỏ sót có Dice bằng 0. BN: Dice 3D trung bình theo bệnh nhân; nốt: trung bình theo nốt; tỷ lệ bỏ sót tính theo bệnh nhân. Chữ đậm: giá trị tốt nhất.\end{minipage}
+\end{table}

@@ -1,0 +1,31 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Quy tắc dừng lan truyền: kết quả kiểm thử trên toàn tập}\label{tab:b-dung}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+\textbf{Cấu hình} & \textbf{Dice 3D (\%)} & KTC 95\% & $\Delta$ & $|\Delta\mathcal{V}|$ (\%) & \textbf{Lát thừa} & $p$ Holm\\
+\midrule
+\multicolumn{7}{@{}l}{\textit{LUNA16, tập kiểm thử, toàn tập: 165 nốt, 93 bệnh nhân}}\\
+\addlinespace[1pt]
+A0 & 78,28 & [75,7; 80,6] & -- & 46,9 & 3,80 & --\\
+A0 + quy tắc dừng, chỉ có điểm bấm & 81,82 & [79,6; 83,8] & +3,53 & 25,2 & 2,23 & $<0{,}001$\\
+A0 + quy tắc dừng, có bán kính & \textbf{82,05} & [80,1; 83,9] & +3,77 & 24,7 & 2,28 & $<0{,}001$\\
+\addlinespace[3pt]
+\multicolumn{7}{@{}l}{\textit{LIDC-IDRI, tập kiểm thử, toàn tập: 230 nốt, 83 bệnh nhân}}\\
+\addlinespace[1pt]
+A0 & 72,30 & [68,7; 75,7] & -- & 84,5 & 3,34 & --\\
+A0 + quy tắc dừng, chỉ có điểm bấm & \textbf{76,31} & [73,3; 79,2] & +4,01 & 32,9 & 1,43 & $<0{,}001$\\
+A0 + quy tắc dừng, có bán kính & 76,23 & [73,3; 78,9] & +3,93 & 32,1 & 1,52 & $<0{,}001$\\
+\addlinespace[3pt]
+\multicolumn{7}{@{}l}{\textit{LIDC-IDRI, bệnh nhân A0 chưa gặp khi huấn luyện, toàn tập: 112 nốt, 36 bệnh nhân}}\\
+\addlinespace[1pt]
+A0 & 66,80 & [61,0; 72,2] & -- & 104,4 & 3,69 & --\\
+A0 + quy tắc dừng, chỉ có điểm bấm & 70,53 & [65,4; 75,3] & +3,74 & 38,5 & 1,04 & $0{,}027$\\
+A0 + quy tắc dừng, có bán kính & \textbf{71,14} & [66,3; 75,6] & +4,34 & 33,7 & 1,20 & $0{,}005$\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Cách tính như Bảng~\ref{tab:dung-lan-truyen}. Toàn tập LIDC-IDRI gồm cả nốt chỉ có một hoặc hai bác sĩ khoanh.\end{minipage}
+\end{table}

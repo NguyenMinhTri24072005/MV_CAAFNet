@@ -1,0 +1,26 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Cấu hình của năm bộ phát hiện 3D}\label{tab:cau-hinh-detector}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccc@{}}
+\toprule
+ & \textbf{D0} & \textbf{D1} & \textbf{D2} & \textbf{D3} & \textbf{D4}\\
+\midrule
+Khung mạng & Chữ U & Chữ U & Chữ U & Chữ U & FPN\\
+Số kênh các tầng & 16/32/64/128 & 16/32/64/128 & 24/48/96/192 & 24/48/96/192 & 32/64/64/64\\
+Lưới đầu ra & $24^3$ & $24^3$ & $24^3$, $48^3$ & $24^3$, $48^3$ & $48^3$ (hai đầu)\\
+Bản đồ tọa độ & -- & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$\\
+Khối SE 3D & -- & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$\\
+Gộp giãn nở (SAC) & -- & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$\\
+Mất mát phân loại & Focal & Re-Focal & Re-Focal & Re-Focal & Re-Focal\\
+$\lambda_s$ của SIoU++ & 0 & 0 & 2 & 2 & 2\\
+Tăng cường 3D & -- & -- & -- & $\checkmark$ & --\\
+Lịch tốc độ học & Bậc thang & Bậc thang & Bậc thang & Cosine & Bậc thang\\
+Số epoch & 160 & 160 & 160 & 160 & 170\\
+Số tham số (triệu) & 2,80 & 4,17 & 9,79 & 9,79 & 3,47\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Cả năm cấu hình dùng chung dữ liệu, cách chia tập, hạt giống ngẫu nhiên, gán nhãn Top-7, OHEM và bộ tối ưu SGD.\end{minipage}
+\end{table}

@@ -1,0 +1,35 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Kết quả của cấu hình A3 trên toàn tập kiểm thử nội bộ}\label{tab:b-a3-toan-tap}
+\footnotesize\setlength{\tabcolsep}{5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+\textbf{Chỉ số} & \textbf{Số nốt} & \textbf{Có $\hat{r}$} & \textbf{Chỉ bấm} & \textbf{Chênh lệch}\\
+\midrule
+\multicolumn{5}{@{}l}{\textit{LUNA16: 165 nốt, 93 bệnh nhân}}\\
+\addlinespace[1pt]
+Dice theo nốt (\%) & & 88,00 & 86,61 & +1,39\\
+Dice theo bệnh nhân (\%) & & 88,20 & 86,59 & +1,61\\
+Dice gộp toàn nhóm (\%) & & 89,00 & 87,36 & +1,64\\
+Pred/GT & & 0,980 & 0,939 & \\
+\quad Đường kính $<$ 6 mm & 68 & 86,64 & 84,93 & +1,71\\
+\quad Đường kính 6 đến dưới 10 mm & 62 & 88,44 & 87,58 & +0,85\\
+\quad Đường kính 10 đến dưới 20 mm & 32 & 89,52 & 87,57 & +1,95\\
+\quad Đường kính $\ge$ 20 mm & 3 & 93,90 & 94,46 & $-$0,56\\
+\addlinespace[3pt]
+\multicolumn{5}{@{}l}{\textit{LIDC-IDRI: 230 nốt, 83 bệnh nhân}}\\
+\addlinespace[1pt]
+Dice theo nốt (\%) & & 84,47 & 82,33 & +2,14\\
+Dice theo bệnh nhân (\%) & & 85,45 & 83,64 & +1,81\\
+Dice gộp toàn nhóm (\%) & & 85,80 & 82,88 & +2,92\\
+Pred/GT & & 0,975 & 0,973 & \\
+\quad Đường kính $<$ 6 mm & 115 & 82,53 & 80,84 & +1,69\\
+\quad Đường kính 6 đến dưới 10 mm & 76 & 85,50 & 82,37 & +3,13\\
+\quad Đường kính 10 đến dưới 20 mm & 32 & 87,49 & 85,81 & +1,68\\
+\quad Đường kính $\ge$ 20 mm & 7 & 91,28 & 90,49 & +0,79\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Cách tính như Bảng~\ref{tab:rgsn-lidc}.\end{minipage}
+\end{table}

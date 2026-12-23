@@ -1,0 +1,21 @@
+% !TEX root = ../main.tex
+% Quy định: tối đa 500 từ.
+\tieudephandau{TÓM LƯỢC}
+
+% (1) Bối cảnh lâm sàng
+Phát hiện sớm nốt phổi trên ảnh cắt lớp vi tính (CT) ngực giúp tăng cơ hội điều trị ung thư phổi, nhưng mỗi ca chụp có hàng trăm lát ảnh và nốt phổi thường nhỏ, dễ lẫn với mạch máu. Người đọc phim cần hỗ trợ ở cả hai việc: xác định vị trí nốt trong không gian ba chiều và đo thể tích của nốt.
+
+% (2) Phương pháp
+Niên luận xây dựng hệ thống hai giai đoạn cho bài toán này. Ở giai đoạn phát hiện, đề tài phục dựng SCPM-Net và phát triển bộ phát hiện D3 với đầu ra hai mức, hàm mất mát giao cầu và tăng cường dữ liệu 3D. Ở giai đoạn phân đoạn, đề tài phục dựng CAAF-ResUNet và đề xuất kiến trúc RGSN-CAAFNet-2.5D. Kiến trúc này chuẩn hóa khung cắt theo bán kính do bộ phát hiện ước lượng, bổ sung kênh tiên nghiệm Gauss 3D và dừng lan truyền theo trục $z$ dựa trên thành phần liên thông.
+
+% (3) Dữ liệu
+Mô hình được huấn luyện và chọn trên LUNA16 và LIDC-IDRI, sau đó được đánh giá ba tầng trên tập nốt phổi ngoại viện LNDb (\so{ln.ca} ca). NSCLC-Radiogenomics (\so{loc.nsclc.4} ca) được dùng để kiểm nghiệm mở rộng trên khối u ung thư phổi. Kết quả chính tính trên nốt được mọi bác sĩ đọc phim đồng thuận; kết quả toàn tập được trình bày kèm.
+
+% (4) Kết quả định lượng chính
+Trên nốt có đủ bốn bác sĩ đồng thuận của tập kiểm thử LUNA16, D3 đạt CPM \slCpmDba\% (toàn tập: \slCpmToan\%). RGSN-CAAFNet-2.5D đạt Dice theo nốt \slDiceLuna{} $\pm$ \slDiceLunaStd\% trên LUNA16 (ba hạt giống ngẫu nhiên) và \slDiceLidc\% trên LIDC-IDRI, đồng thời suy luận trên CPU nhanh hơn mô hình gốc \slNhanhCpu{} lần. Khi bác sĩ duyệt năm gợi ý đầu, hệ thống ghép nối đạt Dice 3D \so{gh.4.S5.k5.bn}\% trên LUNA16, cao hơn hệ thống cơ sở \so{ght.4.luna16.k5.S5-S1.do} điểm phần trăm (Holm \so{ght.4.luna16.k5.S5-S1.p}). Trên LNDb, Dice 3D đạt \so{t3.lndb3.top5.S5.dice}\% ở nhóm \so{ln.a3.not} nốt được cả ba bác sĩ khoanh (nốt bỏ sót tính bằng 0). Hệ thống đề xuất cao hơn hệ thống cơ sở \so{t3.lndb3.top5.S5-S1.do} điểm ở nhóm này, nhưng cỡ mẫu chưa đủ để đạt mức ý nghĩa (Holm \so{t3.lndb3.top5.S5-S1.p}). Trên toàn tập LNDb, mức tăng \so{t3.lndb.top5.S5-S1.do} điểm có ý nghĩa thống kê (Holm \so{t3.lndb.top5.S5-S1.p}).
+
+% (5) Ý nghĩa và giới hạn
+Đề tài cũng xây dựng một ứng dụng web chạy trên CPU cho quy trình hai giai đoạn, trong đó bác sĩ duyệt gợi ý và chỉnh sửa mặt nạ trước khi đo. Lợi ích của mô hình đề xuất phụ thuộc vào bán kính ước lượng ở giai đoạn phát hiện. Đề tài chưa phân loại lành tính hay ác tính và chưa thử nghiệm với bác sĩ trong thực tế.
+
+\vspace{6pt}
+\noindent\textbf{Từ khóa:} \textit{nốt phổi, ảnh CT ngực, phát hiện 3D, phân đoạn ảnh y tế, cơ chế chú ý, đánh giá ngoại viện.}

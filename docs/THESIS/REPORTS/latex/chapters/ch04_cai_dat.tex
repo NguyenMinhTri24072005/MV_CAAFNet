@@ -1,0 +1,115 @@
+% !TEX root = ../main.tex
+\chapter{CÀI ĐẶT HỆ THỐNG}\label{ch:cai-dat}
+
+\section{Môi trường và quy trình huấn luyện}\label{sec:moi-truong}
+
+Công việc được chia theo loại tài nguyên cần dùng. Đọc ảnh gốc, lập chỉ mục, tiền xử lý và chia tập chạy trên máy cá nhân, vì các bước này nặng về đọc đĩa và không cần GPU. Huấn luyện và đánh giá chạy trên Google Colab với GPU NVIDIA L4. Mã nguồn được chuyển qua Git, còn dữ liệu và kết quả qua Google Drive.
+
+Phiên Colab có thể bị ngắt bất kỳ lúc nào, nên chương trình huấn luyện được thiết kế để tiếp tục an toàn:
+\begin{itemize}
+  \item Sau mỗi epoch, trạng thái đầy đủ gồm trọng số, bộ tối ưu, lịch tốc độ học và bộ sinh số ngẫu nhiên được ghi ra tệp tạm rồi đổi tên. Nếu phiên bị ngắt giữa chừng, tệp cũ vẫn nguyên vẹn.
+  \item Khi chạy tiếp, chương trình đối chiếu cấu hình hiện tại với cấu hình đã lưu và dừng nếu có khác biệt.
+  \item Mỗi lần huấn luyện lưu kèm cấu hình đầy đủ, mã phiên bản Git, thông tin môi trường và nhật ký theo epoch.
+\end{itemize}
+
+Nhờ các tệp này, mọi bảng và hình trong Chương~\ref{ch:ket-qua} được sinh tự động từ kết quả gốc, không chép tay.
+
+\section{Tham số huấn luyện}\label{sec:tham-so}
+
+Bảng~\ref{tab:sieu-tham-so} đặt cạnh nhau tham số của ba họ mô hình. CAAF-ResUNet phục dựng giữ lịch học của bài báo gốc và không dùng tăng cường dữ liệu, để kết quả đối chiếu được với số công bố. RGSN-CAAFNet-2.5D dùng lịch cosine và tăng cường hình học, vốn là cấu hình tốt nhất của CAAF-ResUNet trong các thử nghiệm bổ sung.
+
+\nhungbang{tab_4_1_sieu_tham_so}
+
+\section{Ổn định số học khi huấn luyện}\label{sec:on-dinh}
+
+\subsection{Mất mát Hausdorff}
+
+Trước khi huấn luyện chính thức, mỗi cấu hình phải vượt qua phép kiểm tra học thuộc một lô 16 ảnh với Dice trên 95\%. Cấu hình Hausdorff ban đầu không đạt: Dice dừng ở \so{od.ket}\%, tương ứng với 14 trong 16 ảnh học đúng và hai ảnh có dự đoán rỗng hoàn toàn.
+
+Nguyên nhân nằm ở chênh lệch thang đo. Tại bước đầu tiên, mất mát Hausdorff lớn gấp \so{od.tile} lần mất mát Dice. Số hạng phạt vùng thừa trong~\eqref{eq:hd-bidir} đẩy xác suất về 0 rất nhanh. Khi $P\approx0$ trên toàn ảnh, đạo hàm của Dice theo $z$ chứa thừa số $P(1-P)$ nên gần như triệt tiêu, và mạng không thoát ra được.
+
+Cách khắc phục gồm hai phần, đã đưa vào~\eqref{eq:seg-total}. Phần thứ nhất là neo BCE với hệ số 0,2, vì đạo hàm~\eqref{eq:bce} không triệt tiêu khi dự đoán sai chắc chắn. Phần thứ hai là tăng dần trọng số biên trong 5 epoch đầu. Sau hiệu chỉnh, cùng phép kiểm tra đạt Dice \so{od.sau}\%.
+
+\subsection{Mất mát SIoU++ dưới độ chính xác hỗn hợp}
+
+Bộ phát hiện 3D được huấn luyện bằng độ chính xác hỗn hợp để tiết kiệm bộ nhớ GPU. Tuy nhiên, công thức giao cầu~\eqref{eq:inter} chứa lũy thừa bậc ba của bán kính và phép chia cho khoảng cách hai tâm, dễ tràn số hoặc mất chính xác ở fp16. Hàm $\arccos$ trong~\eqref{eq:rdr} còn có đạo hàm vô hạn tại $\pm1$.
+
+Phần cài đặt áp dụng bốn biện pháp: (i) tính toàn bộ mất mát ở fp32; (ii) phân mỗi cặp cầu vào đúng một trong ba miền rời nhau, cắt nhau và lồng nhau; (iii) thay khoảng cách tâm bằng một giá trị an toàn ở những cặp không thuộc miền cắt nhau, để nhánh không được chọn không sinh đạo hàm vô hạn; (iv) kẹp đối số của $\arccos$. Biện pháp thứ ba là cần thiết vì phép chọn nhánh trên tensor vẫn tính đạo hàm của mọi nhánh.
+
+\section{Đóng gói và thay nóng mô hình}\label{sec:bundle}
+
+\subsection{Cấu trúc gói mô hình và kiểm tra tương đương}
+
+Mỗi mô hình được phát hành thành một gói gồm: mạng ở định dạng ONNX, trọng số gốc, cấu hình huấn luyện, kết quả đánh giá và một tệp mô tả. Tệp mô tả ghi rõ kích thước đầu vào, cửa sổ HU, công thức khung cắt, ngưỡng, quy tắc lan truyền và miền áp dụng. Máy chủ đọc các tham số này từ gói thay vì đặt cố định trong mã.
+
+Tệp \texttt{SHA256SUMS} chứa mã băm của từng tệp trong gói. Mã băm của chính tệp này lại được ghi trong danh mục mô hình. Nếu một tệp bị sửa, bị thiếu hoặc bị thêm vào, máy chủ từ chối nạp gói.
+
+Trước khi phát hành, mạng ONNX được so với mạng PyTorch trên cùng đầu vào. Với RGSN-CAAFNet-2.5D, sai khác xác suất lớn nhất trên \so{par.n} mảnh ảnh là \so{par.seg} và mặt nạ nhị phân trùng khớp hoàn toàn. Với bộ phát hiện D3, sai khác xác suất lớn nhất là \so{par.det} và năm ứng viên đầu trùng khớp ở mọi cửa sổ kiểm tra.
+
+\subsection{Hai thế hệ giao diện mô hình và diễn tập thay nóng}
+
+Thư viện suy luận hỗ trợ đồng thời hai thế hệ giao diện. Thế hệ 1 nhận một lát ảnh và khung cố định, dùng cho CAAF-ResUNet 2D. Thế hệ 2 nhận ba lát cùng kênh tiên nghiệm và khung $L(\hat r)$, dùng cho RGSN-CAAFNet-2.5D. Máy chủ đọc số hiệu giao diện trong gói rồi chọn cách chuẩn bị đầu vào. API không đổi, nên giao diện người dùng cũng không cần sửa.
+
+Danh mục mô hình cho biết gói nào đang phục vụ. Để thay mô hình, người quản trị sửa danh mục rồi gọi lệnh nạp lại. Máy chủ kiểm tra mã băm, nạp gói mới và chạy thử một đầu vào. Chỉ khi mọi bước đạt, gói mới mới thay thế gói cũ. Nếu có lỗi, gói cũ tiếp tục phục vụ.
+
+Quy trình này được diễn tập trên máy chủ thật với hai cặp mô hình. Cặp v1.0.0 gồm D0 và CAAF-ResUNet 2D, cặp v2.0.0 gồm D3 và RGSN-CAAFNet-2.5D. Kịch bản có ba phần:
+\begin{enumerate}
+  \item Đang phục vụ v1.0.0, chuyển sang v2.0.0 rồi chạy phát hiện và phân đoạn trên một ca đang mở. Bán kính từ bộ phát hiện được chuyển đúng sang bộ phân đoạn.
+  \item Trỏ danh mục tới một gói bị sửa một bit. Máy chủ từ chối cả hai gói hỏng và tiếp tục phục vụ v2.0.0. Kết quả phân đoạn trước và sau giống nhau.
+  \item Khôi phục v1.0.0, sau đó chuyển lại v2.0.0.
+\end{enumerate}
+
+Cả \so{hs.muc} mục kiểm tra đều đạt. Trong lúc thay mô hình, hai luồng gửi yêu cầu liên tục đã gửi \so{hs.yeucau} yêu cầu và không yêu cầu nào lỗi. Lần nạp lâu nhất mất \so{hs.trao} giây. Sau diễn tập, ứng dụng được cấu hình phục vụ cặp v2.0.0.
+
+\section{Kiến trúc ứng dụng web}\label{sec:kien-truc-web}
+
+Ứng dụng gồm giao diện web viết bằng Next.js và TypeScript, và máy chủ viết bằng FastAPI (Hình~\ref{fig:thanh-phan}). Phần xử lý ảnh và suy luận nằm trong thư viện Python \texttt{caafseg}. Thư viện này được dùng chung cho máy chủ và công cụ đánh giá ngoại viện, nên kết quả đo trong Chương~\ref{ch:ket-qua} phản ánh đúng những gì người dùng nhận được.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{assets/figures/hinh_4_1_thanh_phan}}
+  \caption{Các thành phần của ứng dụng web}\label{fig:thanh-phan}
+\end{figure}
+
+Máy chủ có \so{api.n} điểm truy cập được mô tả bằng OpenAPI; Bảng~\ref{tab:api} liệt kê những điểm chính. Mã gọi API ở phía giao diện được sinh từ mô tả này, và một bài kiểm thử báo lỗi nếu hai phía lệch nhau.
+
+\nhungbang{tab_4_2_api}
+
+\textbf{Bộ nhớ.} Suy luận trên khối 3D dễ làm bộ nhớ tăng cao. Ba biện pháp được dùng: chỉ một lượt quét chạy tại một thời điểm, mỗi cửa sổ được xử lý riêng, và tắt vùng nhớ đệm của ONNX Runtime ở bộ phát hiện để trả bộ nhớ sau mỗi cửa sổ. Khi chạy trọn luồng phát hiện rồi phân đoạn trên hai ca NSCLC-Radiogenomics, bộ nhớ đỉnh của tiến trình là \so{ram.v2}~MB (\so{ram.v2.gb}~GB) với cặp v2.0.0 và \so{ram.v1}~MB với cặp v1.0.0. Cả hai đều dưới giới hạn 2,2~GB.
+
+\textbf{Quyền riêng tư.} Phiên làm việc nằm trong thư mục tạm và tự xóa khi hết hạn hoặc khi người dùng yêu cầu. Nhật ký và gói kết quả không chứa thông tin định danh của bệnh nhân.
+
+\section{Giao diện và quy trình sử dụng}\label{sec:giao-dien}
+
+Giao diện dùng nền tối và chia thành ba cột: công cụ ở bên trái, khung xem ảnh ở giữa, danh sách mặt nạ và số đo ở bên phải (Hình~\ref{fig:ui-xem}). Quy trình sử dụng gồm năm bước:
+\begin{enumerate}
+  \item Tải ca chụp. Máy chủ kiểm tra định dạng, độ đều của các lát và hướng ảnh.
+  \item Quét gợi ý. Mỗi ứng viên hiện thành vòng tròn nét đứt đánh số theo thứ tự điểm tin cậy (Hình~\ref{fig:ui-goi-y}).
+  \item Phân đoạn từ một gợi ý hoặc từ một điểm bấm.
+  \item Chỉnh sửa bằng cọ, tẩy, đa giác hoặc lasso; hoàn tác được từng thao tác. Mặt nạ do AI tạo và mặt nạ đã chỉnh sửa được phân biệt rõ (Hình~\ref{fig:ui-chinh-sua}).
+  \item Xem số đo và xuất gói kết quả. Gói này có thể mở lại để làm tiếp.
+\end{enumerate}
+
+Mọi màn hình đều hiển thị cảnh báo rằng đây là công cụ nghiên cứu. Ca nằm ngoài miền áp dụng của mô hình, chẳng hạn lát quá dày, được gắn cờ cảnh báo.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.93\linewidth]{hinh_4_2_xem_anh.png}
+  \caption[Khung xem ảnh, mặt nạ do mô hình tạo và bảng số đo. Ảnh từ NSCLC-Radiogenomics]{Khung xem ảnh, mặt nạ do mô hình tạo và bảng số đo. Ảnh từ NSCLC-Radiogenomics~\cite{bakr2018nsclc}}\label{fig:ui-xem}
+\end{figure}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.93\linewidth]{hinh_4_4_goi_y.jpg}
+  \caption{Gợi ý của bộ phát hiện (vòng nét đứt) và mặt nạ phân đoạn từ gợi ý đó}\label{fig:ui-goi-y}
+\end{figure}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.93\linewidth]{hinh_4_3_chinh_sua.png}
+  \caption{Chỉnh sửa mặt nạ. Đường viền cam là mặt nạ gốc của mô hình, vùng tô là mặt nạ sau khi chỉnh}\label{fig:ui-chinh-sua}
+\end{figure}
+
+\section{Kiểm thử phần mềm}\label{sec:kiem-thu}
+
+Phần mềm được kiểm thử ở nhiều mức (Bảng~\ref{tab:kiem-thu}). Đáng chú ý là các bài \emph{kiểm thử vàng}: kết quả của mỗi gói mô hình trên một số ca cố định được lưu lại, và mọi thay đổi mã nguồn làm kết quả lệch quá dung sai đều bị phát hiện. Kiểm thử vàng của cặp v1.0.0 được giữ nguyên sau khi thay mô hình, để bảo đảm việc khôi phục luôn khả thi. Các tình huống lỗi cũng được kiểm tra, gồm gói sai mã băm, ảnh CT nghiêng, tệp nén độc hại và phiên hết hạn.
+
+\nhungbang{tab_4_3_kiem_thu}

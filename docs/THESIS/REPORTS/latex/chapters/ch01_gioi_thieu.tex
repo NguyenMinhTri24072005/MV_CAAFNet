@@ -1,0 +1,133 @@
+% !TEX root = ../main.tex
+\chapter{GIỚI THIỆU}\label{ch:gioi-thieu}
+
+\section{Đặt vấn đề}\label{sec:dat-van-de}
+
+Ung thư phổi là loại ung thư có số ca mắc và số ca tử vong cao nhất trên thế giới. Theo thống kê GLOBOCAN 2022, mỗi năm có gần 2,5 triệu ca mắc mới và khoảng 1,8 triệu ca tử vong do bệnh này~\cite{bray2024globocan}. Tiên lượng phụ thuộc nhiều vào thời điểm phát hiện. Thử nghiệm sàng lọc phổi quốc gia của Hoa Kỳ cho thấy chụp cắt lớp vi tính (CT) liều thấp giúp giảm 20\% tỷ lệ tử vong do ung thư phổi so với chụp X-quang ngực ở nhóm nguy cơ cao~\cite{nlst2011}.
+
+Trên ảnh CT, dấu hiệu sớm thường gặp là nốt phổi: một vùng mờ có dạng gần tròn, đường kính không quá 30~mm, nằm trong nhu mô phổi. Tổn thương lớn hơn 30~mm được gọi là khối. Kích thước là một trong những căn cứ chính để quyết định cách theo dõi. Hướng dẫn của Hội Fleischner năm 2017 dùng các ngưỡng đường kính trung bình 6~mm và 8~mm, kèm ngưỡng thể tích tương ứng, để phân nhóm nốt đặc và đề xuất lịch chụp lại~\cite{macmahon2017fleischner}. Vì vậy, đọc một ca chụp gồm hai câu hỏi nối tiếp nhau: \emph{nốt nằm ở đâu} và \emph{nốt to bao nhiêu}.
+
+Trả lời hai câu hỏi này bằng mắt thường gặp nhiều trở ngại:
+
+\begin{itemize}
+  \item \textbf{Khối lượng ảnh lớn.} Một ca chụp CT ngực lát mỏng có hàng trăm lát, trong khi một nốt nhỏ chỉ xuất hiện trên vài lát. Người đọc dễ bỏ sót khi phải xem nhiều ca liên tiếp.
+  \item \textbf{Kích thước biến thiên rộng.} Đường kính tổn thương cần quan tâm trải từ 3~mm đến trên 30~mm, tức chênh nhau hơn mười lần về đường kính và hơn một nghìn lần về thể tích.
+  \item \textbf{Ranh giới khó xác định.} Nốt có thể dính vào mạch máu hoặc màng phổi, có tua gai, hoặc có độ tương phản thấp. Ngay cả các bác sĩ chẩn đoán hình ảnh cũng khoanh vùng khác nhau trên cùng một nốt.
+  \item \textbf{Thể tích nhạy với sai số đường kính.} Thể tích hình cầu tỷ lệ với lập phương đường kính, nên sai lệch 10\% về đường kính dẫn đến sai lệch khoảng 33\% về thể tích.
+\end{itemize}
+
+Các phương pháp học sâu có thể hỗ trợ cả hai câu hỏi. Mạng phát hiện 3D quét toàn bộ ca chụp và đưa ra danh sách vị trí nghi ngờ. Mạng phân đoạn khoanh ranh giới của từng nốt để tính đường kính và thể tích. Tuy nhiên, hai nhóm mô hình này thường được phát triển và đánh giá riêng. Một mô hình phân đoạn đạt kết quả tốt trên mảnh ảnh cắt sẵn quanh nốt chưa chắc giữ được chất lượng khi vị trí và kích thước nốt do một mô hình khác cung cấp, trên ảnh từ một bệnh viện khác.
+
+Xuất phát từ nhu cầu đó, niên luận nghiên cứu một hệ thống hai giai đoạn. Giai đoạn thứ nhất phát hiện nốt trong không gian 3D, cho biết tâm và bán kính. Giai đoạn thứ hai dùng chính tâm và bán kính này để dẫn hướng phân đoạn, từ đó đo thể tích của nốt.
+
+\section{Nghiên cứu liên quan}\label{sec:lien-quan}
+
+\subsection{Phân đoạn nốt phổi}
+
+U-Net~\cite{ronneberger2015unet} đặt nền móng cho phần lớn mô hình phân đoạn ảnh y tế. Mạng gồm nhánh mã hóa thu nhỏ ảnh để lấy ngữ cảnh, nhánh giải mã khôi phục độ phân giải và các kết nối tắt mang chi tiết không gian từ nhánh mã hóa sang nhánh giải mã. Từ khung này, ResUNet++~\cite{jha2019resunetpp} bổ sung khối dư~\cite{he2016resnet}, khối nén và kích hoạt kênh (SE)~\cite{hu2018senet}, khối gộp đa tỷ lệ ASPP~\cite{chen2018deeplab} và cổng chú ý ở nhánh giải mã. Ở một hướng khác, \mbox{nnU-Net}~\cite{isensee2021nnunet} giữ kiến trúc U-Net và tự động cấu hình tiền xử lý, kích thước mạng và lịch huấn luyện theo từng bộ dữ liệu.
+
+Cơ chế chú ý giúp mạng khai thác quan hệ giữa các vùng ảnh ở xa nhau. DANet~\cite{fu2019danet} kết hợp chú ý vị trí và chú ý kênh cho bài toán phân đoạn cảnh. Lai và cộng sự~\cite{lai2025pcam} đưa hai khối này vào ResUNet++ để phân đoạn nốt phổi, gọi là PCAM-ResUNet, và công bố hệ số Dice 85,96\% trên LUNA16. Kế thừa hướng này, Pham và cộng sự~\cite{pham2025caaf} đề xuất CAAF-ResUNet. Mô hình dùng một bộ điều phối để tự tính trọng số trộn hai loại chú ý cho từng ảnh, đồng thời huấn luyện với các hàm mất mát nhạy biên Sobel, Laplacian và Hausdorff. Kết quả công bố là Dice 90,88\% trên LUNA16 và 85,92\% trên LIDC-IDRI.
+
+Cả hai mô hình cho nốt phổi nói trên đều xử lý từng lát 2D và nhận đầu vào là mảnh ảnh $64\times64$ điểm ảnh cắt quanh nốt. Chúng giả định vị trí nốt đã biết trước và không dùng thông tin về kích thước nốt.
+
+\subsection{Phát hiện nốt phổi trong không gian 3D}
+
+Các bộ phát hiện dựa trên hộp neo (\emph{anchor}) cần chọn trước tập kích thước và tỷ lệ hộp, điều không thuận lợi khi kích thước nốt biến thiên rộng. CPM-Net~\cite{song2020cpm} bỏ hộp neo và học trực tiếp bản đồ xác suất điểm tâm, kích thước và độ lệch. Mỗi nốt được gán cho nhiều điểm lưới gần tâm nhất thay vì chỉ một điểm. SCPM-Net~\cite{luo2022scpm} phát triển tiếp ý tưởng này: biểu diễn nốt bằng hình cầu, thêm hàm mất mát dựa trên tỷ lệ giao trên hợp của hai hình cầu, bản đồ tọa độ và khối SE 3D. Trên LUNA16, SCPM-Net công bố độ nhạy trung bình 89,2\% tại bảy mốc dương tính giả.
+
+Biểu diễn hình cầu có một lợi thế đối với đề tài: bán kính là đầu ra có sẵn của bộ phát hiện, nên có thể chuyển sang giai đoạn phân đoạn mà không cần mô hình phụ.
+
+\subsection{Tổng hợp và khoảng trống nghiên cứu}
+
+Bảng~\ref{tab:lien-quan} tóm tắt các công trình tiêu biểu. Các kết quả công bố dùng giao thức chuẩn bị và chia dữ liệu khác nhau, vì vậy bảng nhằm mô tả hướng tiếp cận chứ không dùng để xếp hạng.
+
+\begin{table}[htbp]
+\centering
+\caption{Các công trình liên quan tiêu biểu}\label{tab:lien-quan}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}P{2.75cm}P{1.75cm}LP{3.1cm}L@{}}
+\toprule
+\textbf{Công trình} & \textbf{Bài toán} & \textbf{Ý tưởng chính} & \textbf{Kết quả công bố trên ảnh phổi} & \textbf{Điểm để ngỏ đối với đề tài}\\
+\midrule
+U-Net (2015) \cite{ronneberger2015unet} & Phân đoạn 2D & Mã hóa, giải mã và kết nối tắt & Không đánh giá & Chưa có cơ chế chú ý\\
+\addlinespace
+ResUNet++ (2019) \cite{jha2019resunetpp} & Phân đoạn 2D & Khối dư, SE, ASPP, cổng chú ý & Không đánh giá & Không mô hình hóa quan hệ xa giữa các điểm ảnh\\
+\addlinespace
+DANet (2019) \cite{fu2019danet} & Phân đoạn cảnh & Chú ý vị trí và chú ý kênh song song & Không đánh giá & Chi phí chú ý vị trí tăng theo bình phương số điểm ảnh\\
+\addlinespace
+PCAM-ResUNet (2025) \cite{lai2025pcam} & Phân đoạn nốt 2D & Đưa chú ý vị trí và kênh vào ResUNet++ & Dice 85,96\% (LUNA16) & Khung cắt cố định; chưa ghép với bộ phát hiện\\
+\addlinespace
+CAAF-ResUNet (2025) \cite{pham2025caaf} & Phân đoạn nốt 2D & Trộn chú ý thích nghi, mất mát nhạy biên & Dice 90,88\% (LUNA16); 85,92\% (LIDC-IDRI) & Khung cắt cố định; không dùng bán kính nốt\\
+\addlinespace
+CPM-Net (2020) \cite{song2020cpm} & Phát hiện nốt 3D & Ghép nhiều điểm tâm, không dùng hộp neo & Độ nhạy 91,2\% tại 1 FP/ca (LUNA16, theo \cite{luo2022scpm}) & Chỉ cho vị trí và kích thước, không có mặt nạ\\
+\addlinespace
+SCPM-Net (2022) \cite{luo2022scpm} & Phát hiện nốt 3D & Biểu diễn hình cầu, mất mát SIoU++ & CPM 89,2\% (LUNA16) & Bán kính chưa được dùng cho phân đoạn\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Từ tổng hợp trên, đề tài tập trung vào ba khoảng trống:
+
+\begin{enumerate}
+  \item \textbf{Lệch tỷ lệ kích thước trong mặt phẳng lát cắt.} Mô hình phân đoạn 2D dùng khung cắt $64\times64$ điểm ảnh cố định. Khi gặp khối u lớn hơn phần lớn nốt trong dữ liệu huấn luyện, kích thước biểu kiến của tổn thương lệch khỏi miền đã học. Mặt nạ bị co lại và thể tích đo được nhỏ hơn thực tế. Ngoài ra, khối chú ý vị trí ở độ phân giải $64\times64$ tốn nhiều bộ nhớ và thời gian suy luận.
+  \item \textbf{Lan truyền quá đà theo trục $z$.} Mặt nạ 3D được dựng bằng cách phân đoạn lần lượt các lát kề nhau. Nếu không có ước lượng kích thước và không kiểm tra tính liên thông với lát trước, quá trình này dễ lan sang mạch máu lân cận.
+  \item \textbf{Thiếu đánh giá đầu--cuối trên dữ liệu khác nguồn.} Phát hiện và phân đoạn thường được đánh giá riêng trên dữ liệu nội bộ. Sai số tích lũy khi ghép hai giai đoạn, trên ảnh từ bệnh viện khác và có kiểm định thống kê, còn ít được báo cáo.
+\end{enumerate}
+
+\section{Mục tiêu đề tài}\label{sec:muc-tieu}
+
+\textbf{Mục tiêu chung} của đề tài là xây dựng và đánh giá một hệ thống hai giai đoạn phát hiện và phân đoạn nốt phổi trên ảnh CT ngực, trong đó bán kính ước lượng ở giai đoạn phát hiện dẫn hướng cho giai đoạn phân đoạn.
+
+\textbf{Các mục tiêu cụ thể} gồm:
+
+\begin{description}[leftmargin=1.6cm,labelwidth=1.3cm,labelsep=0.3cm,font=\bfseries]
+  \item[MT1.] Phục dựng kiến trúc và chuỗi thực nghiệm của CAAF-ResUNet trên hai bộ dữ liệu LUNA16 và LIDC-IDRI.
+  \item[MT2.] Phục dựng SCPM-Net theo mã nguồn công bố của tác giả (cấu hình D4) và phát triển chuỗi cải tiến bộ phát hiện 3D từ D0 đến D3.
+  \item[MT3.] Thiết kế và huấn luyện kiến trúc RGSN-CAAFNet-2.5D, trong đó bán kính từ bộ phát hiện được dùng để chuẩn hóa tỷ lệ khung cắt, tạo kênh tiên nghiệm Gauss 3D và giới hạn lan truyền theo trục $z$, đồng thời giảm thời gian suy luận.
+  \item[MT4.] Xây dựng khung đánh giá ngoại viện ba tầng (bộ phát hiện, bộ phân đoạn, hệ thống ghép nối) trên dữ liệu độc lập với dữ liệu huấn luyện. LNDb (\so{ln.ca} ca) là tập đánh giá chính cho bài toán nốt phổi; NSCLC-Radiogenomics (\so{loc.nsclc.4} ca) dùng để kiểm nghiệm mở rộng trên khối u ung thư phổi.
+  \item[MT5.] Xây dựng ứng dụng web cho quy trình hai giai đoạn, chạy trên CPU với bộ nhớ đỉnh không quá 2,2~GB, hỗ trợ hai thế hệ giao diện mô hình và cho phép thay mô hình mà không sửa giao diện người dùng.
+\end{description}
+
+\section{Đối tượng và phạm vi nghiên cứu}\label{sec:pham-vi}
+
+\textbf{Đối tượng nghiên cứu} là các mô hình học sâu phát hiện và phân đoạn nốt phổi trên ảnh CT ngực, cùng cách ghép hai loại mô hình này thành một hệ thống.
+
+\textbf{Phạm vi nghiên cứu} được giới hạn như sau:
+
+\begin{itemize}
+  \item \textbf{Dữ liệu:} ảnh CT ngực công khai, đã ẩn danh, ở định dạng DICOM, MetaImage hoặc NIfTI. LUNA16~\cite{setio2017luna16} và LIDC-IDRI~\cite{armato2011lidc} dùng để huấn luyện, chọn mô hình và đánh giá nội bộ. LUNA16 được tuyển chọn từ LIDC-IDRI, nên đề tài huấn luyện riêng trên từng bộ và không gộp hai bộ. LNDb~\cite{pedrosa2019lndb} và NSCLC-Radiogenomics~\cite{bakr2018nsclc} chỉ dùng để đánh giá ngoại viện.
+  \item \textbf{Tổn thương:} nốt và khối ở phổi có đường kính từ 3~mm trở lên.
+  \item \textbf{Nhiệm vụ:} định vị, khoanh vùng và đo kích thước. Đề tài không phân loại lành tính hay ác tính và không đưa ra chẩn đoán mô bệnh học.
+  \item \textbf{Mục đích sử dụng:} hệ thống là công cụ hỗ trợ nghiên cứu và tham khảo. Mọi kết quả cần được bác sĩ duyệt và không thay thế chẩn đoán lâm sàng.
+\end{itemize}
+
+\section{Phương pháp nghiên cứu}\label{sec:phuong-phap-nc}
+
+Đề tài dùng phương pháp thực nghiệm định lượng có kiểm soát, gồm sáu bước:
+
+\begin{enumerate}
+  \item \textbf{Phục dựng.} Cài đặt lại hai mô hình gốc theo mô tả trong bài báo và mã nguồn được công bố. Mọi thông số bài báo chưa nêu rõ đều được ghi lại thành giả định.
+  \item \textbf{Chẩn đoán.} Phân rã sai số của mô hình phục dựng để tìm nguyên nhân gây hụt thể tích và lan truyền quá đà.
+  \item \textbf{Thiết kế.} Đề xuất kiến trúc mới, trong đó mỗi thành phần nhắm vào một nguyên nhân đã đo được. Các giả thuyết được khai báo trước khi huấn luyện.
+  \item \textbf{Kiểm chứng nội bộ.} Đánh giá từng thành phần bằng thực nghiệm loại trừ (\emph{ablation}). Mô hình được chọn chỉ dựa trên tập kiểm định.
+  \item \textbf{Kiểm chứng ngoại viện.} Chạy các mô hình đã chọn trên hai tập ngoại viện theo giao thức khóa trước. Mô hình và ngưỡng không được điều chỉnh sau khi xem kết quả.
+  \item \textbf{Tích hợp.} Đóng gói mô hình và đưa vào ứng dụng web.
+\end{enumerate}
+
+Các so sánh chính được thực hiện ở mức bệnh nhân, kèm khoảng tin cậy 95\% và kiểm định phi tham số có hiệu chỉnh đa so sánh. Cơ sở của các phương pháp này được trình bày ở Mục~\ref{sec:thong-ke}.
+
+\section{Nội dung nghiên cứu và đóng góp}\label{sec:dong-gop}
+
+Để đạt các mục tiêu trên, đề tài thực hiện các nội dung: xây dựng quy trình tiền xử lý cho bốn bộ dữ liệu; huấn luyện và đánh giá các cấu hình của CAAF-ResUNet theo nhiều giao thức chuẩn bị dữ liệu; huấn luyện năm bộ phát hiện từ D0 đến D4; huấn luyện chuỗi cấu hình của RGSN-CAAFNet-2.5D; xây dựng bộ công cụ đánh giá ngoại viện; và phát triển ứng dụng web.
+
+Đề tài có bốn đóng góp chính:
+
+\begin{enumerate}
+  \item \textbf{Bản phục dựng có kiểm chứng của hai công trình nền tảng.} Đề tài cài đặt lại họ mô hình CAAF-ResUNet và bộ phát hiện SCPM-Net, kèm các hiệu chỉnh để hàm mất mát biên huấn luyện ổn định và để tọa độ 3D được chuyển đổi nhất quán giữa các không gian ảnh.
+  \item \textbf{Bộ phát hiện 3D cải tiến D3.} D3 kết hợp đầu ra ở hai mức lưới $24^3$ và $48^3$, hàm mất mát SIoU++ được xử lý an toàn số học và tăng cường hình học 3D bảo toàn hình cầu. Trên tập kiểm thử LUNA16, mô hình đạt CPM \slCpmDba\% ở nhóm nốt được cả bốn bác sĩ đánh dấu và \slCpmToan\% trên toàn tập.
+  \item \textbf{Kiến trúc RGSN-CAAFNet-2.5D và quy tắc dừng lan truyền theo thành phần liên thông.} Khung cắt chuẩn hóa theo bán kính cho phép khôi phục mặt nạ về lưới ảnh gốc với giới hạn trên của Dice là \slTranKhuHoi\%. Trên nốt được cả bốn bác sĩ đánh dấu, mô hình đạt Dice theo nốt \slDiceLuna\% ở LUNA16 và \slDiceLidc\% ở LIDC-IDRI. So với CAAF-ResUNet phục dựng, mô hình suy luận trên CPU nhanh hơn \slNhanhCpu{} lần và huấn luyện trên GPU nhanh hơn \slNhanhGpu{} lần.
+  \item \textbf{Khung đánh giá ngoại viện ba tầng và ứng dụng web.} Khung đánh giá áp dụng cho \so{loc.tong} ca chụp ngoại viện, với mô hình, chỉ số và phép so được khóa trước. Ứng dụng web hỗ trợ gợi ý nốt, phân đoạn, chỉnh sửa, đo đạc và thay mô hình khi máy chủ đang chạy. Phiên bản hiện tại phục vụ cặp D3 và RGSN-CAAFNet-2.5D.
+\end{enumerate}
+
+\section{Bố cục của báo cáo}\label{sec:bo-cuc}
+
+Báo cáo gồm sáu chương. Chương~\ref{ch:gioi-thieu} giới thiệu bài toán, mục tiêu và đóng góp. Chương~\ref{ch:co-so} trình bày cơ sở lý thuyết. Chương~\ref{ch:phuong-phap} mô tả dữ liệu, hai mô hình phục dựng và kiến trúc đề xuất. Chương~\ref{ch:cai-dat} trình bày cách huấn luyện, đóng gói mô hình và ứng dụng web. Chương~\ref{ch:ket-qua} báo cáo kết quả nội bộ, kết quả ngoại viện và hạn chế. Chương~\ref{ch:ket-luan} đối chiếu kết quả với mục tiêu và nêu hướng phát triển.

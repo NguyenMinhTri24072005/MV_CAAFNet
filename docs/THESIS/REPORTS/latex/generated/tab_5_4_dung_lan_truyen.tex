@@ -1,0 +1,37 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Ảnh hưởng của quy tắc dừng lan truyền lên mặt nạ 3D của mô hình CAAF-ResUNet 2D (A0)}\label{tab:dung-lan-truyen}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+\textbf{Cấu hình} & \textbf{Dice 3D (\%)} & KTC 95\% & $\Delta$ & $|\Delta\mathcal{V}|$ (\%) & \textbf{Lát thừa} & $p$ Holm\\
+\midrule
+\multicolumn{7}{@{}l}{\textit{LUNA16, tập kiểm định, toàn tập: 111 nốt, 50 bệnh nhân}}\\
+\addlinespace[1pt]
+A0 & 73,91 & [69,5; 77,8] & -- & 92,4 & 4,30 & --\\
+A0 + quy tắc dừng, chỉ có điểm bấm & \textbf{79,73} & [77,0; 82,3] & +5,82 & 38,3 & 1,96 & $<0{,}001$\\
+A0 + quy tắc dừng, có bán kính & 79,43 & [76,9; 81,8] & +5,52 & 36,0 & 1,76 & $<0{,}001$\\
+\addlinespace[3pt]
+\multicolumn{7}{@{}l}{\textit{LUNA16, tập kiểm thử, nốt 4/4: 98 nốt, 72 bệnh nhân}}\\
+\addlinespace[1pt]
+A0 & 80,51 & [77,5; 83,2] & -- & 26,7 & 3,70 & --\\
+A0 + quy tắc dừng, chỉ có điểm bấm & 82,98 & [79,8; 85,7] & +2,48 & 19,7 & 2,30 & $<0{,}001$\\
+A0 + quy tắc dừng, có bán kính & \textbf{83,66} & [81,3; 85,8] & +3,15 & 18,3 & 2,22 & $<0{,}001$\\
+\addlinespace[3pt]
+\multicolumn{7}{@{}l}{\textit{LIDC-IDRI, tập kiểm thử, nốt 4/4: 81 nốt, 58 bệnh nhân}}\\
+\addlinespace[1pt]
+A0 & 80,23 & [76,1; 83,9] & -- & 51,6 & 3,23 & --\\
+A0 + quy tắc dừng, chỉ có điểm bấm & \textbf{83,92} & [80,8; 86,7] & +3,69 & 22,6 & 1,66 & $0{,}004$\\
+A0 + quy tắc dừng, có bán kính & 83,68 & [80,8; 86,2] & +3,45 & 24,1 & 1,67 & $0{,}004$\\
+\addlinespace[3pt]
+\multicolumn{7}{@{}l}{\textit{LIDC-IDRI, bệnh nhân A0 chưa gặp khi huấn luyện, nốt 4/4: 30 nốt, 22 bệnh nhân}}\\
+\addlinespace[1pt]
+A0 & 82,19 & [76,9; 86,5] & -- & 30,7 & 3,05 & --\\
+A0 + quy tắc dừng, chỉ có điểm bấm & 81,33 & [75,0; 86,7] & $-$0,87 & 24,7 & 1,67 & $0{,}535$\\
+A0 + quy tắc dừng, có bán kính & \textbf{82,54} & [76,6; 87,3] & +0,35 & 21,9 & 1,63 & $0{,}334$\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Trung bình theo bệnh nhân. $\Delta$: chênh lệch Dice 3D so với A0 (điểm \%). $|\Delta\mathcal{V}|$: sai số thể tích tuyệt đối tương đối. Bán kính có nhiễu mô phỏng theo sai số của bộ phát hiện. Tập kiểm định giữ toàn tập vì được dùng để chọn hệ số $\delta$. Kết quả kiểm thử trên toàn tập nằm ở Bảng~\ref{tab:b-dung}.\end{minipage}
+\end{table}

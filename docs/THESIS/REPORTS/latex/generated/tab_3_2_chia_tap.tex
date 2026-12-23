@@ -1,0 +1,48 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Chia tập tách biệt theo bệnh nhân cho ba loại dữ liệu huấn luyện}\label{tab:chia-tap}
+\small\setlength{\tabcolsep}{6pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccc@{}}
+\toprule
+& \textbf{Huấn luyện} & \textbf{Kiểm định} & \textbf{Kiểm thử}\\
+\midrule
+\multicolumn{4}{@{}l}{\textit{LUNA16, phân đoạn 2D}}\\
+\addlinespace[1pt]
+Lát có nốt & 5.978 & 755 & 1.200\\
+Nốt & 902 & 112 & 168\\
+Bệnh nhân & 455 & 51 & 94\\
+\quad Nốt 4/4 & 608 & 65 & 101\\
+\addlinespace[3pt]
+\multicolumn{4}{@{}l}{\textit{LUNA16, dữ liệu cửa sổ rộng cho RGSN-CAAFNet-2.5D}}\\
+\addlinespace[1pt]
+Lát có nốt & 5.897 & 711 & 1.172\\
+Nốt & 895 & 111 & 165\\
+Bệnh nhân & 452 & 50 & 93\\
+\quad Nốt 4/4 & 601 & 64 & 98\\
+\addlinespace[3pt]
+\multicolumn{4}{@{}l}{\textit{LIDC-IDRI, phân đoạn 2D}}\\
+\addlinespace[1pt]
+Lát có nốt & 11.988 & 1.466 & 1.200\\
+Nốt & 2.155 & 260 & 231\\
+Bệnh nhân & 709 & 79 & 84\\
+\quad Nốt 4/4 & 730 & 97 & 82\\
+\addlinespace[3pt]
+\multicolumn{4}{@{}l}{\textit{LIDC-IDRI, dữ liệu cửa sổ rộng cho RGSN-CAAFNet-2.5D}}\\
+\addlinespace[1pt]
+Lát có nốt & 11.847 & 1.445 & 1.189\\
+Nốt & 2.144 & 258 & 230\\
+Bệnh nhân & 705 & 79 & 83\\
+\quad Nốt 4/4 & 719 & 95 & 81\\
+\addlinespace[3pt]
+\multicolumn{4}{@{}l}{\textit{LUNA16, phát hiện 3D}}\\
+\addlinespace[1pt]
+Ca chụp & 575 & 129 & 184\\
+Ca có nốt & 375 & 92 & 134\\
+Nốt & 747 & 201 & 238\\
+\quad Nốt 4/4 & -- & -- & 145\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Nốt 4/4: cả bốn bác sĩ cùng đánh dấu. Dữ liệu của LUNA16 không ghi số bác sĩ, nên với bài toán phát hiện, số này được tra từ LIDC-IDRI cho tập kiểm thử.\end{minipage}
+\end{table}

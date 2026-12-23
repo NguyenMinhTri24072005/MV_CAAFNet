@@ -1,0 +1,22 @@
+% Quy trình tổng thể: hàng trên là chuẩn bị mô hình, hàng dưới là vận hành
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=5pt]},
+  op/.style={draw,rounded corners=1.5pt,fill=blue!6,minimum height=1.15cm,minimum width=2.55cm,align=center},
+  mo/.style={op,fill=orange!18}, io/.style={op,fill=gray!12}]
+\node[io] (a) at (0,0) {LUNA16,\\ LIDC-IDRI};
+\node[op] (b) at (3.35,0) {Tiền xử lý,\\ chia tập};
+\node[op] (c) at (6.7,0) {Huấn luyện, chọn\\ trên tập kiểm định};
+\node[op] (d) at (10.05,0) {Đánh giá nội bộ\\ và ngoại viện};
+\node[mo] (e) at (13.4,0) {Gói mô hình\\ ONNX};
+\draw[->] (a)--(b); \draw[->] (b)--(c); \draw[->] (c)--(d); \draw[->] (d)--(e);
+\node[io] (p) at (0,-3) {Ca chụp CT};
+\node[mo] (q) at (3.35,-3) {Bộ phát hiện 3D\\ (D3)};
+\node[op] (r) at (6.7,-3) {Bác sĩ duyệt\\ gợi ý};
+\node[mo] (s) at (10.05,-3) {Bộ phân đoạn\\ (RGSN)};
+\node[io] (t) at (13.4,-3) {Mặt nạ 3D,\\ số đo, gói lưu};
+\draw[->] (p)--(q); \draw[->] (q)--(r) node[midway,above=6pt]{}; \draw[->] (r)--(s); \draw[->] (s)--(t);
+\node[above] at (8.375,-2.95) {$\hat{\vect{c}},\hat r$};
+\draw[->] (p.south)-- ++(0,-0.55) -| node[pos=0.25,below]{bấm chọn một điểm, không có $\hat r$} (s.south);
+\draw[->,dashed] (e.south)-- ++(0,-0.45) -| (q.north); \draw[->,dashed] (e.south)-- ++(0,-0.45) -| (s.north);
+\node[anchor=west,font=\footnotesize\itshape] at (-1.3,1.0) {Chuẩn bị mô hình};
+\node[anchor=west,font=\footnotesize\itshape] at (-1.3,-2.0) {Vận hành};
+\end{tikzpicture}

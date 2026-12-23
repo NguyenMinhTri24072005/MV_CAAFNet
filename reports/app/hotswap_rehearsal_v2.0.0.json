@@ -1,0 +1,380 @@
+{
+  "created": "2026-12-23T20:11:03",
+  "passed": true,
+  "ct": {
+    "dataset": "LUNA16",
+    "series_uid": "1.3.6.1.4.1.14519.5.2.1.6279.6001.952265563663939823135367733681"
+  },
+  "threads": 4,
+  "models": {
+    "seg": {
+      "v1": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+      "v2": "caafseg-luna16-a3_gauss_prior@2.0.0"
+    },
+    "det": {
+      "v1": "caafdet-luna16-scpm_baseline@1.0.0",
+      "v2": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0"
+    }
+  },
+  "registry_sha256": {
+    "registry.yaml": "8b6134a188dc8508d424f594a6c38b2c4ec2ca9aceaa3cb8b234a50f570e45cb",
+    "registry_detect.yaml": "179db3b5540a4b521288eb2dc4d5766ab3a8342230357e66b71fefd5f53d3ba6"
+  },
+  "checks": [
+    {
+      "name": "Khởi động phục vụ cặp v1.0.0",
+      "ok": true
+    },
+    {
+      "name": "v1.0.0 chạy thông detect → segment",
+      "ok": true
+    },
+    {
+      "name": "(a) Cả hai endpoint báo swapped = true",
+      "ok": true
+    },
+    {
+      "name": "(a) /api/v1/info trả D3@2.0.0 + a3_gauss_prior@2.0.0, interface_version 2",
+      "ok": true
+    },
+    {
+      "name": "(a) detect → segment chạy thông, bán kính truyền từ Detector",
+      "ok": true
+    },
+    {
+      "name": "(a) Nhật ký máy chủ ghi has_radius = true cho lượt auto_detect của v2.0.0",
+      "ok": true
+    },
+    {
+      "name": "(b) Cả hai endpoint từ chối (swapped = false)",
+      "ok": true
+    },
+    {
+      "name": "(b) Dịch vụ giữ nguyên cặp v2.0.0, /readyz = 200",
+      "ok": true
+    },
+    {
+      "name": "(b) Phân đoạn cho đúng kết quả như trước khi thử tráo",
+      "ok": true
+    },
+    {
+      "name": "(c) Khôi phục nóng v1.0.0",
+      "ok": true
+    },
+    {
+      "name": "(c) v1.0.0 phục vụ mặc định, v2.0.0 vẫn gọi được theo id@version",
+      "ok": true
+    },
+    {
+      "name": "(c) Tráo lại v2.0.0, kết quả phân đoạn trùng lượt trước",
+      "ok": true
+    },
+    {
+      "name": "Không request nền nào lỗi trong lúc tráo",
+      "ok": true
+    },
+    {
+      "name": "Cùng một tiến trình máy chủ từ đầu đến cuối",
+      "ok": true
+    },
+    {
+      "name": "0 thay đổi ở app/frontend, app/deploy, openapi.json",
+      "ok": true
+    }
+  ],
+  "background_probes": [
+    {
+      "probe": "/readyz + /api/v1/info",
+      "requests": 77,
+      "failed": 0,
+      "failures": [],
+      "ok_by_model": {
+        "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0": 12,
+        "caafseg-luna16-a3_gauss_prior@2.0.0": 65
+      },
+      "max_latency_s": 0.23,
+      "phase": "tráo v1 → v2"
+    },
+    {
+      "probe": "phân đoạn click",
+      "requests": 2,
+      "failed": 0,
+      "failures": [],
+      "ok_by_model": {
+        "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0": 1,
+        "caafseg-luna16-a3_gauss_prior@2.0.0": 1
+      },
+      "max_latency_s": 19.38,
+      "phase": "tráo v1 → v2"
+    },
+    {
+      "probe": "/readyz + /api/v1/info",
+      "requests": 346,
+      "failed": 0,
+      "failures": [],
+      "ok_by_model": {
+        "caafseg-luna16-a3_gauss_prior@2.0.0": 168,
+        "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0": 178
+      },
+      "max_latency_s": 0.26,
+      "phase": "bundle hỏng → khôi phục → tráo lại"
+    },
+    {
+      "probe": "phân đoạn click",
+      "requests": 5,
+      "failed": 0,
+      "failures": [],
+      "ok_by_model": {
+        "caafseg-luna16-a3_gauss_prior@2.0.0": 3,
+        "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0": 2
+      },
+      "max_latency_s": 31.88,
+      "phase": "bundle hỏng → khôi phục → tráo lại"
+    }
+  ],
+  "steps": [
+    {
+      "t_s": 6.1,
+      "step": "khởi động v1.0.0",
+      "model": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+      "interface_version": 1,
+      "detector_model": "caafdet-luna16-scpm_baseline@1.0.0",
+      "readyz": 200
+    },
+    {
+      "t_s": 8.2,
+      "step": "mở ca",
+      "shape_zyx": [
+        331,
+        512,
+        512
+      ],
+      "spacing_zyx_mm": [
+        0.5,
+        0.4961,
+        0.4961
+      ]
+    },
+    {
+      "t_s": 104.7,
+      "step": "v1.0.0: detect → segment",
+      "detect": {
+        "status": 200,
+        "detector_model": "caafdet-luna16-scpm_baseline@1.0.0",
+        "seconds": 86.6,
+        "n_candidates": 1,
+        "top1": {
+          "cid": 1,
+          "zyx": [
+            149,
+            429,
+            151
+          ],
+          "score": 0.97126,
+          "diameter_mm": 6.179
+        }
+      },
+      "segment": {
+        "status": 201,
+        "model": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+        "seed_source": "auto_detect",
+        "seconds": 9.642,
+        "z_range": [
+          141,
+          157
+        ],
+        "volume_mm3": 168.83078002929688,
+        "flags": [
+          "out_of_domain:spacing"
+        ]
+      }
+    },
+    {
+      "t_s": 123.4,
+      "step": "(a) tráo v1.0.0 → v2.0.0",
+      "reload": [
+        {
+          "endpoint": "reload-registry",
+          "status": 200,
+          "seconds": 0.67,
+          "swapped": true,
+          "model": "caafseg-luna16-a3_gauss_prior@2.0.0",
+          "previous_model": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+          "interface_version": 2,
+          "error": null
+        },
+        {
+          "endpoint": "reload-detect-registry",
+          "status": 200,
+          "seconds": 14.98,
+          "swapped": true,
+          "detector_model": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+          "previous_model": "caafdet-luna16-scpm_baseline@1.0.0",
+          "error": null
+        }
+      ]
+    },
+    {
+      "t_s": 404.8,
+      "step": "(a) v2.0.0: detect → segment trên ca đang mở",
+      "detect": {
+        "status": 200,
+        "detector_model": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+        "seconds": 258.8,
+        "n_candidates": 1,
+        "top1": {
+          "cid": 1,
+          "zyx": [
+            149,
+            428,
+            151
+          ],
+          "score": 0.943724,
+          "diameter_mm": 6.342
+        }
+      },
+      "segment": {
+        "status": 201,
+        "model": "caafseg-luna16-a3_gauss_prior@2.0.0",
+        "seed_source": "auto_detect",
+        "seconds": 12.508,
+        "z_range": [
+          140,
+          157
+        ],
+        "volume_mm3": 145.08126068115234,
+        "flags": [
+          "out_of_domain:spacing"
+        ]
+      }
+    },
+    {
+      "t_s": 406.5,
+      "step": "(b) registry trỏ tới bundle bị sửa 1 bit trong model.onnx",
+      "reload": [
+        {
+          "endpoint": "reload-registry",
+          "status": 200,
+          "seconds": 0.4,
+          "swapped": false,
+          "model": "caafseg-luna16-a3_gauss_prior@2.0.0",
+          "previous_model": "caafseg-luna16-a3_gauss_prior@2.0.0",
+          "interface_version": 2,
+          "error": "BundleError"
+        },
+        {
+          "endpoint": "reload-detect-registry",
+          "status": 200,
+          "seconds": 0.73,
+          "swapped": false,
+          "detector_model": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+          "previous_model": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+          "error": "DetectorError"
+        }
+      ]
+    },
+    {
+      "t_s": 418.8,
+      "step": "(b) phân đoạn sau khi bị từ chối",
+      "segment": {
+        "status": 201,
+        "model": "caafseg-luna16-a3_gauss_prior@2.0.0",
+        "seed_source": "auto_detect",
+        "seconds": 11.991,
+        "z_range": [
+          140,
+          157
+        ],
+        "volume_mm3": 145.08126068115234,
+        "flags": [
+          "out_of_domain:spacing"
+        ]
+      }
+    },
+    {
+      "t_s": 425.8,
+      "step": "(c) khôi phục v1.0.0",
+      "reload": [
+        {
+          "endpoint": "reload-registry",
+          "status": 200,
+          "seconds": 1.14,
+          "swapped": true,
+          "model": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+          "previous_model": "caafseg-luna16-a3_gauss_prior@2.0.0",
+          "interface_version": 1,
+          "error": null
+        },
+        {
+          "endpoint": "reload-detect-registry",
+          "status": 200,
+          "seconds": 5.92,
+          "swapped": true,
+          "detector_model": "caafdet-luna16-scpm_baseline@1.0.0",
+          "previous_model": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+          "error": null
+        }
+      ]
+    },
+    {
+      "t_s": 467.5,
+      "step": "(c) phân đoạn khi v1.0.0 phục vụ, và gọi riêng v2.0.0 theo id@version",
+      "mac_dinh": {
+        "status": 201,
+        "model": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+        "seed_source": "manual_click",
+        "seconds": 23.499,
+        "z_range": [
+          140,
+          157
+        ],
+        "volume_mm3": 183.1051025390625,
+        "flags": [
+          "out_of_domain:spacing"
+        ]
+      },
+      "chon_rieng": {
+        "status": 201,
+        "model": "caafseg-luna16-a3_gauss_prior@2.0.0",
+        "seed_source": "manual_click",
+        "seconds": 16.234,
+        "z_range": [
+          140,
+          157
+        ],
+        "volume_mm3": 148.8959503173828,
+        "flags": [
+          "out_of_domain:spacing"
+        ]
+      }
+    },
+    {
+      "t_s": 483.2,
+      "step": "(c) tráo lại v2.0.0",
+      "reload": [
+        {
+          "endpoint": "reload-registry",
+          "status": 200,
+          "seconds": 1.2,
+          "swapped": true,
+          "model": "caafseg-luna16-a3_gauss_prior@2.0.0",
+          "previous_model": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+          "interface_version": 2,
+          "error": null
+        },
+        {
+          "endpoint": "reload-detect-registry",
+          "status": 200,
+          "seconds": 14.42,
+          "swapped": true,
+          "detector_model": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+          "previous_model": "caafdet-luna16-scpm_baseline@1.0.0",
+          "error": null
+        }
+      ]
+    }
+  ],
+  "n_background_requests": 430,
+  "n_background_failed": 0,
+  "total_seconds": 509.0
+}

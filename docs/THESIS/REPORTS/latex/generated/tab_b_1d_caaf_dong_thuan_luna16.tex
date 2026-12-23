@@ -1,0 +1,29 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Dice theo lát (\%) trên LUNA16 theo số bác sĩ đồng thuận}\label{tab:b-caaf-dt-luna16}
+\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccccccc@{}}
+\toprule
+& \multicolumn{3}{c}{\textbf{Theo bệnh nhân}} & \multicolumn{3}{c}{\textbf{Theo lát}} & \multicolumn{3}{c}{\textbf{Cắt dịch tâm}}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+\textbf{Cấu hình} & 3/4 & \textbf{4/4} & Toàn tập & 3/4 & \textbf{4/4} & Toàn tập & 3/4 & \textbf{4/4} & Toàn tập\\
+\midrule
+ResUNet++ (SE) & 80,19 & 81,95 & 81,34 & 83,60 & 87,15 & 86,10 & 94,29 & 95,55 & 95,12\\
+PA-ResUNet & 79,87 & 82,13 & 81,35 & 83,70 & 86,71 & 85,82 & 94,86 & 95,61 & 95,35\\
+CA-ResUNet & 79,71 & 81,84 & 81,10 & 83,54 & 86,98 & 85,97 & 94,17 & 95,53 & 95,06\\\addlinespace[2pt]
+PCAM + Dice & 79,36 & 82,02 & 81,10 & 83,48 & 87,24 & 86,13 & 94,46 & 95,49 & 95,14\\
+PCAM + Sobel & 80,74 & 81,84 & 81,46 & 84,15 & 87,35 & 86,41 & 94,14 & 95,35 & 94,94\\
+PCAM + Laplacian & 79,35 & 81,74 & 80,91 & 83,59 & 87,20 & 86,14 & 93,73 & 95,57 & 94,93\\
+PCAM + Hausdorff & 80,01 & 82,18 & 81,43 & 82,45 & 85,68 & 84,73 & 89,71 & 91,82 & 91,10\\\addlinespace[2pt]
+CAAF + Dice & 80,17 & 82,16 & 81,47 & 83,54 & 86,92 & 85,93 & 94,26 & 95,40 & 95,01\\
+CAAF + Sobel & 79,54 & 81,83 & 81,03 & 83,69 & 87,09 & 86,09 & 94,12 & 95,48 & 95,01\\
+CAAF + Laplacian & 79,83 & 81,91 & 81,19 & 83,46 & 86,90 & 85,89 & 94,31 & 95,35 & 94,99\\
+CAAF + Hausdorff & 80,83 & 81,08 & 80,99 & 81,45 & 85,22 & 84,11 & 89,58 & 91,61 & 90,91\\
+\midrule
+Số mẫu & 415 & 785 & 1.200 & 353 & 847 & 1.200 & 412 & 788 & 1.200\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize LUNA16 chỉ gồm nốt có từ ba bác sĩ đánh dấu.\end{minipage}
+\end{table}

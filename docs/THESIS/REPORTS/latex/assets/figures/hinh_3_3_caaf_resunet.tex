@@ -1,0 +1,33 @@
+% CAAF-ResUNet phục dựng
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=5pt]},
+  enc/.style={draw,fill=blue!12,minimum height=0.72cm,minimum width=2.6cm,align=center},
+  att/.style={draw,rounded corners=1.5pt,fill=green!10,minimum height=0.72cm,minimum width=1.45cm},
+  dec/.style={draw,fill=orange!18,minimum height=0.72cm,minimum width=2.9cm,align=center},
+  br/.style={draw,fill=gray!15,minimum height=0.72cm,minimum width=2.6cm}]
+\node (x) at (-2.3,0) {ảnh};
+\node[enc] (e1) at (0,0) {Tầng đầu, $32\times64^2$};
+\node[enc] (e2) at (0,-1.7) {RCM, $64\times32^2$};
+\node[enc] (e3) at (0,-3.4) {RCM, $128\times16^2$};
+\node[enc] (e4) at (0,-5.1) {RCM, $256\times8^2$};
+\node[att] (a1) at (3.1,-0.85) {AAF};
+\node[att] (a2) at (3.1,-2.55) {AAF};
+\node[att] (a3) at (3.1,-4.25) {AAF};
+\node[att,minimum width=1.6cm,fill=yellow!25] (aac) at (6.5,-2.55) {AAC};
+\node[br] (as) at (4.9,-5.1) {ASPP};
+\node[dec] (d3) at (10.2,-3.4) {Cổng chú ý, RCM, $16^2$};
+\node[dec] (d2) at (10.2,-1.7) {Cổng chú ý, RCM, $32^2$};
+\node[dec] (d1) at (10.2,0) {Cổng chú ý, RCM, $64^2$};
+\node[br,minimum width=2.3cm] (o) at (13.6,0) {ASPP, Conv $1^2$};
+\node (y) at (13.6,-1.2) {mặt nạ};
+\draw[->] (x)--(e1);
+\draw[->] (e1.south)|-(a1); \draw[->] (a1.south)|-(e2.east);
+\draw[->] (e2.south)|-(a2); \draw[->] (a2.south)|-(e3.east);
+\draw[->] (e3.south)|-(a3); \draw[->] (a3.south)|-(e4.east);
+\draw[->] (e4.south)-- ++(0,-0.35) -| (as.south);
+\draw[->] (as.east)-|(d3.south); \draw[->] (d3)--(d2); \draw[->] (d2)--(d1); \draw[->] (d1)--(o); \draw[->] (o)--(y);
+\draw[->,dashed] (e1)--(d1) node[pos=0.62,above]{kết nối tắt};
+\draw[->,dashed] ([yshift=4pt]e2.east)--([yshift=4pt]d2.west); \draw[->,dashed] ([yshift=4pt]e3.east)--([yshift=4pt]d3.west);
+\draw[->,blue!60!black] ([xshift=6pt]e1.south) -- ++(0,-0.09) -| (aac.north);
+\draw[->,blue!60!black] (aac.west)--(a2.east); \node[blue!60!black] at (4.5,-2.3) {$w_1,w_2$};
+\draw[->,blue!60!black] (aac.150) -- ++(-0.35,0) |- (a1.east); \draw[->,blue!60!black] (aac.210) -- ++(-0.35,0) |- (a3.east);
+\end{tikzpicture}

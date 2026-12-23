@@ -1,0 +1,205 @@
+% !TEX root = main.tex
+% ============================================================================
+%  Định dạng chung. Chỉ dùng gói có sẵn trong TeX Live 2026 của máy;
+%  tiêu đề chương và mục lục viết bằng lệnh lõi, không cần titlesec/tocloft.
+% ============================================================================
+
+% ---------- Khổ giấy, cỡ chữ, giãn dòng ----------
+\usepackage[a4paper,top=3cm,bottom=3cm,left=3.5cm,right=2cm,footskip=1.2cm,headheight=15pt]{geometry}
+\usepackage[fontsize=13pt]{scrextend}
+\usepackage{setspace}
+\setstretch{1.2}
+
+% ---------- Toán (nạp trước unicode-math) ----------
+\usepackage{amsmath}
+\usepackage{mathtools}
+
+% ---------- Phông chữ ----------
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\IfFontExistsTF{Times New Roman}
+  {\setmainfont{Times New Roman}}
+  {\setmainfont{TeX Gyre Termes}} % dự phòng khi biên dịch trên máy không có Times New Roman
+\setmathfont{XITSMath-Regular.otf}[BoldFont=XITSMath-Bold.otf]
+
+% ---------- Tiếng Việt ----------
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+\setotherlanguage{english}
+\addto\captionsvietnamese{%
+  \renewcommand{\contentsname}{MỤC LỤC}%
+  \renewcommand{\listtablename}{DANH MỤC BẢNG}%
+  \renewcommand{\listfigurename}{DANH MỤC HÌNH}%
+  \renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}%
+  \renewcommand{\chaptername}{CHƯƠNG}%
+  \renewcommand{\appendixname}{PHỤ LỤC}%
+}
+
+% ---------- Bảng, hình ----------
+\usepackage{graphicx}
+\graphicspath{{assets/}{assets/figures/}{generated/}}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{pdflscape}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,arrows.meta,fit,backgrounds}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.15}
+
+% Bảng: chú thích ở trên. Hình: chú thích ở dưới. Đánh số theo chương.
+\usepackage{caption}
+\captionsetup{font={small,stretch=1.1},labelfont=bf,labelsep=colon,justification=centering}
+\captionsetup[table]{position=above,skip=6pt}
+\captionsetup[figure]{position=below,skip=8pt}
+
+% ---------- Đoạn văn ----------
+\usepackage{microtype}
+\setlength{\parindent}{1cm}
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\emergencystretch=3em   % giãn khoảng trắng thay vì tràn lề (tiếng Việt không ngắt âm tiết)
+\widowpenalty=10000
+\clubpenalty=10000
+\raggedbottom
+\makeatletter\@beginparpenalty=10000\makeatother % không ngắt trang ngay trước mục đầu của danh sách
+\setlist{topsep=2pt,itemsep=2pt,parsep=0pt,leftmargin=1.6cm}
+\setlist[enumerate,1]{label=\arabic*.}
+
+% ---------- Đánh số trang: giữa chân trang ----------
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% ---------- Đánh số mục ----------
+% Báo cáo chỉ dùng tới \subsection (1.1.1); không dùng \subsubsection.
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
+
+% ---------- Tiêu đề chương, mục ----------
+\makeatletter
+\def\@makechapterhead#1{%
+  {\parindent\z@ \centering \normalfont\bfseries\fontsize{15}{20}\selectfont
+   \ifnum\c@secnumdepth>\m@ne \@chapapp\ \thechapter\par\nobreak\vskip 2pt\fi
+   \interlinepenalty\@M #1\par\nobreak\vskip 16pt}}
+\def\@makeschapterhead#1{%
+  {\parindent\z@ \centering \normalfont\bfseries\fontsize{15}{20}\selectfont
+   \interlinepenalty\@M #1\par\nobreak\vskip 16pt}}
+% Khoảng cách trước tiêu đề mang dấu dương để đoạn đầu tiên của mục cũng thụt đầu dòng.
+\renewcommand\section{\@startsection{section}{1}{\z@}%
+  {14pt \@plus 3pt \@minus 2pt}{5pt \@plus 1pt}%
+  {\normalfont\bfseries\fontsize{14}{18}\selectfont\raggedright}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
+  {10pt \@plus 2pt \@minus 1pt}{4pt \@plus 1pt}%
+  {\normalfont\bfseries\normalsize\raggedright}}
+
+% Mục lục: "CHƯƠNG 1. GIỚI THIỆU" thay cho "1 GIỚI THIỆU"
+\def\@chapter[#1]#2{%
+  \refstepcounter{chapter}%
+  \typeout{\@chapapp\space\thechapter.}%
+  \addcontentsline{toc}{chapter}{\@chapapp\ \thechapter. #1}%
+  \chaptermark{#1}%
+  \addtocontents{lof}{\protect\addvspace{6\p@}}%
+  \addtocontents{lot}{\protect\addvspace{6\p@}}%
+  \@makechapterhead{#2}\@afterindenttrue\@afterheading}
+\renewcommand*\l@chapter[2]{%
+  \ifnum\c@tocdepth>\m@ne
+    \addpenalty{-\@highpenalty}\vskip 6pt \@plus 1pt
+    \begingroup
+      \parindent\z@ \rightskip\@pnumwidth \parfillskip-\@pnumwidth
+      \leavevmode\bfseries #1\nobreak
+      \leaders\hbox{$\m@th\mkern\@dotsep mu\hbox{.}\mkern\@dotsep mu$}\hfill
+      \nobreak\hb@xt@\@pnumwidth{\hss #2}\par
+    \endgroup
+  \fi}
+\renewcommand*\l@section{\@dottedtocline{1}{0.6cm}{1cm}}
+\renewcommand*\l@subsection{\@dottedtocline{2}{1.6cm}{1.3cm}}
+\renewcommand\@pnumwidth{2em}
+\renewcommand\@tocrmarg{3em plus 1fil}
+
+% Danh mục bảng/hình: "Bảng 1.1: ..."
+\newlength{\rongnhan}
+\newcommand{\muctheonhan}[1]{%
+  \settowidth{\rongnhan}{#1 5.10b: }%
+  \renewcommand*\numberline[1]{\hb@xt@\rongnhan{#1 ##1:\hfil}}%
+  \renewcommand*\l@figure{\@dottedtocline{1}{0pt}{\rongnhan}}%
+  \renewcommand*\l@table{\@dottedtocline{1}{0pt}{\rongnhan}}}
+\newcommand{\trangdanhmuc}[2]{% #1: tiêu đề, #2: phần mở rộng tệp
+  \clearpage\phantomsection
+  \addcontentsline{toc}{chapter}{#1}%
+  \@makeschapterhead{#1}\@starttoc{#2}}
+\newcommand{\mucluc}{\begingroup\setlength{\parskip}{0pt}%
+  \clearpage\phantomsection\@makeschapterhead{\contentsname}\@starttoc{toc}\clearpage\endgroup}
+\newcommand{\danhmucbang}{\begingroup\setlength{\parskip}{3pt}\muctheonhan{Bảng}%
+  \trangdanhmuc{\listtablename}{lot}\clearpage\endgroup}
+\newcommand{\danhmuchinh}{\begingroup\setlength{\parskip}{3pt}\muctheonhan{Hình}%
+  \trangdanhmuc{\listfigurename}{lof}\clearpage\endgroup}
+\makeatother
+
+% Tiêu đề các trang phần đầu (có trong mục lục, không đánh số)
+\newcommand{\tieudephandau}[1]{\clearpage\phantomsection\addcontentsline{toc}{chapter}{#1}%
+  \begin{center}\bfseries\fontsize{15}{20}\selectfont #1\end{center}\vspace{4pt}}
+
+% ---------- Trích dẫn: [1], [2], ... theo thứ tự xuất hiện ----------
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{4pt plus 1pt}
+
+% ---------- Liên kết (nạp gần cuối) ----------
+\usepackage[unicode,hidelinks,bookmarksnumbered]{hyperref}
+\usepackage{bookmark}
+
+% ---------- Vị trí bảng và hình: ưu tiên đặt chung trang với chữ ----------
+% \FloatBarrier: sang trang nếu còn bảng/hình chưa được đặt (gói placeins không có trong mọi bản TeX)
+\makeatletter\newcommand{\FloatBarrier}{\par\ifx\@deferlist\@empty\else\clearpage\fi}\makeatother
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.75}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.82}
+\setcounter{topnumber}{3}\setcounter{totalnumber}{5}
+
+% ---------- Nhúng bảng/hình do script sinh ----------
+% \nhungbang{ten}: nhúng generated/ten.tex nếu có. Chưa có thì không in gì và ghi
+% một dòng "[CHO SINH] ..." vào main.log, nên không có số tạm lọt vào bản in.
+% Tệp tự sinh chứa trọn môi trường table, gồm cả \caption và \label.
+\newcommand{\nhungbang}[1]{%
+  \IfFileExists{generated/#1.tex}{\input{generated/#1.tex}}{\typeout{[CHO SINH] generated/#1.tex}}}
+% \nhunghinh[tuỳ chọn]{ten}{chú thích}{nhãn}: nhúng generated/ten.pdf hoặc .png
+\newcommand{\nhunghinh}[4][width=\linewidth]{%
+  \IfFileExists{generated/#2.pdf}{\hinhtusinh[#1]{generated/#2.pdf}{#3}{#4}}{%
+  \IfFileExists{generated/#2.png}{\hinhtusinh[#1]{generated/#2.png}{#3}{#4}}{%
+  \typeout{[CHO SINH] generated/#2.(pdf|png)}}}}
+\newcommand{\hinhtusinh}[4][width=\linewidth]{%
+  \begin{figure}[!htbp]\centering\includegraphics[#1]{#2}\caption{#3}\label{#4}\end{figure}}
+
+% \so{khóa}, \soen{khóa}: số trong lời văn, lấy từ tệp tự sinh gồm các dòng
+% \dinhso{khóa}{kiểu Việt}{kiểu Anh}. Khóa sai thì báo lỗi biên dịch, không in số trống.
+\newcommand{\dinhso}[3]{\expandafter\gdef\csname so@#1\endcsname{#2}\expandafter\gdef\csname soen@#1\endcsname{#3}}
+\newcommand{\so}[1]{\ifcsname so@#1\endcsname\csname so@#1\endcsname\else\PackageError{so-lieu}{Khong co so "#1"}{}\fi}
+\newcommand{\soen}[1]{\ifcsname soen@#1\endcsname\csname soen@#1\endcsname\else\PackageError{so-lieu}{Khong co so "#1"}{}\fi}
+
+% ---------- Ký hiệu toán dùng chung ----------
+\newcommand{\vect}[1]{\symbf{#1}}
+\newcommand{\Loss}{\mathcal{L}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\abs}[1]{\left\lvert #1 \right\rvert}
+\DeclareMathOperator{\softmax}{softmax}
+\DeclareMathOperator{\clip}{clip}
+\DeclareMathOperator{\ReLU}{ReLU}
+\DeclareMathOperator{\Conv}{Conv}
+\DeclareMathOperator{\GAP}{GAP}
+\DeclareMathOperator{\PAM}{PAM}
+\DeclareMathOperator{\CAM}{CAM}
+\DeclareMathOperator{\AAF}{AAF}
+\DeclareMathOperator{\SIoU}{SIoU}
+\DeclareMathOperator{\RDR}{RDR}
+\DeclareMathOperator{\Dice}{Dice}
+\DeclareMathOperator{\IoU}{IoU}
+\DeclareMathOperator{\CPM}{CPM}

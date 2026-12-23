@@ -1,0 +1,37 @@
+% (a) gán nhãn Top-K trên lưới; (b) ba miền vị trí tương đối của hai cầu
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=4pt]}]
+% --- (a) mặt cắt 2D của lưới điểm tâm
+\begin{scope}[scale=0.55]
+\foreach \x in {0,...,6}{\foreach \y in {0,...,6}{\fill[gray!55] (\x,\y) circle (0.09);}}
+\foreach \x/\y in {1/3,2/1,1/2,3/1,4/1,5/2,5/3,5/4,3/5}{\draw[orange!85!black,thick,fill=white] (\x,\y) circle (0.15);}
+\foreach \x/\y in {2/2,3/2,4/2,2/3,3/3,4/3,3/4}{\fill[blue!70] (\x,\y) circle (0.2);}
+\foreach \x/\y in {2/4,4/4}{\draw[orange!85!black,thick,fill=white] (\x,\y) circle (0.15);}
+\draw[red!80!black,thick] (3.05,2.8) circle (2.35);
+\draw[red!80!black] (2.95,2.7)--(3.15,2.9) (2.95,2.9)--(3.15,2.7);
+\fill[blue!70] (-1.2,-1.15) circle (0.2) node[right=3pt,black]{dương};
+\draw[orange!85!black,thick,fill=white] (2.0,-1.15) circle (0.15) node[right=3pt,black]{bỏ qua};
+\fill[gray!55] (5.7,-1.15) circle (0.09) node[right=3pt,black]{âm};
+\node at (3,-2.3) {(a) Gán nhãn điểm tâm};
+\end{scope}
+% --- (b) ba miền
+\begin{scope}[xshift=5.6cm,yshift=1.75cm]
+\draw[blue!70!black,thick,fill=blue!10] (0,0) circle (0.75); \draw[red!80!black,thick,fill=red!8] (1.75,0) circle (0.6);
+\fill (0,0) circle (1pt) (1.75,0) circle (1pt); \draw[<->] (0.06,0)--(1.69,0) node[midway,above]{$d$};
+\node[align=center] at (0.85,-1.5) {Rời nhau\\ $d\ge r_a+r_b$};
+\begin{scope}[xshift=4.0cm]
+\fill[blue!10] (0,0) circle (0.85); \fill[red!8] (1.0,0) circle (0.65);
+\begin{scope}\clip (0,0) circle (0.85); \fill[violet!35] (1.0,0) circle (0.65);\end{scope}
+\draw[blue!70!black,thick] (0,0) circle (0.85); \draw[red!80!black,thick] (1.0,0) circle (0.65);
+\draw (0,0)--(0.65,0.548)--(1.0,0); \draw (0.52,0.439) arc (220:302.6:0.17);
+\node at (0.98,1.12) {$\theta_{ab}$}; \draw[gray] (0.92,0.95)--(0.67,0.42);
+\fill (0,0) circle (1pt) (1.0,0) circle (1pt);
+\node[align=center] at (0.45,-1.5) {Cắt nhau\\ $\abs{r_a-r_b}<d<r_a+r_b$};
+\end{scope}
+\begin{scope}[xshift=7.6cm]
+\draw[blue!70!black,thick,fill=blue!10] (0,0) circle (0.9); \draw[red!80!black,thick,fill=violet!35] (0.25,0.1) circle (0.45);
+\fill (0,0) circle (1pt) (0.25,0.1) circle (1pt);
+\node[align=center] at (0,-1.5) {Lồng nhau\\ $d\le\abs{r_a-r_b}$};
+\end{scope}
+\node at (4.0,-3.02) {(b) Ba miền vị trí tương đối của hai hình cầu};
+\end{scope}
+\end{tikzpicture}

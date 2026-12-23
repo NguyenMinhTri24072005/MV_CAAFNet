@@ -1,0 +1,11 @@
+% Tích chập giãn nở 3x3 với tốc độ 1, 2, 3
+\begin{tikzpicture}[font=\footnotesize,scale=0.44]
+\foreach \r/\dx in {1/0,2/10,3/20}{
+  \begin{scope}[xshift=\dx cm]
+  \fill[blue!8] (3-\r,3-\r) rectangle (4+\r,4+\r);
+  \foreach \i in {-1,0,1}{\foreach \j in {-1,0,1}{\fill[blue!65] (3+\i*\r,3+\j*\r) rectangle ++(1,1);}}
+  \draw[gray!60] (0,0) grid (7,7);
+  \pgfmathtruncatemacro{\k}{2*\r+1}
+  \node at (3.5,-0.9) {$r=\r$: phủ $\k\times\k$};
+  \end{scope}}
+\end{tikzpicture}

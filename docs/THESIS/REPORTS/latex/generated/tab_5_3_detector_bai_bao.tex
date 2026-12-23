@@ -1,0 +1,37 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Độ nhạy (\%) theo số dương tính giả mỗi ca, chấm bằng luật gốc của LUNA16}\label{tab:detector-bai-bao}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccccc@{}}
+\toprule
+\textbf{Bộ phát hiện} & \multicolumn{7}{c}{\textbf{Số dương tính giả mỗi ca (FP/ca)}} & \textbf{CPM}\\
+\cmidrule(lr){2-8}
+ & $\tfrac18$ & $\tfrac14$ & $\tfrac12$ & 1 & 2 & 4 & 8 & (\%)\\
+\midrule
+\multicolumn{9}{@{}l}{\textit{Công bố, kiểm chứng chéo 10 phần}}\\
+\addlinespace[1pt]
+SCPM-Net & 74,3 & 82,9 & 88,9 & 92,2 & 93,9 & 95,8 & 96,4 & 89,20\\
+\addlinespace[3pt]
+\multicolumn{9}{@{}l}{\textit{Đề tài, \textbf{nốt 4/4}: 145 nốt}}\\
+\addlinespace[1pt]
+D0 & 86,2 & 90,3 & 91,0 & 93,1 & 94,5 & 95,2 & 95,9 & 92,32\\
+D1 & 75,9 & 84,1 & 89,0 & 93,1 & 95,2 & 95,2 & 97,2 & 89,95\\
+D2 & 84,8 & 89,7 & 91,7 & 92,4 & 95,2 & 95,9 & \textbf{97,9} & 92,51\\
+D3 & \textbf{87,6} & \textbf{91,0} & \textbf{95,2} & \textbf{95,2} & \textbf{96,6} & \textbf{97,2} & \textbf{97,9} & \textbf{94,38}\\
+D4, bước 64 mm & 78,6 & 87,6 & 93,1 & 93,8 & 95,9 & 95,9 & \textbf{97,9} & 91,82\\
+D4, bước 24 mm & 82,1 & \textbf{91,0} & 93,1 & 93,8 & 95,9 & \textbf{97,2} & \textbf{97,9} & 93,00\\
+\addlinespace[3pt]
+\multicolumn{9}{@{}l}{\textit{Đề tài, toàn tập: 238 nốt có từ ba bác sĩ}}\\
+\addlinespace[1pt]
+D0 & 76,1 & 81,5 & 84,9 & 89,1 & 91,6 & 93,7 & 94,5 & 87,33\\
+D1 & 67,2 & 76,1 & 82,4 & 89,5 & 92,4 & 94,5 & 95,8 & 85,41\\
+D2 & 74,8 & 80,7 & 85,3 & 89,1 & 92,0 & 93,7 & 97,1 & 87,52\\
+D3 & \textbf{79,8} & 84,5 & \textbf{89,5} & \textbf{92,9} & \textbf{95,4} & \textbf{96,6} & \textbf{97,5} & \textbf{90,88}\\
+D4, bước 64 mm & 70,2 & 81,5 & 86,1 & 89,1 & 92,4 & 93,3 & 96,2 & 86,97\\
+D4, bước 24 mm & 73,1 & \textbf{84,9} & 87,4 & 89,9 & 93,3 & 95,0 & 96,2 & 88,54\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Toàn tập tương ứng với tiêu chí chọn nốt của bài báo~\cite{luo2022scpm}; nhóm 4/4 là tập con chặt hơn. Điều kiện hai bên khác nhau: bài báo có khoảng 799 ca huấn luyện mỗi phần và bước cửa sổ 24~mm; đề tài chia cố định một lần với 575 ca huấn luyện, bước cửa sổ 64~mm trừ dòng cuối mỗi nhóm. Chữ đậm: giá trị cao nhất trong nhóm.\end{minipage}
+\end{table}

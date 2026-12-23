@@ -1,0 +1,385 @@
+% !TEX root = ../main.tex
+\chapter{CƠ SỞ LÝ THUYẾT}\label{ch:co-so}
+
+Chương này trình bày các khái niệm và công thức được dùng trực tiếp trong Chương~\ref{ch:phuong-phap} đến Chương~\ref{ch:ket-qua}. Trong công thức, chữ đậm thường chỉ vectơ hoặc tensor, $\odot$ là phép nhân từng phần tử và $\sigma(\cdot)$ là hàm sigmoid.
+
+\section{Ảnh CT ngực và đặc trưng nốt phổi}\label{sec:anh-ct}
+
+\subsection{Thang đo Hounsfield và cửa sổ hiển thị}
+
+Máy CT đo mức suy giảm tia X tại từng điểm trong cơ thể. Hệ số suy giảm tuyến tính $\mu$ được quy về đơn vị Hounsfield (HU) theo nước và không khí:
+\begin{equation}\label{eq:hu}
+  \mathrm{HU} = 1000\cdot\frac{\mu-\mu_{\text{nước}}}{\mu_{\text{nước}}-\mu_{\text{khí}}}.
+\end{equation}
+Theo thang này, không khí có giá trị $-1000$~HU và nước có giá trị 0~HU. Nhu mô phổi chứa nhiều khí nên có giá trị âm lớn, mô mềm nằm quanh vài chục HU, còn xương đạt vài trăm HU trở lên. Nốt đặc vì thế nổi bật trên nền phổi, nhưng khó tách khỏi mạch máu và thành ngực vì có mật độ gần nhau.
+
+Dải giá trị của ảnh CT rộng hơn nhiều so với phần cần quan sát. Đề tài dùng cửa sổ $[-1000,\,400]$~HU rồi đưa về đoạn $[0,1]$:
+\begin{equation}\label{eq:window}
+  I(\vect{p}) = \clip\!\left(\frac{\mathrm{HU}(\vect{p})+1000}{1400},\;0,\;1\right),
+  \qquad \clip(x,a,b)=\min(\max(x,a),b).
+\end{equation}
+
+\subsection{Lưới voxel dị hướng và hệ tọa độ bệnh nhân}
+
+Một ca chụp là khối $V\in\mathbb{Z}^{Z\times Y\times X}$. Khoảng cách giữa hai voxel liền kề theo ba trục là $(s_z,s_y,s_x)$, tính bằng mm. Thông thường $s_y=s_x$ nhỏ hơn 1~mm, còn $s_z$ có thể lớn gấp vài lần. Vì vậy, khoảng cách và thể tích phải được tính theo mm thay vì theo số voxel.
+
+Để ghép kết quả từ nhiều nguồn, mỗi voxel được quy về hệ tọa độ bệnh nhân LPS, với ba trục hướng về bên trái, phía sau và phía trên của bệnh nhân. Nếu $\vect{o}$ là gốc ảnh, $\vect{D}$ là ma trận hướng và $\vect{S}=\operatorname{diag}(s_x,s_y,s_z)$, voxel có chỉ số $\vect{i}=(i_x,i_y,i_z)^\top$ nằm tại
+\begin{equation}\label{eq:world}
+  \vect{p} = \vect{o}+\vect{D}\,\vect{S}\,\vect{i},
+  \qquad
+  \vect{i} = \vect{S}^{-1}\vect{D}^{\top}(\vect{p}-\vect{o}).
+\end{equation}
+Biểu thức nghịch đảo dùng tính chất $\vect{D}^{-1}=\vect{D}^{\top}$ của ma trận trực giao. Hai phép biến đổi này cho phép chuyển tâm nốt giữa ảnh gốc, khối đã lấy mẫu lại và tệp chú giải.
+
+\subsection{Nốt phổi và nhãn của nhiều bác sĩ}
+
+Đề tài phân tích kết quả theo bốn dải đường kính: dưới 6~mm, từ 6 đến dưới 10~mm, từ 10 đến dưới 20~mm và từ 20~mm trở lên. Với mặt nạ có diện tích $A$ hoặc thể tích $\mathcal{V}$, đường kính tương đương là
+\begin{equation}\label{eq:diameter}
+  d_{2D}=2\sqrt{\frac{A}{\pi}},\qquad d_{3D}=\sqrt[3]{\frac{6\mathcal{V}}{\pi}}.
+\end{equation}
+
+Trong LIDC-IDRI, mỗi ca chụp được tối đa bốn bác sĩ chú giải độc lập~\cite{armato2011lidc}, và đường biên họ vẽ thường không trùng nhau (Hình~\ref{fig:ct-mask}). Gọi $R$ là số bác sĩ khoanh vùng nốt và $v(\vect{p})$ là số người coi voxel $\vect{p}$ thuộc nốt. Mặt nạ chuẩn theo nguyên tắc đồng thuận ít nhất 50\% là
+\begin{equation}\label{eq:consensus}
+  G(\vect{p})=\mathbb{I}\!\left[v(\vect{p})\ge\lceil R/2\rceil\right].
+\end{equation}
+
+\begin{figure}[htbp]
+  \centering
+  % Nguồn: LIDC-IDRI-0052, tập train LIDC, lát có 4 bác sĩ khoanh vùng (CC BY 3.0)
+  \includegraphics[width=\linewidth]{hinh_2_1_ct_mat_na.png}
+  \caption[Nốt phổi trên lát CT và mặt nạ đồng thuận từ bốn bác sĩ. Ảnh từ bộ dữ liệu LIDC-IDRI]{Nốt phổi trên lát CT và mặt nạ đồng thuận từ bốn bác sĩ. Ảnh từ bộ dữ liệu LIDC-IDRI~\cite{armato2011lidc}}\label{fig:ct-mask}
+\end{figure}
+
+\section{Phát biểu bài toán hai giai đoạn}\label{sec:phat-bieu}
+
+\textbf{Giai đoạn 1 -- Phát hiện 3D.} Từ khối ảnh $V$, bộ phát hiện $f_{\text{det}}$ trả về một danh sách ứng viên, mỗi ứng viên gồm tâm $\hat{\vect{c}}_k\in\mathbb{R}^3$ (mm), bán kính $\hat{r}_k>0$ (mm) và điểm tin cậy $\hat{s}_k\in[0,1]$:
+\begin{equation}\label{eq:stage1}
+  f_{\text{det}}:\; V\longmapsto\left\{(\hat{\vect{c}}_k,\hat{r}_k,\hat{s}_k)\right\}_{k=1}^{K}.
+\end{equation}
+
+\textbf{Giai đoạn 2 -- Phân đoạn dẫn hướng.} Với một ứng viên được chọn, bộ phân đoạn $f_{\text{seg}}$ dùng tâm và bán kính để tạo mặt nạ nhị phân trên lưới ảnh gốc:
+\begin{equation}\label{eq:stage2}
+  f_{\text{seg}}:\;(V,\hat{\vect{c}},\hat{r})\longmapsto\hat{M}\in\{0,1\}^{Z\times Y\times X}.
+\end{equation}
+
+Bán kính $\hat{r}$ là thông tin tùy chọn. Khi bác sĩ chỉ bấm chọn một điểm trên ảnh, hệ thống có $\hat{\vect{c}}$ nhưng không có $\hat{r}$, và mô hình vẫn phải hoạt động. Từ $\hat{M}$, đường kính và thể tích được tính theo mm.
+
+\section{Mạng chữ U, khối dư và ResUNet++}\label{sec:unet}
+
+Mạng chữ U~\cite{ronneberger2015unet} gồm nhánh mã hóa giảm dần độ phân giải và tăng số kênh, cổ chai ở độ phân giải thấp nhất, và nhánh giải mã khôi phục độ phân giải. Kết nối tắt đưa đặc trưng của nhánh mã hóa sang tầng tương ứng của nhánh giải mã, nhờ đó mạng vừa có ngữ cảnh rộng vừa giữ được chi tiết biên (Hình~\ref{fig:unet}b).
+
+Khi mạng sâu hơn, đạo hàm truyền ngược dễ suy giảm. Khối dư~\cite{he2016resnet} khắc phục bằng cách cộng thêm một nhánh tắt vào đầu ra:
+\begin{equation}\label{eq:residual}
+  \vect{y}=\mathcal{F}(\vect{x})+\mathcal{P}(\vect{x}),
+\end{equation}
+với $\mathcal{F}$ là nhánh biến đổi chính và $\mathcal{P}$ là phép chiếu để khớp số kênh và độ phân giải. Khối tích chập dư (RCM) trong đề tài dùng dạng tiền kích hoạt (Hình~\ref{fig:unet}a):
+\begin{align}
+  \mathcal{F}(\vect{x})&=\Conv_{3\times3}\Big(\phi\big(\Conv_{3\times3}^{(s)}(\phi(\vect{x}))\big)\Big),\qquad \phi(\cdot)=\ReLU(\mathrm{BN}(\cdot)),\label{eq:rcm}\\
+  \mathcal{P}(\vect{x})&=\mathrm{BN}\big(\Conv^{(s)}(\vect{x})\big),
+\end{align}
+trong đó $s$ là bước trượt và BN là chuẩn hóa theo lô.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{assets/figures/hinh_2_2_unet_khoi_du}}
+  \caption{Khối dư tiền kích hoạt và khung mạng chữ U với đầu vào $64\times64$. Số trong khối là số kênh và độ phân giải}\label{fig:unet}
+\end{figure}
+
+ResUNet++~\cite{jha2019resunetpp} kết hợp khối dư với ba thành phần: khối SE sau các tầng mã hóa, ASPP ở cổ chai và trước lớp đầu ra, cùng cổng chú ý ở nhánh giải mã. Cổng chú ý dùng đặc trưng $\vect{E}$ của nhánh mã hóa để điều chỉnh đặc trưng $\vect{D}$ của nhánh giải mã, có độ phân giải bằng một nửa:
+\begin{equation}\label{eq:gate}
+\begin{aligned}
+  \vect{a}&=\Conv_{1\times1}\Big(\phi\big(\operatorname{MaxPool}(\Conv_{3\times3}(\phi(\vect{E})))+\Conv_{3\times3}(\phi(\vect{D}))\big)\Big),\\
+  \vect{D}'&=\vect{a}\odot\vect{D}.
+\end{aligned}
+\end{equation}
+
+\section{Cơ chế chú ý không gian, kênh và trộn thích nghi}\label{sec:chu-y}
+
+\subsection{Khối nén và kích hoạt kênh}
+
+Khối SE~\cite{hu2018senet} học trọng số cho từng kênh từ giá trị trung bình toàn cục. Với $\vect{X}\in\mathbb{R}^{C\times H\times W}$:
+\begin{equation}\label{eq:se}
+  \vect{s}=\sigma\big(\vect{W}_2\ReLU(\vect{W}_1\GAP(\vect{X}))\big)\in(0,1)^{C},\qquad
+  \vect{X}'_c=s_c\,\vect{X}_c .
+\end{equation}
+Chi phí của khối này rất nhỏ, vì mỗi kênh được tóm tắt bằng một số.
+
+\subsection{Chú ý vị trí}
+
+Khối chú ý vị trí (PAM) của DANet~\cite{fu2019danet} cho phép mỗi điểm ảnh lấy thông tin từ mọi điểm khác. Đặt $N=H\times W$ và ký hiệu $\vect{x}_i\in\mathbb{R}^{C}$ là đặc trưng tại vị trí $i$. Ba tích chập $1\times1$ tạo ra truy vấn $\vect{q}_i$ và khóa $\vect{k}_i$ thuộc $\mathbb{R}^{C/8}$, cùng giá trị $\vect{v}_i\in\mathbb{R}^{C}$. Khi đó:
+\begin{equation}\label{eq:pam}
+  A_{ij}=\frac{\exp(\vect{q}_i^{\top}\vect{k}_j)}{\sum_{n=1}^{N}\exp(\vect{q}_i^{\top}\vect{k}_n)},\qquad
+  \PAM(\vect{X})_i=\gamma_{P}\sum_{j=1}^{N}A_{ij}\vect{v}_j+\vect{x}_i .
+\end{equation}
+Hệ số $\gamma_P$ là tham số học được, khởi tạo bằng 0, nên lúc đầu khối là ánh xạ đồng nhất.
+
+Ma trận $\vect{A}$ có $N^2$ phần tử, vì vậy bộ nhớ và số phép tính tăng theo $\mathcal{O}(N^2)$. Ở độ phân giải $64\times64$, $N=4096$ và ma trận có khoảng 16,8 triệu phần tử cho mỗi ảnh. Ở $32\times32$, con số này giảm 16 lần. Đây là lý do Chương~\ref{ch:phuong-phap} xem xét lại việc đặt PAM ở tầng có độ phân giải cao nhất.
+
+\subsection{Chú ý kênh}
+
+Khối chú ý kênh (CAM) tính quan hệ giữa các kênh. Trải phẳng $\vect{X}$ thành ma trận $C\times N$ với hàng thứ $c$ là $\tilde{\vect{x}}_c$, ta có:
+\begin{equation}\label{eq:cam}
+\begin{gathered}
+  E_{cd}=\tilde{\vect{x}}_c\tilde{\vect{x}}_d^{\top},\qquad
+  B_{cd}=\softmax_{d}\!\Big(\max_{m}E_{cm}-E_{cd}\Big),\\
+  \CAM(\vect{X})_c=\gamma_{C}\sum_{d=1}^{C}B_{cd}\,\tilde{\vect{x}}_d+\tilde{\vect{x}}_c .
+\end{gathered}
+\end{equation}
+Kích thước ma trận chú ý là $C\times C$ nên không phụ thuộc bình phương số điểm ảnh.
+
+\subsection{Bộ điều phối AAC và khối trộn AAF}
+
+CAAF-ResUNet~\cite{pham2025caaf} trộn PAM và CAM bằng trọng số tính riêng cho từng ảnh. Bộ điều phối chú ý thích nghi (AAC) nhận đặc trưng $\vect{F}_0$ của tầng đầu, gộp trung bình về lưới $8\times8$ và xem kết quả như một chuỗi $\vect{F}\in\mathbb{R}^{64\times C}$:
+\begin{align}
+  \vect{Q}&=\vect{F}\vect{W}_Q,\qquad \vect{K}=\vect{F}\vect{W}_K,\qquad \vect{V}=\vect{F}\vect{W}_V,\nonumber\\
+  \vect{F}_{SA}&=\softmax\!\left(\frac{\vect{Q}\vect{K}^{\top}}{\sqrt{C}}\right)\vect{V},\qquad
+  \vect{f}_g=\frac{1}{64}\sum_{t=1}^{64}\vect{F}_{SA}[t],\label{eq:aac1}\\
+  (w_1,w_2)&=\softmax\big(\vect{W}_b\ReLU(\vect{W}_a\vect{f}_g)\big),\qquad w_1+w_2=1.\label{eq:aac2}
+\end{align}
+(Các hệ số chệch được lược bỏ để gọn.) Khối trộn chú ý thích nghi (AAF) dùng chung cặp trọng số này ở cả ba tầng mã hóa:
+\begin{equation}\label{eq:aaf}
+  \AAF(\vect{X})=\Conv_{3\times3}\big(w_1\PAM(\vect{X})+w_2\CAM(\vect{X})\big).
+\end{equation}
+
+Thay~\eqref{eq:pam} và~\eqref{eq:cam} vào~\eqref{eq:aaf}, với $w_1+w_2=1$ và $\vect{O}_P$, $\vect{O}_C$ là phần chú ý chưa nhân hệ số, ta được:
+\begin{equation}\label{eq:aaf2}
+  \AAF(\vect{X})=\Conv_{3\times3}\big(\vect{X}+w_1\gamma_P\,\vect{O}_P+w_2\gamma_C\,\vect{O}_C\big).
+\end{equation}
+Mỗi nhánh chú ý chịu tác động của tích giữa trọng số trộn và hệ số $\gamma$. Do đó $w_1$, $w_2$ không thể diễn giải riêng lẻ như mức độ quan trọng của từng loại chú ý, mà phải đọc cùng với $\gamma_P$ và $\gamma_C$. Khi cố định $w_1=w_2=0{,}5$, ta có biến thể trộn tĩnh, gọi là PCAM.
+
+\section{Khối gộp đa tỷ lệ giãn nở}\label{sec:aspp}
+
+Tích chập giãn nở chèn khoảng trống giữa các hệ số của bộ lọc để mở rộng vùng cảm thụ mà không tăng số tham số~\cite{chen2018deeplab}. Với tốc độ giãn nở $r$, đầu ra tại vị trí $i$ của tích chập một chiều có bộ lọc dài $k$ là
+\begin{equation}\label{eq:dilated}
+  y[i]=\sum_{m=1}^{k}x[i+r\,m]\,w[m],\qquad k_{\text{hd}}=k+(k-1)(r-1),
+\end{equation}
+trong đó $k_{\text{hd}}$ là kích thước hiệu dụng (Hình~\ref{fig:dilated}).
+
+\begin{figure}[htbp]
+  \centering
+  \input{assets/figures/hinh_2_3_gian_no}
+  \caption{Tích chập $3\times3$ với ba tốc độ giãn nở. Ô đậm là vị trí được lấy mẫu, vùng nhạt là phạm vi bao phủ}\label{fig:dilated}
+\end{figure}
+
+\textbf{ASPP} chạy song song nhiều nhánh giãn nở rồi ghép lại, nhờ đó cùng lúc quan sát tổn thương ở nhiều tỷ lệ:
+\begin{equation}\label{eq:aspp}
+  \operatorname{ASPP}(\vect{X})=\Conv_{1\times1}\Big(\big[\,\Conv_{3\times3}^{r=6}(\vect{X}),\;\Conv_{3\times3}^{r=12}(\vect{X}),\;\Conv_{3\times3}^{r=18}(\vect{X})\,\big]\Big).
+\end{equation}
+
+Bộ phát hiện 3D dùng một khối có ý tưởng tương tự ở đáy nhánh mã hóa, tên lớp trong mã nguồn SCPM-Net là \textbf{SAC}. Khối này cộng ba nhánh tích chập $3\times3\times3$ có tốc độ giãn nở 1, 2, 3 với trọng số học được $\vect{\omega}$:
+\begin{equation}\label{eq:sac}
+  \operatorname{SAC}(\vect{X})=\sum_{r=1}^{3}\softmax(\vect{\omega})_r\;\Conv_{3\times3\times3}^{(r)}(\vect{X}).
+\end{equation}
+
+\section{Hàm mất mát cho phân đoạn nhạy biên}\label{sec:loss-seg}
+
+Ký hiệu $P\in[0,1]^{H\times W}$ là bản đồ xác suất dự đoán, $G\in\{0,1\}^{H\times W}$ là mặt nạ chuẩn và $|\Omega|=HW$ là số điểm ảnh. Các công thức dưới đây viết cho một ảnh; giá trị của một lô là trung bình trên các ảnh.
+
+\subsection{Dice và entropy chéo nhị phân}
+
+Mất mát Dice~\cite{milletari2016vnet} đo trực tiếp độ chồng lấp, nên ít bị ảnh hưởng khi nốt chỉ chiếm một phần nhỏ của ảnh:
+\begin{equation}\label{eq:dice-loss}
+  \Loss_{\text{Dice}}=1-\frac{2\sum_{\vect{p}}P(\vect{p})G(\vect{p})+\varepsilon}{\sum_{\vect{p}}P(\vect{p})+\sum_{\vect{p}}G(\vect{p})+\varepsilon}.
+\end{equation}
+Entropy chéo nhị phân (BCE) phạt từng điểm ảnh. Với $P=\sigma(z)$:
+\begin{equation}\label{eq:bce}
+\begin{gathered}
+  \Loss_{\text{BCE}}=-\frac{1}{|\Omega|}\sum_{\vect{p}}\Big[G\log P+(1-G)\log(1-P)\Big],\\
+  \frac{\partial\Loss_{\text{BCE}}}{\partial z(\vect{p})}=\frac{P(\vect{p})-G(\vect{p})}{|\Omega|}.
+\end{gathered}
+\end{equation}
+Đạo hàm theo $z$ không chứa thừa số $P(1-P)$, nên không triệt tiêu khi mạng dự đoán sai một cách chắc chắn. Tính chất này được dùng để giữ quá trình huấn luyện ổn định khi kết hợp với mất mát biên.
+
+\subsection{Mất mát dựa trên đạo hàm ảnh}
+
+Mất mát Sobel so sánh độ lớn gradient của hai bản đồ, còn mất mát Laplacian so sánh đạo hàm bậc hai:
+\begin{align}
+  \Loss_{\text{Sobel}}&=\frac{1}{|\Omega|}\sum_{\vect{p}}\abs{\mathcal{M}(P)-\mathcal{M}(G)},\label{eq:sobel}\\
+  \mathcal{M}(X)&=\sqrt{(S_x*X)^2+(S_y*X)^2+\varepsilon},\nonumber\\
+  \Loss_{\text{Lap}}&=\frac{1}{|\Omega|}\sum_{\vect{p}}\abs{K*P-K*G},\label{eq:laplacian}
+\end{align}
+với $*$ là phép tích chập và các bộ lọc
+\begin{equation*}
+  S_x=\begin{bmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{bmatrix},\qquad
+  S_y=\begin{bmatrix}-1&-2&-1\\0&0&0\\1&2&1\end{bmatrix},\qquad
+  K=\begin{bmatrix}0&1&0\\1&-4&1\\0&1&0\end{bmatrix}.
+\end{equation*}
+
+\subsection{Biến đổi khoảng cách và mất mát Hausdorff}
+
+Biến đổi khoảng cách Euclid (EDT) gán cho mỗi điểm khoảng cách đến điểm gần nhất thuộc mặt nạ:
+\begin{equation}\label{eq:edt}
+  D_G(\vect{p})=\min_{\vect{q}:\,G(\vect{q})=1}\norm{\vect{p}-\vect{q}}_2,
+\end{equation}
+nên $D_G=0$ bên trong mặt nạ. $D_P$ được định nghĩa tương tự từ dự đoán đã nhị phân hóa ở ngưỡng 0,5 và được coi là hằng số khi tính đạo hàm.
+
+Khoảng cách Hausdorff giữa hai tập điểm là
+\begin{equation}\label{eq:hausdorff}
+  \operatorname{HD}(P,G)=\max\Big\{\max_{\vect{p}\in P}D_G(\vect{p}),\;\max_{\vect{q}\in G}D_P(\vect{q})\Big\}.
+\end{equation}
+Phép lấy cực đại chỉ phụ thuộc vào một điểm nên khó tối ưu. CAAF-ResUNet thay bằng trung bình khoảng cách theo hai chiều, gần với khoảng cách bề mặt đối xứng trung bình (ASSD) hơn là với~\eqref{eq:hausdorff}. Dạng khả vi theo cả hai chiều mà đề tài sử dụng là
+\begin{equation}\label{eq:hd-bidir}
+  \Loss_{\text{HD}}=\frac{\sum_{\vect{p}}P\,D_G}{\sum_{\vect{p}}P+\varepsilon}+\frac{\sum_{\vect{p}}G\,(1-P)\,D_P}{\sum_{\vect{p}}G+\varepsilon}.
+\end{equation}
+Số hạng đầu phạt vùng dự đoán nằm ngoài nốt, số hạng sau phạt vùng nốt bị bỏ sót.
+
+Karimi và Salcudean~\cite{karimi2020hausdorff} đề xuất một dạng khác, trong đó bình phương sai lệch được nhân với khoảng cách. Đề tài dùng biến thể với lũy thừa bậc nhất của khoảng cách:
+\begin{equation}\label{eq:karimi}
+  \Loss_{\text{K}}=\frac{1}{|\Omega|}\sum_{\vect{p}}\big(P-G\big)^2\big(D_G+D_P\big).
+\end{equation}
+
+\subsection{Hàm mất mát tổng hợp}
+
+Mất mát biên có thể lấn át mất mát Dice ở những epoch đầu, khi dự đoán còn xa mặt nạ chuẩn. Vì vậy, đề tài giữ một phần BCE và tăng dần trọng số biên:
+\begin{equation}\label{eq:seg-total}
+  \Loss_{\text{seg}}=\Loss_{\text{Dice}}+\lambda\,\min\!\Big(1,\frac{e}{E_w}\Big)\Loss_{\text{biên}}+\alpha\,\Loss_{\text{BCE}},
+\end{equation}
+trong đó $e$ là số thứ tự epoch, $E_w=5$ là số epoch khởi động, $\lambda=1$, $\alpha=0{,}2$, và $\Loss_{\text{biên}}$ là một trong các hàm~\eqref{eq:sobel}, \eqref{eq:laplacian}, \eqref{eq:hd-bidir} hoặc~\eqref{eq:karimi}.
+
+\section{Phát hiện 3D không dùng hộp neo}\label{sec:scpm}
+
+\subsection{Biểu diễn nốt bằng hình cầu}
+
+SCPM-Net~\cite{luo2022scpm} biểu diễn mỗi nốt bằng hình cầu tâm $\vect{c}$, bán kính $r$. Trên lưới có bước $R$~mm, mạng dự đoán ba bản đồ: xác suất điểm tâm $M_C$, bán kính $M_R$ và độ lệch $M_O$. Ô lưới có chỉ số $\vect{g}$ trong cửa sổ bắt đầu tại $\vect{w}$ được giải mã thành
+\begin{equation}\label{eq:decode}
+  \hat{\vect{c}}=\vect{w}+\big(\vect{g}+0{,}5+M_O(\vect{g})\big)R,\qquad \hat{r}=M_R(\vect{g}),\qquad \hat{s}=M_C(\vect{g}).
+\end{equation}
+
+Để nhận biết cả nốt nhỏ và nốt lớn, mạng dự đoán trên hai mức lưới. Cách kết hợp đặc trưng sâu với đặc trưng có độ phân giải cao theo ý tưởng của mạng kim tự tháp đặc trưng FPN~\cite{lin2017fpn}.
+
+\subsection{Gán nhãn động Top-K}
+
+Nếu chỉ gán một điểm lưới cho mỗi nốt, số mẫu dương sẽ quá ít. SCPM-Net chọn $K=7$ điểm lưới gần tâm nốt nhất làm mẫu dương $\mathcal{P}$; đề tài chỉ nhận các điểm cách tâm không quá $\max(r,\sqrt{3}R)$. Các điểm còn lại ở gần nốt, trong bán kính $\max(r,\,1{,}5R)$, được đưa vào tập bỏ qua $\mathcal{I}$ vì khó xếp rõ là dương hay âm. Những điểm khác là ứng viên âm $\mathcal{N}$ (Hình~\ref{fig:sphere}a).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{assets/figures/hinh_2_4_cau}}
+  \caption{Gán nhãn điểm tâm với $K=7$ trên một mặt cắt của lưới và ba miền vị trí tương đối của hai hình cầu}\label{fig:sphere}
+\end{figure}
+
+\subsection{Mất mát phân loại và chọn mẫu khó}
+
+Số điểm âm lớn hơn số điểm dương hàng nghìn lần. Focal Loss~\cite{lin2017focal} giảm trọng số của những điểm đã được phân loại đúng:
+\begin{equation}\label{eq:focal}
+  \mathrm{FL}(p_t)=-\alpha_t\,(1-p_t)^{\gamma}\log p_t,\qquad
+  p_t=\begin{cases}p,&\text{điểm dương}\\1-p,&\text{điểm âm}\end{cases}
+\end{equation}
+với $\gamma=2$ và $\alpha_t=0{,}375$ cho điểm dương, $0{,}625$ cho điểm âm. Dạng \textbf{Re-Focal} tăng thêm trọng số cho các điểm dương còn khó:
+\begin{equation}\label{eq:refocal}
+  \omega(\vect{g})=\begin{cases}4,&\vect{g}\in\mathcal{P}\ \text{và}\ p(\vect{g})<0{,}9\\1,&\text{trường hợp khác.}\end{cases}
+\end{equation}
+
+Song song với đó, kỹ thuật chọn mẫu khó trực tuyến (OHEM)~\cite{shrivastava2016ohem} chỉ giữ lại $\min\big(|\mathcal{N}|,\,100\max(|\mathcal{P}|,1)\big)$ điểm âm có mất mát lớn nhất. Gọi tập này là $\mathcal{N}^{*}$, mất mát phân loại là
+\begin{equation}\label{eq:cls}
+  \Loss_{\text{cls}}=\frac{1}{\max(|\mathcal{P}|,1)}\sum_{\vect{g}\in\mathcal{P}\cup\mathcal{N}^{*}}\omega(\vect{g})\,\mathrm{FL}\big(p_t(\vect{g})\big).
+\end{equation}
+
+\subsection{Mất mát giao cầu SIoU++}
+
+Xét cầu dự đoán $S_a$ có bán kính $r_a$ và cầu thật $S_b$ có bán kính $r_b$, hai tâm cách nhau $d$. Tỷ lệ giao trên hợp của hai cầu là
+\begin{equation}\label{eq:siou}
+  \SIoU=\frac{\mathcal{V}_\cap}{\tfrac{4}{3}\pi(r_a^3+r_b^3)-\mathcal{V}_\cap}.
+\end{equation}
+Thể tích phần giao $\mathcal{V}_\cap$ phụ thuộc vào vị trí tương đối của hai cầu (Hình~\ref{fig:sphere}b):
+\begin{equation}\label{eq:inter}
+  \mathcal{V}_\cap=
+  \begin{cases}
+    0, & d\ge r_a+r_b \quad\text{(rời nhau)}\\[2pt]
+    \tfrac{4}{3}\pi\min(r_a,r_b)^3, & d\le\abs{r_a-r_b}\quad\text{(lồng nhau)}\\[2pt]
+    \pi\Big(r_a h_a^2-\dfrac{h_a^3}{3}+r_b h_b^2-\dfrac{h_b^3}{3}\Big), & \text{còn lại}\quad\text{(cắt nhau)}
+  \end{cases}
+\end{equation}
+trong đó $h_a$ và $h_b$ là chiều cao của hai chỏm cầu tạo nên phần giao:
+\begin{equation}\label{eq:caps}
+  h_a=r_a\Big(1-\frac{r_a^2+d^2-r_b^2}{2r_a d}\Big),\qquad
+  h_b=r_b\Big(1-\frac{r_b^2+d^2-r_a^2}{2r_b d}\Big).
+\end{equation}
+
+Khi hai cầu rời nhau, $\SIoU$ luôn bằng 0 và không cho đạo hàm để kéo hai cầu lại gần. SCPM-Net bổ sung tỷ số khoảng cách và bán kính $\RDR$ cùng số hạng góc giao $\eta$:
+\begin{equation}\label{eq:rdr}
+  \RDR=\frac{d}{d+r_a+r_b},\qquad
+  \eta=\frac{1}{\pi}\arccos\!\Big(\frac{r_a^2+r_b^2-d^2}{2r_a r_b}\Big).
+\end{equation}
+Bài báo gốc nêu công thức cho hai trường hợp rời nhau và cắt nhau. Khi hai cầu lồng nhau, đối số của $\arccos$ và các chiều cao chỏm cầu vượt khỏi miền xác định. Đề tài vì vậy tách riêng miền này:
+\begin{equation}\label{eq:siou-loss}
+  \Loss_{\text{SIoU++}}=
+  \begin{cases}
+    \RDR, & \text{rời nhau}\\
+    1+\RDR-\SIoU, & \text{lồng nhau}\\
+    1+\RDR-\SIoU+\eta, & \text{cắt nhau.}
+  \end{cases}
+\end{equation}
+Ngoài ra, đối số của $\arccos$ được kẹp vào $[-1+10^{-5},\,1-10^{-5}]$ để đạo hàm hữu hạn.
+
+\subsection{Hàm mất mát tổng và lọc ứng viên}
+
+Trên các điểm dương, bán kính được học bằng mất mát Smooth-L1 và độ lệch bằng khoảng cách Euclid. Hàm mất mát tổng ở mỗi mức lưới là
+\begin{equation}\label{eq:det-total}
+  \Loss_{\text{det}}=\Loss_{\text{cls}}+\mathbb{I}\big[|\mathcal{P}|>0\big]\big(\Loss_{\text{bán kính}}+\Loss_{\text{lệch}}+\lambda_s\Loss_{\text{SIoU++}}\big),
+\end{equation}
+với $\lambda_s=0$ khi không dùng mất mát giao cầu và $\lambda_s=2$ khi có dùng.
+
+Khi suy luận, một nốt có thể sinh nhiều ứng viên từ các ô lưới và cửa sổ kề nhau. Thuật toán loại cực đại cục bộ trên hình cầu (3D Sphere NMS) duyệt các ứng viên theo điểm tin cậy giảm dần. Với mỗi ứng viên $a$ được giữ, mọi ứng viên $b$ có điểm thấp hơn bị loại nếu
+\begin{equation}\label{eq:nms}
+  \SIoU(S_a,S_b)>0{,}2\quad\text{hoặc}\quad d(\hat{\vect{c}}_a,\hat{\vect{c}}_b)\le\max(\hat{r}_a,\hat{r}_b,3\text{ mm}).
+\end{equation}
+Điều kiện khoảng cách loại được các cầu nhỏ nằm bên trong cầu lớn, là trường hợp có $\SIoU$ thấp dù cùng chỉ một nốt.
+
+\section{Hệ thống chỉ số đánh giá}\label{sec:chi-so}
+
+\subsection{Chỉ số phân đoạn}
+
+Gọi TP, FP, FN, TN là số điểm ảnh (hoặc voxel) dương đúng, dương sai, âm sai và âm đúng. Các chỉ số chồng lấp là:
+\begin{align}
+  \Dice&=\frac{2\,\mathrm{TP}}{2\,\mathrm{TP}+\mathrm{FP}+\mathrm{FN}}, &
+  \IoU&=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FP}+\mathrm{FN}},\label{eq:dice}\\[6pt]
+  \text{Sensitivity}&=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}}, &
+  \text{Specificity}&=\frac{\mathrm{TN}}{\mathrm{TN}+\mathrm{FP}}.\label{eq:sens}
+\end{align}
+Với cùng một cặp mặt nạ, $\Dice=2\IoU/(1+\IoU)$. Specificity thường rất gần 1 vì nền chiếm phần lớn ảnh, nên không được dùng làm chỉ số chính.
+
+Cùng một công thức Dice có thể cho giá trị khác nhau tùy đơn vị tính. Báo cáo phân biệt ba mức: \emph{theo lát} (tính trên từng mảnh ảnh 2D), \emph{theo nốt} (gộp các lát có nốt) và \emph{Dice 3D} (tính trên toàn bộ mặt nạ 3D, gồm cả các lát lan thừa). Mỗi bảng kết quả đều ghi rõ mức được dùng.
+
+Sai lệch kích thước được đo bằng tỉ số thể tích $\text{Pred/GT}=\hat{\mathcal{V}}/\mathcal{V}$, sai số thể tích tương đối $(\hat{\mathcal{V}}-\mathcal{V})/\mathcal{V}$ và sai số đường kính 2D trên lát có diện tích lớn nhất, theo~\eqref{eq:diameter}. Tỉ số Pred/GT nhỏ hơn 1 cho biết mặt nạ bị co.
+
+\subsection{Chỉ số phát hiện}
+
+Một ứng viên được tính là trúng nếu tâm của nó cách tâm nốt thật không quá $\max(r_{\text{gt}},\,3\text{ mm})$. Luật gốc của LUNA16~\cite{setio2017luna16} dùng ngưỡng $r_{\text{gt}}$ và bỏ qua các ứng viên trùng một nốt. Đề tài báo cáo cả hai luật khi so với công trình khác.
+
+Khi thay đổi ngưỡng điểm tin cậy, độ nhạy và số dương tính giả trung bình trên mỗi ca chụp thay đổi theo, tạo thành đường cong FROC. Chỉ số CPM là trung bình độ nhạy tại bảy mốc:
+\begin{equation}\label{eq:cpm}
+  \CPM=\frac{1}{7}\sum_{f\in\mathcal{T}}\text{Sensitivity}(f),\qquad
+  \mathcal{T}=\big\{\tfrac18,\tfrac14,\tfrac12,1,2,4,8\big\}\ \text{FP/ca}.
+\end{equation}
+
+Trong kịch bản bác sĩ duyệt danh sách ngắn, đại lượng quan trọng hơn là nốt có nằm trong $K$ gợi ý đầu tiên hay không. Chỉ số Recall@$K$ là tỷ lệ nốt thật được ít nhất một trong $K$ ứng viên có điểm cao nhất của ca chụp bắt trúng. Cuối cùng, sai số tâm $\norm{\hat{\vect{c}}-\vect{c}}_2$ và sai số bán kính $\abs{\hat{r}-r}$, tính bằng mm trên các nốt trúng, cho biết đầu ra có đủ chính xác để dẫn hướng phân đoạn hay không.
+
+\section{Khoảng tin cậy và kiểm định thống kê}\label{sec:thong-ke}
+
+\subsection{Đơn vị thống kê}
+
+Các phép kiểm định thông thường giả định các quan sát độc lập với nhau. Những lát ảnh liền kề của cùng một nốt lại rất giống nhau, và các nốt của cùng một bệnh nhân được chụp trên cùng thiết bị. Nếu coi mỗi lát là một quan sát, cỡ mẫu sẽ bị thổi phồng và giá trị $p$ nhỏ hơn thực tế. Vì vậy, đề tài gộp chỉ số theo thứ tự lát, nốt rồi bệnh nhân, và dùng \textbf{bệnh nhân} làm đơn vị độc lập cho các kết luận chính.
+
+\subsection{Khoảng tin cậy bootstrap}
+
+Phương pháp bootstrap~\cite{efron1994bootstrap} ước lượng độ bất định mà không cần giả định dạng phân phối. Từ $n$ bệnh nhân, ta lấy mẫu có hoàn lại $n$ bệnh nhân, tính lại chỉ số $\hat{\theta}^{(b)}$ và lặp lại $B=10\,000$ lần. Khoảng tin cậy 95\% theo phân vị là
+\begin{equation}\label{eq:bootstrap}
+  \mathrm{KTC}_{95\%}=\Big[\hat{\theta}^{*}_{(2{,}5\%)},\;\hat{\theta}^{*}_{(97{,}5\%)}\Big].
+\end{equation}
+Khi so sánh hai mô hình trên cùng tập bệnh nhân, mỗi lần lấy mẫu dùng chung một danh sách bệnh nhân cho cả hai mô hình. Nhờ đó, khoảng tin cậy của độ chênh phản ánh đúng tính ghép cặp của dữ liệu.
+
+\subsection{Kiểm định Wilcoxon và hiệu chỉnh Holm}
+
+Gọi $\delta_i=x_i-y_i$ là chênh lệch chỉ số của hai mô hình trên bệnh nhân $i$. Kiểm định hạng có dấu Wilcoxon~\cite{wilcoxon1945} bỏ các chênh lệch bằng 0, xếp hạng $\abs{\delta_i}$ và tính
+\begin{equation}\label{eq:wilcoxon}
+  W^{+}=\sum_{i:\,\delta_i>0}\operatorname{rank}\big(\abs{\delta_i}\big),\qquad
+  W^{-}=\sum_{i:\,\delta_i<0}\operatorname{rank}\big(\abs{\delta_i}\big).
+\end{equation}
+Nếu hai mô hình tương đương, hai tổng này gần bằng nhau. Kiểm định không yêu cầu chênh lệch tuân theo phân phối chuẩn, phù hợp với chỉ số Dice vốn bị chặn và lệch.
+
+Khi thực hiện $m$ phép so trong cùng một nhóm, xác suất có ít nhất một kết luận sai tăng theo $m$. Phương pháp Holm~\cite{holm1979} sắp xếp các giá trị $p_{(1)}\le\dots\le p_{(m)}$ rồi hiệu chỉnh:
+\begin{equation}\label{eq:holm}
+  p^{\text{Holm}}_{(i)}=\min\Big\{1,\;\max_{j\le i}\big[(m-j+1)\,p_{(j)}\big]\Big\}.
+\end{equation}
+
+Báo cáo chỉ dùng cụm từ ``có ý nghĩa thống kê'' khi $p^{\text{Holm}}<0{,}05$. Trong các trường hợp còn lại, độ chênh, khoảng tin cậy và giá trị $p$ vẫn được nêu đầy đủ. Kết quả không đạt mức ý nghĩa không đồng nghĩa với hai mô hình tương đương.

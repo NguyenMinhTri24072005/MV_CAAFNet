@@ -1,0 +1,35 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{So sánh trộn chú ý thích nghi (CAAF) với trộn tĩnh (PCAM) theo bệnh nhân}\label{tab:b-caaf-pcam}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+\textbf{Mất mát} & CAAF & PCAM & $\Delta$ & KTC 95\% & $p$ Wilcoxon & $p$ Holm\\
+\midrule
+\multicolumn{7}{@{}l}{\textit{LUNA16, nốt 4/4: 74 bệnh nhân}}\\
+\addlinespace[1pt]
+Dice & 82,55 & 82,08 & +0,47 & [$-$0,12; +1,07] & $0{,}339$ & $1{,}000$\\
+Sobel & 82,04 & 81,79 & +0,25 & [$-$0,45; +0,97] & $0{,}492$ & $1{,}000$\\
+Laplacian & 82,04 & 81,64 & +0,39 & [$-$0,48; +1,37] & $0{,}720$ & $1{,}000$\\
+Hausdorff & 81,43 & 82,38 & $-$0,95 & [$-$1,68; $-$0,26] & $0{,}016$ & $0{,}066$\\
+\addlinespace[3pt]
+\multicolumn{7}{@{}l}{\textit{LIDC-IDRI, nốt 4/4: 59 bệnh nhân}}\\
+\addlinespace[1pt]
+Dice & 82,06 & 82,85 & $-$0,80 & [$-$1,74; +0,16] & $0{,}016$ & $0{,}016$\\
+\addlinespace[3pt]
+\multicolumn{7}{@{}l}{\textit{LUNA16, toàn tập: 94 bệnh nhân}}\\
+\addlinespace[1pt]
+Dice & 81,98 & 81,14 & +0,84 & [+0,27; +1,44] & $0{,}045$ & $0{,}182$\\
+Sobel & 81,08 & 81,40 & $-$0,32 & [$-$0,86; +0,23] & $0{,}158$ & $0{,}474$\\
+Laplacian & 81,37 & 80,92 & +0,45 & [$-$0,20; +1,14] & $0{,}429$ & $0{,}557$\\
+Hausdorff & 81,47 & 81,68 & $-$0,21 & [$-$0,78; +0,36] & $0{,}278$ & $0{,}557$\\
+\addlinespace[3pt]
+\multicolumn{7}{@{}l}{\textit{LIDC-IDRI, toàn tập: 84 bệnh nhân}}\\
+\addlinespace[1pt]
+Dice & 78,00 & 78,11 & $-$0,11 & [$-$0,82; +0,63] & $0{,}481$ & $0{,}481$\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Dice (\%) lấy trung bình theo lát, nốt rồi bệnh nhân. $\Delta$: điểm phần trăm, dương nghĩa là CAAF cao hơn. Hiệu chỉnh Holm trong từng tập dữ liệu và nhóm nốt.\end{minipage}
+\end{table}

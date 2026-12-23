@@ -1,0 +1,19 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Kết quả kiểm thử tự động ngày 23/12/2026}\label{tab:kiem-thu}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}P{3.5cm}LC{1.2cm}C{1.4cm}C{1cm}@{}}
+\toprule
+\textbf{Bộ kiểm thử} & \textbf{Nội dung} & \textbf{Đạt} & \textbf{Bỏ qua} & \textbf{Lỗi}\\
+\midrule
+Nghiên cứu (pytest) & Tiền xử lý, hàm mất mát, mô hình, đánh giá, thống kê, hợp đồng của notebook & 933 & 121 & 0\\\addlinespace
+Máy chủ (pytest) & Thư viện suy luận, API, gói mô hình, thay nóng, kiểm thử vàng của hai cặp mô hình & 286 & 11 & 0\\\addlinespace
+Giao diện (Vitest) & Thao tác vẽ, hiển thị danh sách gợi ý, đa ngôn ngữ, trạng thái phiên & 85 & 0 & 0\\\addlinespace
+\midrule
+\textbf{Tổng} & & \textbf{1.304} & 132 & 0\\
+\bottomrule
+\end{tabularx}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Bài bỏ qua ở phần nghiên cứu cần PyTorch, thư viện không cài trên máy cục bộ; nhóm bài này chạy trên Google Colab. Bài bỏ qua ở máy chủ gồm các lượt quét toàn khối ngoài ca nhỏ nhất, và hai bài đối chiếu cần tệp xác suất không được lưu khi đánh giá RGSN.\end{minipage}
+\end{table}

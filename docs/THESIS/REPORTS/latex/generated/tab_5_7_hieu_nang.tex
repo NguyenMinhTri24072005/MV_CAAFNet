@@ -1,0 +1,29 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Chi phí huấn luyện và suy luận}\label{tab:hieu-nang}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+& \textbf{Tham số} & \textbf{Huấn luyện} & \textbf{Suy luận CPU} & \textbf{Quét một ca}\\
+\textbf{Mô hình} & (triệu) & (giây/epoch) & (ms/đơn vị) & (phút)\\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Phân đoạn (đơn vị xử lý: một lát $64\times64$)}}\\
+\addlinespace[1pt]
+ResUNet++ (SE) & 6,43 & 10,8 & 31,6 & --\\
+CAAF-ResUNet 2D & 6,65 & 50,1 & 118,2 & --\\
+RGSN, A3-SE & 6,43 & 14,1 & -- & --\\
+RGSN, A3 & 6,64 & 16,7 & 80,8 & --\\
+\addlinespace[3pt]
+\multicolumn{5}{@{}l}{\textit{Phát hiện (đơn vị xử lý: một cửa sổ $96^3$)}}\\
+\addlinespace[1pt]
+D0 & 2,80 & 31,8 & 1.724 & 2,1\\
+D1 & 4,17 & 40,1 & 1.902 & --\\
+D2 & 9,79 & 81,7 & 4.310 & --\\
+D3 & 9,79 & 82,5 & 4.279 & 4,7\\
+D4 & 3,47 & 41,0 & 2.527 & --\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Huấn luyện trên GPU NVIDIA L4, trung vị theo epoch; với bộ phát hiện, số này không gồm lần chấm CPM trên tập kiểm định sau mỗi bốn epoch. Suy luận bằng ONNX Runtime trên CPU Intel Core i3-1005G1, 4 luồng, trung vị. Thời gian quét là trung bình của hai ca NSCLC-Radiogenomics dùng để đo bộ nhớ.\end{minipage}
+\end{table}

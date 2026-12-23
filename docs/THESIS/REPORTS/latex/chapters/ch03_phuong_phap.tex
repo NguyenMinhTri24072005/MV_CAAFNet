@@ -1,0 +1,269 @@
+% !TEX root = ../main.tex
+\chapter{PHƯƠNG PHÁP VÀ THIẾT KẾ GIẢI PHÁP}\label{ch:phuong-phap}
+
+Chương này mô tả dữ liệu, cách phục dựng hai mô hình gốc và kiến trúc RGSN-CAAFNet-2.5D do đề tài đề xuất. Mỗi thành phần mới đều xuất phát từ một nguyên nhân gây sai số đã đo được.
+
+\section{Đặc tả yêu cầu và kiến trúc tổng thể}\label{sec:yeu-cau}
+
+\subsection{Đầu vào, đầu ra và yêu cầu chức năng}
+
+Đầu vào là một ca chụp CT ngực 3D ở định dạng DICOM, MetaImage hoặc NIfTI. Đầu ra gồm:
+\begin{itemize}
+  \item danh sách ứng viên nốt, mỗi ứng viên có tâm, đường kính và điểm tin cậy;
+  \item mặt nạ 3D của tổn thương trên lưới ảnh gốc;
+  \item bảng số đo: thể tích, đường kính 2D và 3D, trục dài, trục ngắn và các thống kê HU;
+  \item gói kết quả để lưu trữ và mở lại.
+\end{itemize}
+
+Quy trình có bác sĩ tham gia ở mọi bước quyết định. Hệ thống quét ca chụp và gợi ý vị trí nốt. Bác sĩ chọn một gợi ý hoặc bấm vào một điểm bất kỳ để phân đoạn. Sau đó, bác sĩ chỉnh sửa mặt nạ bằng cọ, tẩy hoặc đa giác rồi xuất kết quả.
+
+\subsection{Yêu cầu phi chức năng}
+
+Hệ thống phải chạy trên máy tính phổ thông không có GPU. Các yêu cầu cụ thể là: (i) suy luận hoàn toàn bằng CPU, không cài PyTorch trên máy triển khai; (ii) bộ nhớ đỉnh của tiến trình máy chủ không quá 2,2~GB khi cả hai mô hình cùng hoạt động; (iii) thay được mô hình khi máy chủ đang chạy, không sửa giao diện người dùng; (iv) mọi mô hình được đưa vào phục vụ phải nguyên vẹn và cho kết quả khớp với bản huấn luyện.
+
+\subsection{Kiến trúc tổng thể}
+
+Hình~\ref{fig:quy-trinh} tóm tắt hai phần của đề tài. Phần chuẩn bị mô hình đi từ dữ liệu gốc đến các gói mô hình ONNX. Phần vận hành dùng hai gói đó để xử lý một ca chụp: bộ phát hiện tạo danh sách gợi ý, bác sĩ duyệt, và tâm cùng bán kính của gợi ý được chọn chuyển sang bộ phân đoạn. Khi bác sĩ bấm chọn điểm trực tiếp, bộ phân đoạn chỉ nhận vị trí và chạy ở chế độ không có bán kính.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{assets/figures/hinh_3_1_quy_trinh}}
+  \caption{Quy trình tổng thể của đề tài. Mũi tên nét đứt là việc đưa gói mô hình vào vận hành}\label{fig:quy-trinh}
+\end{figure}
+
+\section{Bộ dữ liệu và tiền xử lý}\label{sec:du-lieu}
+
+\subsection{Vai trò của bốn bộ dữ liệu}
+
+Đề tài dùng bốn bộ dữ liệu công khai với vai trò tách biệt (Bảng~\ref{tab:vai-tro-du-lieu}). LUNA16 và LIDC-IDRI phục vụ huấn luyện, chọn mô hình và đánh giá nội bộ. Vì LUNA16 được chọn lọc từ LIDC-IDRI, hai bộ không bao giờ được gộp lại hoặc huấn luyện chéo. LNDb và NSCLC-Radiogenomics chỉ xuất hiện ở bước đánh giá ngoại viện, với hai vai trò khác nhau: LNDb gồm nốt phổi như dữ liệu huấn luyện, còn NSCLC-Radiogenomics gồm khối u ung thư phổi lớn hơn.
+
+\nhungbang{tab_3_1_vai_tro_du_lieu}
+
+\subsection{Tiền xử lý cho phân đoạn}
+
+Mặt nạ chuẩn được dựng từ đường biên của các bác sĩ theo nguyên tắc đồng thuận~\eqref{eq:consensus}. Các chuỗi nhãn do thuật toán tạo ra bị loại, chỉ giữ nhãn do người vẽ. Với LUNA16, mặt nạ của LIDC-IDRI được chuyển sang lưới ảnh LUNA16 qua tọa độ bệnh nhân~\eqref{eq:world}, rồi ghép một--một với danh sách nốt đã công bố.
+
+Mỗi lát có nốt cho một mảnh ảnh $64\times64$ điểm ảnh, giữ nguyên khoảng cách điểm ảnh gốc. Tâm khung đặt tại trọng tâm 3D của nốt và giống nhau ở mọi lát của nốt đó. Giá trị HU được đưa về đoạn $[0,1]$ theo~\eqref{eq:window}. LUNA16 cho \so{dl.luna16.lat} mảnh ảnh từ \so{dl.luna16.bn} bệnh nhân, LIDC-IDRI cho \so{dl.lidc.lat} mảnh ảnh từ \so{dl.lidc.bn} bệnh nhân.
+
+Đề tài chuẩn bị dữ liệu và chia tập theo bốn giao thức:
+\begin{itemize}
+  \item \textbf{Chia theo bệnh nhân:} mọi lát của một bệnh nhân chỉ thuộc một tập (Bảng~\ref{tab:chia-tap}). Đây là giao thức chính, dùng để chọn mô hình và rút ra kết luận.
+  \item \textbf{Chia theo lát:} cùng các mảnh ảnh trên nhưng chia ngẫu nhiên từng lát.
+  \item \textbf{Cắt dịch tâm chia ngẫu nhiên theo mẫu:} theo mô tả BCBIC của công trình tiền nhiệm~\cite{lai2025pcam}, mỗi nốt cho \so{bc.ban} mẫu tại lát trung tâm, trong đó vị trí nốt trong khung thay đổi. Từ \so{bc.not} nốt, bộ dữ liệu có \so{bc.mau} mẫu, được chia ngẫu nhiên từng mẫu.
+  \item \textbf{Cắt dịch tâm chia theo bệnh nhân:} cùng bộ mẫu cắt dịch tâm, nhưng mọi mẫu của một bệnh nhân chỉ thuộc một tập. Giao thức này được chạy với bốn cấu hình đại diện (Bảng~\ref{tab:b-bcbic}).
+\end{itemize}
+Ba giao thức sau được dùng để đối chiếu với kết quả công bố, vì bài báo gốc không mô tả chi tiết cách chia.
+
+\nhungbang{tab_3_2_chia_tap}
+
+\subsection{Mức đồng thuận của bác sĩ và nhóm nốt báo cáo chính}\label{sec:dong-thuan}
+
+Mỗi ca của LIDC-IDRI được bốn bác sĩ đọc, nên một nốt có thể được một đến bốn người đánh dấu. Số người đánh dấu cho biết nốt đó chắc chắn đến mức nào. LUNA16 chỉ lấy nốt có từ ba bác sĩ đồng thuận, và bộ phát hiện của đề tài cũng được huấn luyện với tiêu chí này. Ngược lại, tập phân đoạn LIDC-IDRI giữ mọi nốt có mặt nạ, kể cả nốt chỉ có một người khoanh.
+
+Trên tập kiểm thử, đề tài lấy nốt 4/4 làm nhóm báo cáo chính vì hai lý do. Thứ nhất, đây là nhóm có nhãn ổn định nhất: cả sự tồn tại của nốt lẫn đường biên đều có bốn người xác nhận. Thứ hai, nốt chỉ có một hoặc hai người đánh dấu mang nhiều bất định, nên một dự đoán khác nhãn chưa chắc là dự đoán sai. Với phân đoạn, các nốt ngoài nhóm được bỏ khỏi phép tính trung bình. Với phát hiện, chúng được đưa vào danh sách bỏ qua để không bị tính là dương tính giả.
+
+Quy tắc này chỉ áp dụng khi báo cáo kết quả kiểm thử. Dữ liệu huấn luyện, dữ liệu kiểm định và việc chọn mô hình không thay đổi. Kết quả toàn tập và từng mức đồng thuận được trình bày ở Phụ lục~\ref{app:bang}. Với LNDb, nơi mỗi ca có tối đa ba bác sĩ đọc, nhóm tương ứng là nốt 3/3.
+
+\subsection{Tiền xử lý khối 3D cho phát hiện}
+
+Mỗi ca chụp được đưa về cùng hướng trục và lấy mẫu lại bằng nội suy tuyến tính trên lưới đẳng hướng 1~mm. Vùng phổi được tách theo ngưỡng HU, sau đó khối ảnh được cắt theo hộp bao hai lá phổi mở rộng thêm 20~mm mỗi phía. Mô mềm trong hộp được giữ nguyên, nhờ vậy những nốt dính thành ngực hoặc trung thất không bị xóa. Khối ảnh lưu ở dạng số nguyên HU và chỉ được chuẩn hóa theo trung bình và độ lệch chuẩn khi đưa vào mạng.
+
+Quy trình này lưu lại phép biến đổi giữa lưới 1~mm và lưới gốc. Phép kiểm tra bắt buộc là tâm nốt đi từ lưới gốc sang lưới 1~mm rồi quay về phải có sai số dưới $10^{-5}$~mm. Tập huấn luyện của bộ phát hiện có \so{dld.train.scan} ca. Mọi bệnh nhân thuộc tập kiểm định và kiểm thử của phần phân đoạn đều bị loại khỏi tập này, nên hai giai đoạn có thể ghép với nhau khi đánh giá trên tập kiểm thử.
+
+\subsection{Tiền xử lý cửa sổ rộng cho RGSN-CAAFNet-2.5D}
+
+Kiến trúc đề xuất cần khung cắt có kích thước thay đổi, nên mảnh ảnh $64\times64$ có sẵn không đủ rộng. Đề tài trích lại dữ liệu từ ảnh gốc với cửa sổ tối thiểu $112\times112$~mm quanh tâm nốt, kèm hai lát kề trước và sau. Khoảng cách điểm ảnh gốc được giữ nguyên để không làm mất nốt nhỏ.
+
+Cùng với ảnh, đề tài lưu số phiếu $v(\vect{p})$ và số bác sĩ $R$ của từng nốt, phục vụ thí nghiệm nhãn mềm. Một số cụm có $R>4$ là do nhiều nốt gần nhau bị gộp vào một cụm, nên bị loại: \so{dl25.luna16.loai} cụm ở LUNA16 và \so{dl25.lidc.loai} cụm ở LIDC-IDRI. Danh sách bệnh nhân của mỗi tập giữ nguyên như Bảng~\ref{tab:chia-tap}.
+
+\subsection{Tuyển chọn dữ liệu ngoại viện}
+
+Hình~\ref{fig:nsclc} trình bày quy trình chọn ca của hai tập ngoại viện. Tiêu chí được định trước khi chạy bất kỳ mô hình nào trên từng tập. Tổng cộng có \so{loc.tong} ca chụp.
+
+\textbf{LNDb}~\cite{pedrosa2019lndb} gồm 294 ca CT ngực được thu thập hồi cứu tại một bệnh viện đại học ở Porto, Bồ Đào Nha. Mỗi ca có độ dày lát không quá 1~mm và được một đến ba bác sĩ đọc độc lập; mọi nốt từ 3~mm trở lên đều được khoanh vùng. Đề tài dùng toàn bộ \so{ln.ca} ca có nhãn công khai. Nốt đích là nốt từ 3~mm có ít nhất hai bác sĩ đánh dấu, hoặc một bác sĩ nếu ca chỉ có một người đọc. Mặt nạ chuẩn là đồng thuận từ 50\% số người khoanh theo~\eqref{eq:consensus}. Những tổn thương còn lại được đưa vào danh sách bỏ qua. Kết quả là \so{ln.not} nốt ở \so{ln.bn} bệnh nhân, trong đó \so{ln.a3.not} nốt được cả ba bác sĩ khoanh. Riêng \so{ln.a1.not} nốt thuộc các ca chỉ có một người đọc không có thông tin đồng thuận, nên được tách thành một nhóm riêng.
+
+\textbf{NSCLC-Radiogenomics}~\cite{bakr2018nsclc} được tải từ NCI Imaging Data Commons~\cite{fedorov2021idc}. Đề tài chỉ giữ mặt nạ do bác sĩ duyệt, lát không dày quá 2,5~mm, đường kính không quá 30~mm và khối u nằm gọn trong khung $64\times64$ điểm ảnh, vì tập này ban đầu được chuẩn bị cho mô hình 2D. Mỗi bệnh nhân đóng góp một khối u.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{assets/figures/hinh_3_2_tuyen_chon_nsclc}}
+  \caption{Quy trình tuyển chọn ca của hai tập ngoại viện}\label{fig:nsclc}
+\end{figure}
+
+\section{Phục dựng họ mô hình CAAF-ResUNet}\label{sec:caaf}
+
+\subsection{Kiến trúc và ma trận cấu hình}
+
+CAAF-ResUNet~\cite{pham2025caaf} có nhánh mã hóa bốn tầng với số kênh 32, 64, 128 và 256 (Hình~\ref{fig:caaf}). Sau mỗi tầng trong ba tầng đầu là một khối AAF~\eqref{eq:aaf}. Bộ điều phối AAC chỉ chạy một lần trên đặc trưng của tầng đầu và cấp cùng một cặp trọng số cho cả ba khối AAF. Nhánh giải mã giữ nguyên thiết kế của ResUNet++ với cổng chú ý~\eqref{eq:gate}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{assets/figures/hinh_3_3_caaf_resunet}}
+  \caption{Kiến trúc CAAF-ResUNet phục dựng. Đường nét đứt là kết nối tắt, đường màu xanh là trọng số trộn do AAC tính}\label{fig:caaf}
+\end{figure}
+
+Đề tài cài đặt toàn bộ họ mô hình bằng một mạng duy nhất có khối chú ý thay đổi được. Mười một cấu hình được tạo theo hai trục:
+\begin{itemize}
+  \item \textbf{Khối chú ý:} SE (tương ứng ResUNet++), chỉ PAM, chỉ CAM, trộn tĩnh PCAM với $w_1=w_2=0{,}5$, và trộn thích nghi CAAF.
+  \item \textbf{Hàm mất mát:} chỉ Dice, hoặc Dice kết hợp Sobel, Laplacian hay Hausdorff. Ba cấu hình SE, PAM và CAM chỉ dùng mất mát Dice.
+\end{itemize}
+Cách tổ chức này bảo đảm hai cấu hình chỉ khác nhau đúng ở yếu tố đang so sánh.
+
+\subsection{Các thông số hoàn thiện khi phục dựng}
+
+Bài báo gốc không nêu đủ thông số để cài đặt lại hoàn toàn. Bảng~\ref{tab:thong-so-phuc-dung} liệt kê các thông số chính và nguồn gốc của chúng. Hai hiệu chỉnh đáng chú ý nhất liên quan đến mất mát biên. Thứ nhất, nếu chỉ nhị phân hóa dự đoán để tính khoảng cách thì chiều từ mặt nạ chuẩn đến dự đoán không có đạo hàm; dạng~\eqref{eq:hd-bidir} đưa thừa số $(1-P)$ vào để khắc phục. Thứ hai, mất mát biên có giá trị rất lớn ở những bước đầu nên cần khởi động dần và cần một phần BCE giữ ổn định, như trình bày ở Mục~\ref{sec:on-dinh}.
+
+\nhungbang{tab_3_3_thong_so_phuc_dung}
+
+\section{Phục dựng và cải tiến bộ phát hiện SCPM-Net}\label{sec:detector}
+
+Đề tài huấn luyện năm bộ phát hiện thuộc hai nhánh (Bảng~\ref{tab:cau-hinh-detector}). D4 bám sát kiến trúc của tác giả SCPM-Net và làm mốc đối chiếu. D0 đến D3 là chuỗi cải tiến trên khung mạng riêng của đề tài.
+
+\subsection{Bản phục dựng D4 theo mã nguồn của tác giả}
+
+D4 được dựng từ bài báo~\cite{luo2022scpm} và phần mã kiến trúc mà tác giả công bố. Mạng có nhánh mã hóa khối dư 3D và mạng kim tự tháp đặc trưng 64 kênh. Bản đồ tọa độ được ghép vào từng mức sau kim tự tháp đặc trưng, nhờ đó mạng biết ô lưới đang nằm ở đâu trong phổi. Hai đầu ra đều nằm trên lưới $48^3$, tức bước 2~mm.
+
+Tác giả không công bố mã huấn luyện, nên phần gán nhãn, hàm mất mát và lịch học được cài đặt theo mô tả trong bài. D4 có hai khác biệt có chủ ý: dùng chuẩn hóa theo nhóm thay cho chuẩn hóa theo lô vì kích thước lô nhỏ, và bật khối SAC ở đáy nhánh mã hóa theo hình vẽ của bài báo.
+
+\subsection{Chuỗi cải tiến từ D0 đến D3}
+
+Bốn cấu hình được xây dựng nối tiếp nhau:
+\begin{itemize}
+  \item \textbf{D0} là mạng chữ U 3D nhẹ, một đầu ra ở lưới $24^3$, dùng Focal Loss~\eqref{eq:focal}.
+  \item \textbf{D1} bổ sung bản đồ tọa độ, khối SE 3D, khối SAC~\eqref{eq:sac} và Re-Focal~\eqref{eq:refocal}.
+  \item \textbf{D2} thêm đầu ra thứ hai ở lưới $48^3$ để định vị nốt nhỏ, thêm mất mát SIoU++~\eqref{eq:siou-loss} và tăng số kênh.
+  \item \textbf{D3} giữ kiến trúc của D2, thêm tăng cường dữ liệu 3D và lịch tốc độ học cosine.
+\end{itemize}
+
+Phép tăng cường của D3 được chọn sao cho hình cầu vẫn là hình cầu: lật theo ba trục, xoay bội số của $90^\circ$ trong mặt phẳng lát cắt và co giãn đẳng hướng với hệ số từ 0,85 đến 1,15. Khi ảnh co giãn, bán kính nhãn được nhân cùng hệ số. Bản đồ tọa độ cũng được biến đổi tương ứng. Ngoài ra, cường độ ảnh được dịch ngẫu nhiên và cộng nhiễu nhẹ.
+
+D2 và D3 thay đổi nhiều yếu tố cùng lúc so với cấu hình liền trước. Vì vậy, chuỗi này cho biết tác động gộp của mỗi bước, không tách riêng được từng thành phần.
+
+\nhungbang{tab_3_4_cau_hinh_detector}
+
+\section{Kiến trúc đề xuất RGSN-CAAFNet-2.5D}\label{sec:rgsn}
+
+RGSN-CAAFNet-2.5D (\emph{Radius-Guided Scale-Normalized CAAF Network}) dùng bán kính $\hat r$ từ bộ phát hiện ở ba vị trí: chọn kích thước khung cắt, tạo kênh tiên nghiệm và giới hạn lan truyền theo trục $z$. Phần này trình bày cơ sở của từng quyết định.
+
+\subsection{Chẩn đoán ba điểm nghẽn và các phép đo tiền thiết kế}
+
+Mô hình được chẩn đoán là CAAF-ResUNet 2D ở cấu hình tốt nhất, ký hiệu A0. Khi A0 chạy từ điểm bấm trên NSCLC-Radiogenomics, Dice 3D trung bình là \so{cd.dice}\%. Phân rã sai số của hệ thống ghép nối ban đầu cho thấy bộ phân đoạn gây ra phần lớn tổn thất: \so{cd.seg} trong tổng số \so{cd.tong} điểm phần trăm Dice bị mất, còn bỏ sót nốt chỉ chiếm \so{cd.sot} điểm. Việc cải tiến vì thế tập trung vào phân đoạn.
+
+Quan sát trên tập này chỉ được dùng để xác định nguyên nhân sai số. Mọi hằng số của thiết kế dưới đây được đo và khóa trên tập huấn luyện và kiểm định nội bộ. Vì tập NSCLC-Radiogenomics đã góp phần định hướng thiết kế, bằng chứng ngoại viện chính của đề tài là kết quả trên LNDb, tập không tham gia vào bước này.
+
+\textbf{Điểm nghẽn 1: mặt nạ bị co trên khối u lớn.} Mặt nạ của A0 hụt \so{cd.dv}\% thể tích và \so{cd.dd}~mm đường kính 2D. Hai sai số này đi cùng nhau rất chặt, với hệ số tương quan trên thang logarit là \so{cd.r}. Nguyên nhân khả dĩ là lệch tỷ lệ kích thước: trung vị đường kính nốt trong tập huấn luyện LIDC-IDRI là \so{cd.dtrain}~mm, còn của khối u trong NSCLC-Radiogenomics là \so{cd.dnsclc}~mm. Với khung cố định 64 điểm ảnh, khối u chiếm phần lớn khung, khác hẳn những gì mạng đã học.
+
+\textbf{Điểm nghẽn 2: lan truyền quá đà theo trục $z$.} Thuật toán cũ tiếp tục sang lát kế khi trong khung còn bất kỳ điểm ảnh dương nào. Mạch máu hoặc thành ngực ở rìa khung có thể giữ vòng lặp chạy mãi. Trong \so{cd.luot} lượt chạy, \so{cd.cham} lượt (\so{cd.champt}\%) chạm giới hạn 20~mm. Nhóm này có trung bình \so{cd.cham.fp} lát thừa và Dice 3D \so{cd.cham.dice}\%, so với \so{cd.khong.fp} lát và \so{cd.khong.dice}\% ở các lượt còn lại.
+
+\textbf{Điểm nghẽn 3: chi phí chú ý ở độ phân giải cao.} Theo~\eqref{eq:pam}, số phép tính của PAM tăng theo bình phương số điểm ảnh. Khối PAM ở tầng $64\times64$ chiếm khoảng \so{cd.pam}\% lượng tính toán của cả ba khối PAM.
+
+Từ chẩn đoán trên, đề tài thực hiện ba phép đo trước khi thiết kế:
+
+\begin{enumerate}
+  \item \textbf{Giới hạn khứ hồi của phép chuẩn hóa tỷ lệ.} Lấy mẫu lại mặt nạ về khung $64\times64$ có thể làm mất chi tiết. Để đo mức mất mát này, mặt nạ chuẩn được đưa vào khung rồi khôi phục về lưới gốc và so với chính nó. Bảng~\ref{tab:tran-khu-hoi} cho thấy Dice trung bình đạt \so{khuhoi.lidc}\% trên LIDC-IDRI. Ngược lại, lưới cố định 1~mm chỉ đạt \so{cd.luoi1}\% với nốt dưới 4~mm và làm hụt \so{cd.luoi1.v}\% thể tích. Kích thước khung vì vậy phải phụ thuộc vào kích thước nốt.
+  \item \textbf{Phân bố sai số của bộ phát hiện.} Sai số tâm và bán kính được đo trên \so{cd.pd2.n} nốt phát hiện trúng của tập kiểm định. Bộ phát hiện có xu hướng ước lượng dư ở nốt nhỏ và hụt ở nốt lớn. Kết quả này là cơ sở của mô hình nhiễu ở mục sau.
+  \item \textbf{Chiều dài nốt theo trục $z$.} Gọi $h$ là khoảng cách lớn nhất từ tâm đến lát xa nhất của nốt. Tỉ số $h/r$ có phân vị 95\% là \so{cd.halfz.p95} và giá trị lớn nhất \so{cd.halfz.max}. Mô phỏng với bán kính có nhiễu cho thấy giới hạn $2\hat r+4$~mm chỉ cắt mất phần đầu nốt ở \so{cd.cut.train}\% trường hợp trên tập huấn luyện và \so{cd.cut.val}\% trên tập kiểm định.
+\end{enumerate}
+
+\nhungbang{tab_3_5_tran_khu_hoi}
+
+\subsection{Chuẩn hóa tỷ lệ, tiên nghiệm Gauss 3D và mô hình nhiễu}
+
+\textbf{Khung cắt chuẩn hóa tỷ lệ.} Cạnh của khung cắt trong mặt phẳng lát được đặt bằng 2,5 lần đường kính ước lượng và giới hạn trong khoảng 24 đến 96~mm:
+\begin{equation}\label{eq:crop}
+  L(\hat r)=\clip\big(5\hat r,\;24,\;96\big)\ \text{mm}.
+\end{equation}
+Điểm ảnh thứ $j\in\{0,\dots,63\}$ của ảnh đầu vào lấy giá trị tại vị trí vật lý
+\begin{equation}\label{eq:sample}
+  x_j=\hat c_x+\Big(\frac{j+0{,}5}{64}-0{,}5\Big)L(\hat r),
+\end{equation}
+và tương tự cho trục $y$. Ảnh được nội suy song tuyến tính trên ba lát gốc $z-1$, $z$, $z+1$. Khi $24<5\hat r<96$, nốt luôn có đường kính khoảng $64/2{,}5=25{,}6$ điểm ảnh, bất kể kích thước thật (Hình~\ref{fig:khung-cat}). Cận dưới 24~mm giữ lại nhu mô xung quanh nốt nhỏ. Bản đồ xác suất sau đó được nội suy ngược về lưới gốc trước khi lấy ngưỡng 0,5, nên đường biên cuối cùng không bị răng cưa theo lưới $64\times64$.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.95\linewidth}{!}{\input{assets/figures/hinh_3_5_khung_cat}}
+  \caption{Khung cố định và khung $L(\hat r)$ với ba tổn thương có đường kính khác nhau. Khung cố định ở đây ứng với khoảng cách điểm ảnh 0,7~mm}\label{fig:khung-cat}
+\end{figure}
+
+\textbf{Kênh tiên nghiệm Gauss 3D.} Kênh thứ tư cho mạng biết vị trí và kích thước dự kiến của nốt. Gọi $d_{xy}$ là khoảng cách trong mặt phẳng đến tâm và $\Delta z$ là khoảng cách theo trục dọc, đều tính bằng mm:
+\begin{equation}\label{eq:prior}
+\begin{aligned}
+  P(\vect{p})&=\max\Big\{\exp\!\Big(-\frac{d_{xy}^2+\Delta z^2}{2\hat r^2}\Big),\;0{,}1\cdot\mathbb{I}[\vect{p}\in\mathcal{S}]\Big\},\\
+  \mathcal{S}&=\big\{\vect{p}:\ \abs{\Delta z}\le 2\hat r+4,\ \ d_{xy}\le1{,}5\hat r\big\}.
+\end{aligned}
+\end{equation}
+Nếu chỉ dùng hàm Gauss, giá trị ở hai đầu của nốt dài gần bằng 0 và mạng dễ bỏ sót các lát này. Mức sàn 0,1 trong vùng $\mathcal{S}$ giữ cho tín hiệu không mất hẳn. Phạm vi dọc của $\mathcal{S}$ trùng với giới hạn lan truyền của phép đo thứ ba.
+
+\textbf{Mô hình nhiễu khi huấn luyện.} Nếu huấn luyện với tâm và bán kính thật, mạng sẽ quá tin vào dẫn hướng và giảm chất lượng khi bộ phát hiện sai lệch. Nếu dùng đầu ra của một bộ phát hiện cụ thể, mô hình lại phụ thuộc vào bộ phát hiện đó. Đề tài tạo nhiễu từ nhãn thật theo phân bố đã đo. Với xác suất 0,7, mẫu có dẫn hướng:
+\begin{equation}\label{eq:noise}
+\begin{gathered}
+  \log\tilde r=\log r+\varepsilon,\qquad
+  \varepsilon\sim0{,}95\,\mathcal{N}\big(\mu(r),\,0{,}12^2\big)+0{,}05\,\mathcal{N}\big(0,\,0{,}25^2\big),\\
+  \tilde c_a=c_a+\eta_a,\qquad \eta_a\sim\mathcal{N}\big(0,\,(0{,}45+0{,}05\,r)^2\big),\quad a\in\{x,y,z\},
+\end{gathered}
+\end{equation}
+trong đó $\mu(r)$ lần lượt là $0{,}037$; $-0{,}007$; $-0{,}039$ và $-0{,}082$ cho nốt có đường kính đến 6~mm, trên 6 đến 10~mm, trên 10 đến 20~mm và trên 20~mm. Với xác suất 0,3 còn lại, dẫn hướng bị bỏ: khung cắt trở về 64 điểm ảnh cố định, $P\equiv0$ và tâm bị dịch ngẫu nhiên tối đa 6 điểm ảnh. Nhờ nhánh này, cùng một mô hình dùng được cho cả gợi ý của bộ phát hiện lẫn điểm bấm của bác sĩ.
+
+\subsection{Khung mạng Fast-CAAF, hai giả thuyết bổ sung và quy tắc dừng lan truyền}
+
+\textbf{Fast-CAAF.} Khung mạng (Hình~\ref{fig:rgsn}) giữ nhánh giải mã, ASPP và bộ điều phối AAC của CAAF-ResUNet. Khối AAF ở tầng $64\times64$ được thay bằng khối SE~\eqref{eq:se}, còn hai tầng $32\times32$ và $16\times16$ giữ nguyên AAF. Hàm mất mát là~\eqref{eq:seg-total} với thành phần biên dạng Karimi~\eqref{eq:karimi}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{assets/figures/hinh_3_4_rgsn}}
+  \caption{Kiến trúc RGSN-CAAFNet-2.5D (cấu hình A3). Các khối màu cam là phần khác với CAAF-ResUNet}\label{fig:rgsn}
+\end{figure}
+
+Đóng góp của từng thành phần được đo qua một chuỗi cấu hình: A1 dùng ba lát, Fast-CAAF và khung cố định; A2 thêm chuẩn hóa tỷ lệ; A3 thêm kênh tiên nghiệm. A3-SE thay toàn bộ PAM và CAM còn lại bằng SE để kiểm tra vai trò của khối chú ý. Ngoài ra, hai giả thuyết được khai báo trước khi huấn luyện.
+
+\textbf{Giả thuyết A4: cổng không gian.} Trong AAF, tích của $w$ và $\gamma$ quyết định mức trộn~\eqref{eq:aaf2}, và mọi vị trí dùng chung một tỷ lệ. A4 chuẩn hóa từng nhánh chú ý bằng chuẩn hóa nhóm (GN) rồi trộn theo cổng $\vect{\Gamma}$ có giá trị riêng tại mỗi vị trí:
+\begin{equation}\label{eq:gate-a4}
+\begin{aligned}
+  \vect{\Gamma}&=\sigma\Big(\Conv_{1\times1}\big(\operatorname{SiLU}(\mathrm{GN}(\Conv_{3\times3}([\,\mathrm{GN}(\vect O_P),\,\mathrm{GN}(\vect O_C)\,])))\big)\Big),\\
+  \vect Y&=\vect X+\Conv_{3\times3}\big(\vect{\Gamma}\odot\mathrm{GN}(\vect O_P)+(1-\vect{\Gamma})\odot\mathrm{GN}(\vect O_C)\big).
+\end{aligned}
+\end{equation}
+
+\textbf{Giả thuyết A5: nhãn mềm từ nhiều bác sĩ.} Với nốt có $R\in\{3,4\}$ bác sĩ khoanh vùng, nhãn nhị phân được thay bằng
+\begin{equation}\label{eq:soft}
+  t(\vect p)=\begin{cases}
+    0,&v(\vect p)=0\\
+    0{,}5+\dfrac{v(\vect p)-\lceil R/2\rceil+0{,}5}{R+1},&0<v(\vect p)<R\\
+    1,&v(\vect p)=R.
+  \end{cases}
+\end{equation}
+Công thức này bảo đảm $t>0{,}5$ khi và chỉ khi $v\ge\lceil R/2\rceil$, nên ngưỡng 0,5 vẫn tương ứng với mặt nạ đồng thuận~\eqref{eq:consensus}. Mất mát Dice và BCE dùng nhãn mềm, còn mất mát biên dùng mặt nạ đồng thuận.
+
+\textbf{Quy tắc dừng lan truyền.} Mặt nạ 3D được dựng từ lát $z_0$ chứa điểm khởi tạo, rồi lan lần lượt lên và xuống. Gọi $M_z$ là phần mặt nạ được giữ ở lát $z$ và $\bar{\vect c}(\cdot)$ là trọng tâm trong mặt phẳng. Ở lát kế tiếp $z'=z\pm1$, chỉ những thành phần liên thông 2D (8 lân cận) $C$ thỏa mãn cả hai điều kiện sau được giữ:
+\begin{equation}\label{eq:stop}
+  C\cap M_z\neq\emptyset\qquad\text{và}\qquad\norm{\bar{\vect c}(C)-\bar{\vect c}(M_z)}_2\le\delta\,r_{\text{ref}},
+\end{equation}
+trong đó $r_{\text{ref}}=\hat r$ khi có bán kính, hoặc là bán kính tương đương của $M_{z_0}$ khi chỉ có điểm bấm. Quá trình dừng khi không còn thành phần hợp lệ hoặc khi đạt khoảng cách tối đa, bằng $2\hat r+4$~mm nếu có bán kính và 20~mm nếu không (Hình~\ref{fig:dung-lan-truyen}). Hệ số $\delta=0{,}5$ được chọn trên tập kiểm định LUNA16. Quy tắc này không cần huấn luyện lại mạng, nên cũng áp dụng được cho A0 để đo riêng tác động của nó.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{assets/figures/hinh_3_6_dung_lan_truyen}}
+  \caption{Quy tắc dừng lan truyền theo thành phần liên thông. Thuật toán cũ sẽ đi tiếp ở lát $z_0+3$ vì trong khung vẫn còn điểm ảnh dương}\label{fig:dung-lan-truyen}
+\end{figure}
+
+\section{Ghép nối hai giai đoạn và khung đánh giá ba tầng}\label{sec:ghep-noi}
+
+\subsection{Giao thức truyền tâm và bán kính}
+
+Bộ phát hiện chạy trên lưới 1~mm, còn bộ phân đoạn đọc ảnh ở lưới gốc (Hình~\ref{fig:ghep-noi}). Tâm $\hat{\vect c}$ được chuyển giữa hai lưới bằng phép biến đổi~\eqref{eq:world}, còn $\hat r=\hat d/2$ giữ nguyên đơn vị mm. Bộ phân đoạn không nhận ảnh đã lấy mẫu lại, nhờ đó giữ được độ phân giải trong mặt phẳng của ảnh gốc.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{assets/figures/hinh_3_7_ghep_noi}}
+  \caption{Ghép nối bộ phát hiện và bộ phân đoạn ở hai chế độ vận hành}\label{fig:ghep-noi}
+\end{figure}
+
+\subsection{Các chế độ vận hành và quy tắc tính ca bỏ sót}
+
+Khung đánh giá có ba tầng. Tầng 1 đo bộ phát hiện độc lập bằng FROC, CPM và Recall@$K$. Tầng 2 đo bộ phân đoạn độc lập từ điểm bấm đặt tại tâm khối u, có thể kèm độ lệch ngẫu nhiên. Tầng 3 đo toàn hệ thống theo hai chế độ:
+\begin{itemize}
+  \item \textbf{Auto Top-1:} hệ thống tự lấy gợi ý có điểm cao nhất.
+  \item \textbf{Assisted Top-$K$:} bác sĩ xem $K$ gợi ý đầu và chọn đúng khối u nếu nó có trong danh sách. Đề tài đánh giá với $K=3$, $K=5$ và $K=10$; riêng NSCLC-Radiogenomics chỉ dùng $K=3$ và $K=5$ vì mỗi ca có một khối u.
+\end{itemize}
+
+Nếu không có gợi ý nào trúng khối u, Dice 3D của ca đó được tính bằng 0 thay vì bị loại khỏi trung bình. Quy tắc này buộc chỉ số cuối cùng phản ánh cả lỗi phát hiện lẫn lỗi phân đoạn. Tầng 2 cho biết giới hạn của bộ phân đoạn khi vị trí đã đúng, nên so Tầng 2 với Tầng 3 sẽ chỉ ra phần tổn thất do ghép nối.

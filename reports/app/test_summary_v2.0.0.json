@@ -1,0 +1,26 @@
+{
+  "ngay": "23/12/2026",
+  "bo_kiem_thu": [
+    {
+      "ten": "Nghiên cứu (pytest)",
+      "noi_dung": "Tiền xử lý, hàm mất mát, mô hình, đánh giá, thống kê, hợp đồng của notebook",
+      "dat": 933,
+      "bo_qua": 121,
+      "loi": 0
+    },
+    {
+      "ten": "Máy chủ (pytest)",
+      "noi_dung": "Thư viện suy luận, API, gói mô hình, thay nóng, kiểm thử vàng của hai cặp mô hình",
+      "dat": 286,
+      "bo_qua": 11,
+      "loi": 0
+    },
+    {
+      "ten": "Giao diện (Vitest)",
+      "noi_dung": "Thao tác vẽ, hiển thị danh sách gợi ý, đa ngôn ngữ, trạng thái phiên",
+      "dat": 85,
+      "bo_qua": 0,
+      "loi": 0
+    }
+  ]
+}

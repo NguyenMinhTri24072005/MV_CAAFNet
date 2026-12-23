@@ -1,5 +1,5 @@
 {
- "created": "2026-12-23T10:52:40",
+ "created": "2026-12-23T19:15:25",
  "n_boot": 10000,
  "seed": 2024,
  "rules": {
@@ -1481,6 +1481,97 @@
       ]
      },
      "epoch": 167
+    },
+    "D4 (bước 24)": {
+     "rules": {
+      "project": {
+       "n_scans": 184,
+       "n_nodules": 238,
+       "n_detected": 235,
+       "n_fp": 13686,
+       "cpm": 0.8871548619447779,
+       "sens_at_fps": {
+        "0.125": 0.7310924369747899,
+        "0.25": 0.8487394957983193,
+        "0.5": 0.8739495798319328,
+        "1.0": 0.8991596638655462,
+        "2.0": 0.9369747899159664,
+        "4.0": 0.9537815126050421,
+        "8.0": 0.9663865546218487
+       },
+       "max_sensitivity": 0.9873949579831933,
+       "recall@1": 0.4957983193277311,
+       "recall@3": 0.7941176470588235,
+       "recall@5": 0.865546218487395,
+       "recall@10": 0.9453781512605042,
+       "center_error_mm": {
+        "n": 235,
+        "mean": 0.6147235329843382,
+        "median": 0.37051160541431954,
+        "p95": 1.7832305004185607
+       },
+       "radius_error_mm": {
+        "n": 235,
+        "mean": 0.28965225277412554,
+        "median": 0.19829698614868185,
+        "p95": 0.7863022370966797
+       },
+       "duplicates_as_fp": true,
+       "hit_min_mm": 3.0
+      },
+      "luna16": {
+       "n_scans": 184,
+       "n_nodules": 238,
+       "n_detected": 234,
+       "n_fp": 13684,
+       "cpm": 0.8853541416566627,
+       "sens_at_fps": {
+        "0.125": 0.7310924369747899,
+        "0.25": 0.8487394957983193,
+        "0.5": 0.8739495798319328,
+        "1.0": 0.8991596638655462,
+        "2.0": 0.9327731092436975,
+        "4.0": 0.9495798319327731,
+        "8.0": 0.9621848739495799
+       },
+       "max_sensitivity": 0.9831932773109243,
+       "recall@1": 0.4957983193277311,
+       "recall@3": 0.7941176470588235,
+       "recall@5": 0.8613445378151261,
+       "recall@10": 0.9411764705882353,
+       "center_error_mm": {
+        "n": 234,
+        "mean": 0.606400077864446,
+        "median": 0.3693483377341945,
+        "p95": 1.705130801731402
+       },
+       "radius_error_mm": {
+        "n": 234,
+        "mean": 0.2894248783525915,
+        "median": 0.1976917384305421,
+        "p95": 0.7864791204384766
+       },
+       "duplicates_as_fp": false,
+       "hit_min_mm": 0.0
+      }
+     },
+     "max_diff_vs_results_json": 0.0,
+     "params": {
+      "patch": 96,
+      "sw_stride": 24,
+      "coord": true,
+      "score_thresh": 0.05,
+      "edge_mm": 8.0,
+      "nms_siou": 0.2,
+      "nms_min_dist_mm": 3.0,
+      "max_candidates": 100,
+      "norm_mode": "zscore",
+      "hu_window": [
+       -1000.0,
+       400.0
+      ]
+     },
+     "epoch": 167
     }
    },
    "bootstrap": {
@@ -1516,7 +1607,7 @@
       "n_patients": 184,
       "n_boot": 10000,
       "seed": 2024,
-      "p_boot_holm": 0.45715428457154283
+      "p_boot_holm": 0.6095390460953904
      },
      "D2": {
       "cpm": 0.8793517406962785,
@@ -1550,7 +1641,7 @@
       "n_patients": 184,
       "n_boot": 10000,
       "seed": 2024,
-      "p_boot_holm": 0.09599040095990401
+      "p_boot_holm": 0.11998800119988001
      },
      "D4": {
       "cpm": 0.8718487394957984,
@@ -1564,6 +1655,23 @@
        0.02031151975551756
       ],
       "p_boot": 0.9503049695030497,
+      "n_patients": 184,
+      "n_boot": 10000,
+      "seed": 2024,
+      "p_boot_holm": 1.0
+     },
+     "D4 (bước 24)": {
+      "cpm": 0.8871548619447779,
+      "ci95": [
+       0.8499972098214286,
+       0.9217395363942679
+      ],
+      "delta": 0.010204081632652962,
+      "delta_ci95": [
+       -0.014936112274822033,
+       0.03473260584648703
+      ],
+      "p_boot": 0.4423557644235576,
       "n_patients": 184,
       "n_boot": 10000,
       "seed": 2024,
@@ -1602,7 +1710,7 @@
       "n_patients": 184,
       "n_boot": 10000,
       "seed": 2024,
-      "p_boot_holm": 0.49795020497950204
+      "p_boot_holm": 0.6639336066393361
      },
      "D2": {
       "cpm": 0.8751500600240096,
@@ -1636,7 +1744,7 @@
       "n_patients": 184,
       "n_boot": 10000,
       "seed": 2024,
-      "p_boot_holm": 0.053594640535946404
+      "p_boot_holm": 0.066993300669933
      },
      "D4": {
       "cpm": 0.869747899159664,
@@ -1650,6 +1758,23 @@
        0.021932424422050907
       ],
       "p_boot": 0.954904509549045,
+      "n_patients": 184,
+      "n_boot": 10000,
+      "seed": 2024,
+      "p_boot_holm": 1.0
+     },
+     "D4 (bước 24)": {
+      "cpm": 0.8853541416566627,
+      "ci95": [
+       0.8472299267197225,
+       0.9196766655483959
+      ],
+      "delta": 0.012004801920768249,
+      "delta_ci95": [
+       -0.012552301255230214,
+       0.03615886188500306
+      ],
+      "p_boot": 0.35256474352564743,
       "n_patients": 184,
       "n_boot": 10000,
       "seed": 2024,
@@ -1686,8 +1811,8 @@
       "n_b_better": 32,
       "n_ties": 86,
       "primary": "wilcoxon_p",
-      "wilcoxon_p_holm": 0.10730927069897161,
-      "holm_family_size": 4
+      "wilcoxon_p_holm": 0.1430790275986288,
+      "holm_family_size": 5
      },
      {
       "a": "D2",
@@ -1716,8 +1841,8 @@
       "n_b_better": 20,
       "n_ties": 95,
       "primary": "wilcoxon_p",
-      "wilcoxon_p_holm": 0.977713044417662,
-      "holm_family_size": 4
+      "wilcoxon_p_holm": 1.0,
+      "holm_family_size": 5
      },
      {
       "a": "D3",
@@ -1746,8 +1871,8 @@
       "n_b_better": 15,
       "n_ties": 89,
       "primary": "wilcoxon_p",
-      "wilcoxon_p_holm": 0.06944120351064971,
-      "holm_family_size": 4
+      "wilcoxon_p_holm": 0.08680150438831213,
+      "holm_family_size": 5
      },
      {
       "a": "D4",
@@ -1776,8 +1901,38 @@
       "n_b_better": 27,
       "n_ties": 89,
       "primary": "wilcoxon_p",
-      "wilcoxon_p_holm": 0.2737829719085221,
-      "holm_family_size": 4
+      "wilcoxon_p_holm": 0.4106744578627831,
+      "holm_family_size": 5
+     },
+     {
+      "a": "D4 (bước 24)",
+      "b": "D0",
+      "metric": "dice",
+      "unit": "%",
+      "n_used": 134,
+      "mean_a": 89.94567976444308,
+      "std_a": 19.35931963929218,
+      "mean_b": 89.28038379530916,
+      "std_b": 21.198077429526265,
+      "mean_diff": 0.6652959691339217,
+      "std_diff": 10.471067347129402,
+      "t": 0.7354892653698127,
+      "p": 0.46333661111818797,
+      "wilcoxon_stat": 495.0,
+      "wilcoxon_p": 0.799282460691918,
+      "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+      "unit_of_analysis": "patient",
+      "n_patients": 134,
+      "diff_ci95": [
+       -1.1194918265813787,
+       2.475143415575184
+      ],
+      "n_a_better": 24,
+      "n_b_better": 21,
+      "n_ties": 89,
+      "primary": "wilcoxon_p",
+      "wilcoxon_p_holm": 1.0,
+      "holm_family_size": 5
      }
     ],
     "luna16": [
@@ -1808,8 +1963,8 @@
       "n_b_better": 31,
       "n_ties": 87,
       "primary": "wilcoxon_p",
-      "wilcoxon_p_holm": 0.12441639595989357,
-      "holm_family_size": 4
+      "wilcoxon_p_holm": 0.16588852794652476,
+      "holm_family_size": 5
      },
      {
       "a": "D2",
@@ -1838,8 +1993,8 @@
       "n_b_better": 20,
       "n_ties": 95,
       "primary": "wilcoxon_p",
-      "wilcoxon_p_holm": 0.9665750007108629,
-      "holm_family_size": 4
+      "wilcoxon_p_holm": 1.0,
+      "holm_family_size": 5
      },
      {
       "a": "D3",
@@ -1868,8 +2023,8 @@
       "n_b_better": 15,
       "n_ties": 89,
       "primary": "wilcoxon_p",
-      "wilcoxon_p_holm": 0.05674293882252154,
-      "holm_family_size": 4
+      "wilcoxon_p_holm": 0.07092867352815192,
+      "holm_family_size": 5
      },
      {
       "a": "D4",
@@ -1898,8 +2053,38 @@
       "n_b_better": 26,
       "n_ties": 90,
       "primary": "wilcoxon_p",
-      "wilcoxon_p_holm": 0.3843425444311037,
-      "holm_family_size": 4
+      "wilcoxon_p_holm": 0.5765138166466556,
+      "holm_family_size": 5
+     },
+     {
+      "a": "D4 (bước 24)",
+      "b": "D0",
+      "metric": "dice",
+      "unit": "%",
+      "n_used": 134,
+      "mean_a": 89.78576505228956,
+      "std_a": 19.659056896713775,
+      "mean_b": 88.94278606965173,
+      "std_b": 21.55422267269177,
+      "mean_diff": 0.8429789826378308,
+      "std_diff": 10.252359971197281,
+      "t": 0.9517991216568639,
+      "p": 0.3429253813480161,
+      "wilcoxon_stat": 455.0,
+      "wilcoxon_p": 0.6402245023055969,
+      "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+      "unit_of_analysis": "patient",
+      "n_patients": 134,
+      "diff_ci95": [
+       -0.8567240328967412,
+       2.6198281551426534
+      ],
+      "n_a_better": 24,
+      "n_b_better": 20,
+      "n_ties": 90,
+      "primary": "wilcoxon_p",
+      "wilcoxon_p_holm": 1.0,
+      "holm_family_size": 5
      }
     ]
    }

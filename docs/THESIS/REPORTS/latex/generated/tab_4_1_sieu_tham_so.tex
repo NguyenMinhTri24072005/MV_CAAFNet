@@ -1,0 +1,24 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Tham số huấn luyện của ba họ mô hình}\label{tab:sieu-tham-so}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}P{2.9cm}P{3.5cm}LP{3.4cm}@{}}
+\toprule
+\textbf{Tham số} & \textbf{CAAF-ResUNet} & \textbf{Bộ phát hiện D0--D4} & \textbf{RGSN-CAAFNet-2.5D}\\
+\midrule
+Đầu vào & $1\times64\times64$ & $1$ hoặc $4\times96^3$ & $3$ hoặc $4\times64\times64$\\
+Bộ tối ưu & AdamW & SGD, momen 0,9 & AdamW\\
+Tốc độ học lớn nhất & $10^{-4}$ & $10^{-2}$ & $10^{-4}$\\
+Suy giảm trọng số & 0,01 & $10^{-4}$ & 0,01\\
+Lịch tốc độ học & Giảm 10 lần mỗi 30 epoch & Khởi động 20 epoch; bậc thang (D0--D2, D4) hoặc cosine (D3) & Cosine\\
+Kích thước lô & 16 & 4, tích lũy đạo hàm 6 bước & 16\\
+Số epoch & 100 & 160 (D0--D3), 170 (D4) & 100\\
+Tăng cường dữ liệu & Không & Không (D0--D2, D4); lật, xoay $90^\circ$, co giãn, dịch HU, nhiễu (D3) & Lật và xoay $90^\circ$\\
+Hàm mất mát & Dice, biên, BCE theo~\eqref{eq:seg-total} & Phân loại, bán kính, độ lệch, SIoU++ theo~\eqref{eq:det-total} & Dice, biên~\eqref{eq:karimi}, BCE\\
+Độ chính xác số & fp32 & Hỗn hợp fp16, mất mát ở fp32 & fp32\\
+Chọn điểm lưu & Epoch cuối & CPM cao nhất trên tập kiểm định & Dice cao nhất trên tập kiểm định\\
+Hạt giống ngẫu nhiên & 42; thêm 7 và 123 cho CAAF + Hausdorff & 42 & 42; thêm 7 và 123 cho A3\\
+\bottomrule
+\end{tabularx}
+\end{table}

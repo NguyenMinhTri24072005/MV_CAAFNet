@@ -1,0 +1,20 @@
+% Khung cố định 64 điểm ảnh và khung L(r); tỉ lệ vẽ 1 mm = 0,045 cm, spacing 0,7 mm nên khung cố định rộng 44,8 mm
+\begin{tikzpicture}[font=\footnotesize,
+  fr/.style={draw,thick}, no/.style={draw=blue!60!black,fill=blue!25}]
+\pgfmathsetmacro{\k}{0.045}
+% hàng khung vật lý
+\foreach \x/\d/\L in {0/6/24,3.1/19/47.5,7.6/34/85} {
+  \draw[no] (\x+1.3,0) circle ({\d/2*\k});
+  \draw[fr,dashed,gray] ({\x+1.3-22.4*\k},{-22.4*\k}) rectangle ({\x+1.3+22.4*\k},{22.4*\k});
+  \draw[fr,orange!85!black] ({\x+1.3-\L/2*\k},{-\L/2*\k}) rectangle ({\x+1.3+\L/2*\k},{\L/2*\k});
+}
+\node[align=center] at (1.3,-2.6) {$d=6$ mm\\ $L=24$ mm}; \node[align=center] at (4.4,-2.6) {$d=19$ mm\\ $L=47{,}5$ mm}; \node[align=center] at (8.9,-2.6) {$d=34$ mm\\ $L=85$ mm};
+% hàng ảnh vào mạng: ô 1,55 cm = 64 điểm ảnh
+\foreach \x/\a/\b in {0/8.6/16,3.1/27.1/25.6,7.6/48.6/25.6} {
+  \draw[fr,dashed,gray] ({\x-0.1},-5) rectangle ({\x+1.2},-3.7); \draw[no] ({\x+0.55},-4.35) circle ({\a/64*1.3/2});
+  \draw[fr,orange!85!black] ({\x+1.4},-5) rectangle ({\x+2.7},-3.7); \draw[no] ({\x+2.05},-4.35) circle ({\b/64*1.3/2});
+}
+\node[anchor=west] at (11.1,0) {Khung vật lý}; \node[anchor=west] at (11.1,-4.35) {Ảnh $64\times64$ vào mạng};
+\draw[fr,dashed,gray] (1.6,-5.75)--(2.4,-5.75); \node[anchor=west] at (2.45,-5.75) {khung cố định 64 điểm ảnh};
+\draw[fr,orange!85!black] (7.2,-5.75)--(8.0,-5.75); \node[anchor=west] at (8.05,-5.75) {khung $L(\hat r)$};
+\end{tikzpicture}

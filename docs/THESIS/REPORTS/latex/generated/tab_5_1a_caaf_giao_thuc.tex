@@ -1,0 +1,28 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Dice theo lát (\%) dưới hai giao thức chia ngẫu nhiên và số công bố}\label{tab:caaf-giao-thuc}
+\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccccc@{}}
+\toprule
+& \multicolumn{5}{c}{\textbf{LUNA16}} & \multicolumn{3}{c}{\textbf{LIDC-IDRI}}\\
+\cmidrule(lr){2-6}\cmidrule(lr){7-9}
+& \multicolumn{2}{c}{Theo lát} & \multicolumn{2}{c}{Cắt dịch tâm} & Bài & \multicolumn{2}{c}{Theo lát} & Bài\\
+\textbf{Cấu hình} & \textbf{4/4} & Toàn tập & \textbf{4/4} & Toàn tập & báo & \textbf{4/4} & Toàn tập & báo\\
+\midrule
+ResUNet++ (SE) & 87,15 & 86,10 & 95,55 & 95,12 & 83,89 & 86,01 & 82,59 & --\\
+PA-ResUNet & 86,71 & 85,82 & 95,61 & 95,35 & 82,79 & 85,79 & 82,23 & --\\
+CA-ResUNet & 86,98 & 85,97 & 95,53 & 95,06 & 84,44 & 85,82 & 82,31 & --\\\addlinespace[2pt]
+PCAM + Dice & 87,24 & 86,13 & 95,49 & 95,14 & 85,96 & 85,87 & 82,31 & 85,37\\
+PCAM + Sobel & 87,35 & 86,41 & 95,35 & 94,94 & 87,46 & -- & -- & --\\
+PCAM + Laplacian & 87,20 & 86,14 & 95,57 & 94,93 & 84,14 & -- & -- & --\\
+PCAM + Hausdorff & 85,68 & 84,73 & 91,82 & 91,10 & 88,40 & -- & -- & --\\\addlinespace[2pt]
+CAAF + Dice & 86,92 & 85,93 & 95,40 & 95,01 & -- & 85,91 & 82,36 & --\\
+CAAF + Sobel & 87,09 & 86,09 & 95,48 & 95,01 & 88,97 & 86,84 & 82,88 & 85,67\\
+CAAF + Laplacian & 86,90 & 85,89 & 95,35 & 94,99 & 85,37 & 85,84 & 82,10 & 85,33\\
+CAAF + Hausdorff & 85,22 & 84,11 & 91,61 & 90,91 & 90,88 & 85,01 & 80,30 & 85,92\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Cột 4/4 gồm các mẫu kiểm thử có đủ bốn bác sĩ đồng thuận: 847 lát và 788 mẫu cắt dịch tâm trên LUNA16, 499 lát trên LIDC-IDRI. Toàn tập: 1.200 mẫu. ``Cắt dịch tâm'': giao thức BCBIC theo~\cite{lai2025pcam}, chia ngẫu nhiên theo mẫu. Số công bố của~\cite{pham2025caaf} tính trên toàn tập kiểm thử của bài báo, không tách theo số bác sĩ. Dấu --: không có cấu hình hoặc không được công bố.\end{minipage}
+\end{table}

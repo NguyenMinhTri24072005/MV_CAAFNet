@@ -1,0 +1,34 @@
+% Khối dư (a) và khung mạng chữ U (b)
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=5pt]},
+  op/.style={draw,rounded corners=1.5pt,minimum width=2.5cm,minimum height=0.52cm,fill=blue!6},
+  enc/.style={draw,fill=blue!12,minimum height=0.55cm},
+  dec/.style={draw,fill=orange!18,minimum height=0.55cm}]
+% --- (a) khối dư tiền kích hoạt
+\node (x) at (0,0) {$\vect{x}$};
+\node[op] (o1) at (0,-0.95) {BN, ReLU};
+\node[op] (o2) at (0,-1.65) {Conv $3\times3$, bước $s$};
+\node[op] (o3) at (0,-2.35) {BN, ReLU};
+\node[op] (o4) at (0,-3.05) {Conv $3\times3$};
+\node[draw,circle,inner sep=1pt] (add) at (0,-3.95) {$+$};
+\node (y) at (0,-4.75) {$\vect{y}$};
+\node[op,minimum width=1.75cm,align=center] (sk) at (2.95,-2.0) {Conv, bước $s$\\ BN};
+\draw[->] (x)--(o1); \draw[->] (o1)--(o2); \draw[->] (o2)--(o3); \draw[->] (o3)--(o4); \draw[->] (o4)--(add); \draw[->] (add)--(y);
+\draw[->] (0,-0.42)-|(sk.north); \draw[->] (sk.south)|-(add.east);
+\node at (1.1,-5.45) {(a) Khối dư};
+% --- (b) khung chữ U
+\begin{scope}[xshift=5.7cm]
+\node[enc,minimum width=2.2cm] (e1) at (0.6,-0.3) {$32$, $64^2$};
+\node[enc,minimum width=1.9cm] (e2) at (0.9,-1.5) {$64$, $32^2$};
+\node[enc,minimum width=1.6cm] (e3) at (1.2,-2.7) {$128$, $16^2$};
+\node[draw,fill=gray!15,minimum width=2.3cm,minimum height=0.55cm] (b) at (3.6,-3.9) {$256$, $8^2$};
+\node[dec,minimum width=1.6cm] (d3) at (6.0,-2.7) {$16^2$};
+\node[dec,minimum width=1.9cm] (d2) at (6.3,-1.5) {$32^2$};
+\node[dec,minimum width=2.2cm] (d1) at (6.6,-0.3) {$64^2$};
+\draw[->] (0.6,0.5)--(e1) node[pos=0,above]{ảnh vào};
+\draw[->] (d1)--(6.6,0.5) node[above]{mặt nạ};
+\draw[->] (e1.south-|e2)--(e2); \draw[->] (e2.south-|e3)--(e3); \draw[->] (e3)|-(b);
+\draw[->] (b)-|(d3); \draw[->] (d3)--(d3|-d2.south); \draw[->] (d2)--(d2|-d1.south);
+\draw[->,dashed] (e1)--(d1) node[midway,above]{kết nối tắt}; \draw[->,dashed] (e2)--(d2); \draw[->,dashed] (e3)--(d3);
+\node at (3.6,-5.45) {(b) Khung mạng chữ U};
+\end{scope}
+\end{tikzpicture}

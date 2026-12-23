@@ -1,0 +1,28 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Kết quả phục dựng khi chia tách biệt theo bệnh nhân}\label{tab:caaf-benh-nhan}
+\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccccc@{}}
+\toprule
+& \multicolumn{4}{c}{\textbf{LUNA16}} & \multicolumn{4}{c}{\textbf{LIDC-IDRI}}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+& \multicolumn{3}{c}{\textbf{Nốt 4/4}} & Toàn tập & \multicolumn{3}{c}{\textbf{Nốt 4/4}} & Toàn tập\\
+\textbf{Cấu hình} & Dice (\%) & Sens. & Pred/GT & Dice & Dice (\%) & Sens. & Pred/GT & Dice\\
+\midrule
+ResUNet++ (SE) & 81,95 $\pm$ 19,00 & 83,74 & 0,921 & 81,34 & 82,19 $\pm$ 19,62 & 82,72 & 0,901 & 76,08\\
+PA-ResUNet & 82,13 $\pm$ 19,18 & 83,54 & 0,920 & 81,35 & 81,87 $\pm$ 20,42 & 82,57 & 0,885 & 75,60\\
+CA-ResUNet & 81,84 $\pm$ 20,01 & 83,77 & 0,930 & 81,10 & 82,85 $\pm$ 18,72 & 83,57 & 0,903 & 75,86\\\addlinespace[2pt]
+PCAM + Dice & 82,02 $\pm$ 19,27 & 83,95 & 0,927 & 81,10 & 82,91 $\pm$ 18,95 & 82,87 & 0,891 & 75,85\\
+PCAM + Sobel & 81,84 $\pm$ 19,69 & 83,11 & 0,923 & 81,46 & -- & -- & -- & --\\
+PCAM + Laplacian & 81,74 $\pm$ 19,81 & 83,00 & 0,918 & 80,91 & -- & -- & -- & --\\
+PCAM + Hausdorff & 82,18 $\pm$ 18,78 & 80,81 & 0,858 & 81,43 & -- & -- & -- & --\\\addlinespace[2pt]
+CAAF + Dice & 82,16 $\pm$ 19,13 & 83,60 & 0,922 & 81,47 & 82,28 $\pm$ 19,96 & 82,85 & 0,898 & 76,43\\
+CAAF + Sobel & 81,83 $\pm$ 19,68 & 83,13 & 0,908 & 81,03 & 82,19 $\pm$ 20,60 & 82,96 & 0,896 & 75,86\\
+CAAF + Laplacian & 81,91 $\pm$ 19,28 & 83,29 & 0,917 & 81,19 & 82,64 $\pm$ 19,88 & 83,41 & 0,892 & 75,97\\
+CAAF + Hausdorff & 81,08 $\pm$ 20,46 & 79,34 & 0,835 & 80,99 & 83,11 $\pm$ 18,70 & 81,47 & 0,857 & 75,49\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Trung bình (và độ lệch chuẩn của Dice) theo lát. Nhóm 4/4 gồm 785 lát của 101 nốt trên LUNA16 và 503 lát của 82 nốt trên LIDC-IDRI; toàn tập là 1.200 lát. Sensitivity (Sens.) tính bằng \%. Ba cấu hình PCAM với mất mát biên không được huấn luyện trên LIDC-IDRI.\end{minipage}
+\end{table}

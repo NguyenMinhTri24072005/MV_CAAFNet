@@ -1,0 +1,23 @@
+% TỰ SINH bởi scripts/sinh_muc_5_5.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Tầng 3 trên NSCLC-Radiogenomics: tỷ lệ bỏ sót và Dice 3D (\%)}\label{tab:nsclc-tang-3}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llcccccc@{}}
+\toprule
+& & \multicolumn{2}{c}{\textbf{Auto Top-1}} & \multicolumn{2}{c}{\textbf{Assisted Top-3}} & \multicolumn{2}{c}{\textbf{Assisted Top-5}}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+\textbf{Mã} & \textbf{Hệ thống} & sót & Dice & sót & Dice & sót & Dice\\
+\midrule
+S1 & D0 + CAAF v1.0.0 & 18,2 & 60,98 & 4,5 & 69,05 & 4,5 & 69,05\\
+S2 & D3 + CAAF (BCBIC) & 16,7 & 59,00 & \textbf{3,0} & 66,51 & \textbf{3,0} & 66,51\\
+S3 & D3 + PA (BCBIC) & 16,7 & 60,20 & \textbf{3,0} & 67,81 & \textbf{3,0} & 67,81\\
+S4 & D3 + CAAF v1.0.0 & 16,7 & 62,11 & \textbf{3,0} & 69,96 & \textbf{3,0} & 69,96\\
+S5 & D3 + RGSN (LUNA16) & 16,7 & 62,54 & \textbf{3,0} & 71,00 & \textbf{3,0} & 71,00\\
+S6 & D3 + RGSN (LIDC) & 16,7 & 62,67 & \textbf{3,0} & \textbf{71,25} & \textbf{3,0} & \textbf{71,25}\\
+S7 & D4 + RGSN (LUNA16) & \textbf{13,6} & \textbf{63,34} & 4,5 & 69,25 & 4,5 & 69,25\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Khối u bị bỏ sót có Dice bằng 0. Chữ đậm: giá trị tốt nhất.\end{minipage}
+\end{table}

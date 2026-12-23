@@ -1,0 +1,1867 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\newcommand{\slCpmDba}{94,38}\newcommand{\enCpmDba}{94.38} % D3, LUNA16 kiểm thử, nốt 4/4
+\newcommand{\slCpmToan}{90,88}\newcommand{\enCpmToan}{90.88} % ablation_scpm.json, D3, toàn tập
+\newcommand{\slDiceLuna}{89,31}\newcommand{\enDiceLuna}{89.31} % A3 ba hạt giống, nốt 4/4
+\newcommand{\slDiceLunaStd}{0,05}\newcommand{\enDiceLunaStd}{0.05} % như trên, độ lệch chuẩn
+\newcommand{\slDiceLidc}{89,74}\newcommand{\enDiceLidc}{89.74} % A3 LIDC-IDRI, nốt 4/4
+\newcommand{\slTranKhuHoi}{99,92}\newcommand{\enTranKhuHoi}{99.92} % reports/rgsn/qc/lidc_qc.json
+\newcommand{\slNhanhCpu}{1,5}\newcommand{\enNhanhCpu}{1.5} % reports/app/cpu_latency_v2.0.0.json: A0/A3 theo từng vòng
+\newcommand{\slNhanhGpu}{3,0}\newcommand{\enNhanhGpu}{3.0} % train_log.csv: caaf_hausdorff_s42 / a3_gauss_prior_s42
+\dinhso{dl.luna16.scan}{888}{888} % data/index
+\dinhso{dl.luna16.lat}{7.938}{7,938} % data/splits/luna16.json
+\dinhso{dl.luna16.bn}{600}{600} % data/interim/luna16/patches.csv
+\dinhso{dl.luna16.train.lat}{5.978}{5,978}
+\dinhso{dl.luna16.train.bn}{455}{455}
+\dinhso{dl.luna16.train.not}{902}{902}
+\dinhso{dl25.luna16.train.not}{895}{895}
+\dinhso{dl25.luna16.train.bn}{452}{452}
+\dinhso{dl.luna16.val.lat}{755}{755}
+\dinhso{dl.luna16.val.bn}{51}{51}
+\dinhso{dl.luna16.val.not}{112}{112}
+\dinhso{dl25.luna16.val.not}{111}{111}
+\dinhso{dl25.luna16.val.bn}{50}{50}
+\dinhso{dl.luna16.test.lat}{1.200}{1,200}
+\dinhso{dl.luna16.test.bn}{94}{94}
+\dinhso{dl.luna16.test.not}{168}{168}
+\dinhso{dl25.luna16.test.not}{165}{165}
+\dinhso{dl25.luna16.test.bn}{93}{93}
+\dinhso{dl25.luna16.loai}{11}{11} % cụm R > 4
+\dinhso{dl.lidc.scan}{1.018}{1,018} % data/index
+\dinhso{dl.lidc.lat}{14.664}{14,664} % data/splits/lidc.json
+\dinhso{dl.lidc.bn}{872}{872} % data/interim/lidc/patches.csv
+\dinhso{dl.lidc.train.lat}{11.988}{11,988}
+\dinhso{dl.lidc.train.bn}{709}{709}
+\dinhso{dl.lidc.train.not}{2.155}{2,155}
+\dinhso{dl25.lidc.train.not}{2.144}{2,144}
+\dinhso{dl25.lidc.train.bn}{705}{705}
+\dinhso{dl.lidc.val.lat}{1.466}{1,466}
+\dinhso{dl.lidc.val.bn}{79}{79}
+\dinhso{dl.lidc.val.not}{260}{260}
+\dinhso{dl25.lidc.val.not}{258}{258}
+\dinhso{dl25.lidc.val.bn}{79}{79}
+\dinhso{dl.lidc.test.lat}{1.200}{1,200}
+\dinhso{dl.lidc.test.bn}{84}{84}
+\dinhso{dl.lidc.test.not}{231}{231}
+\dinhso{dl25.lidc.test.not}{230}{230}
+\dinhso{dl25.lidc.test.bn}{83}{83}
+\dinhso{dl25.lidc.loai}{14}{14} % cụm R > 4
+\dinhso{dld.train.scan}{575}{575} % data/splits/detect_luna16.json
+\dinhso{dld.train.not}{747}{747}
+\dinhso{dld.val.scan}{129}{129} % data/splits/detect_luna16.json
+\dinhso{dld.val.not}{201}{201}
+\dinhso{dld.test.scan}{184}{184} % data/splits/detect_luna16.json
+\dinhso{dld.test.not}{238}{238}
+\dinhso{dld.not}{1.186}{1,186}
+\dinhso{bc.mau}{11.820}{11,820} % bcbic_summary.json
+\dinhso{bc.not}{1.182}{1,182}
+\dinhso{bc.ban}{10}{10}
+\dinhso{loc.nsclc.0}{211}{211} % README.md mục 6.3
+\dinhso{loc.nsclc.1}{144}{144} % README.md mục 6.3
+\dinhso{loc.nsclc.2}{139}{139} % README.md mục 6.3
+\dinhso{loc.nsclc.3}{83}{83} % README.md mục 6.3
+\dinhso{loc.nsclc.4}{66}{66} % README.md mục 6.3
+\dinhso{loc.nsclc.dmin}{10,1}{10.1}
+\dinhso{loc.nsclc.dmax}{29,0}{29.0}
+\dinhso{ln.ca}{236}{236} % reports/clinical/{cases,targets}.csv
+\dinhso{ln.bn}{164}{164} % reports/clinical/{cases,targets}.csv
+\dinhso{ln.not}{371}{371} % reports/clinical/{cases,targets}.csv
+\dinhso{ln.ge2.ca}{177}{177} % reports/clinical/{cases,targets}.csv
+\dinhso{ln.ge2.not}{219}{219} % reports/clinical/{cases,targets}.csv
+\dinhso{ln.ge2.bn}{109}{109} % reports/clinical/{cases,targets}.csv
+\dinhso{ln.r3.ca}{67}{67} % reports/clinical/{cases,targets}.csv
+\dinhso{ln.r1.ca}{59}{59} % reports/clinical/{cases,targets}.csv
+\dinhso{ln.a1.not}{152}{152} % reports/clinical/{cases,targets}.csv
+\dinhso{ln.a2.not}{175}{175} % reports/clinical/{cases,targets}.csv
+\dinhso{ln.a3.not}{44}{44} % reports/clinical/{cases,targets}.csv
+\dinhso{ln.a3.bn}{33}{33} % reports/clinical/{cases,targets}.csv
+\dinhso{ln.dtv}{5,2}{5.2}
+\dinhso{ln.dtv.a3}{6,2}{6.2}
+\dinhso{ln.nho}{66}{66} % tỷ lệ nốt LNDb dưới 6 mm
+\dinhso{loc.tong}{302}{302}
+\dinhso{det.D0.thamso}{2,80}{2.80} % scpm_baseline_s42/env.json
+\dinhso{det.D1.thamso}{4,17}{4.17} % scpm_se_coord_refocal_s42/env.json
+\dinhso{det.D2.thamso}{9,79}{9.79} % scpm_full_sioupp_s42/env.json
+\dinhso{det.D3.thamso}{9,79}{9.79} % scpm_full_aug3d_cos_s42/env.json
+\dinhso{det.D4.thamso}{3,47}{3.47} % scpm_official_s42/env.json
+\dinhso{khuhoi.lidc}{99,92}{99.92} % reports/rgsn/qc/lidc_qc.json
+\dinhso{khuhoi.lidc.lon}{98,25}{98.25}
+\dinhso{khuhoi.luna16}{99,92}{99.92} % reports/rgsn/qc/luna16_qc.json
+\dinhso{khuhoi.luna16.lon}{98,66}{98.66}
+\dinhso{cd.dice}{71,4}{71.4} % reports/external/click_eval_runs.csv
+\dinhso{cd.dv}{25,3}{25.3} % reports/external/click_eval_runs.csv
+\dinhso{cd.dd}{2,72}{2.72} % reports/external/click_eval_runs.csv
+\dinhso{cd.dtb}{19,0}{19.0} % reports/external/click_eval_runs.csv
+\dinhso{cd.r}{0,86}{0.86} % tương quan Pearson trên thang log
+\dinhso{cd.cham}{136}{136} % reports/external/click_eval_runs.csv
+\dinhso{cd.luot}{462}{462} % reports/external/click_eval_runs.csv
+\dinhso{cd.champt}{29}{29} % reports/external/click_eval_runs.csv
+\dinhso{cd.cham.dice}{67,2}{67.2} % reports/external/click_eval_runs.csv
+\dinhso{cd.cham.fp}{5,55}{5.55} % reports/external/click_eval_runs.csv
+\dinhso{cd.khong.dice}{73,0}{73.0} % reports/external/click_eval_runs.csv
+\dinhso{cd.khong.fp}{1,23}{1.23} % reports/external/click_eval_runs.csv
+\dinhso{cd.dtrain}{5,7}{5.7} % trung vị đường kính 2D lớn nhất của nốt, LIDC train
+\dinhso{cd.dnsclc}{18,9}{18.9} % nsclc_selected.csv
+\dinhso{cd.sot}{3,3}{3.3} % e2e_baseline_v1.0.0.md, Assisted Top-5
+\dinhso{cd.seg}{28,6}{28.6} % e2e_baseline_v1.0.0.md, Assisted Top-5
+\dinhso{cd.tong}{30,9}{30.9} % e2e_baseline_v1.0.0.md, Assisted Top-5
+\dinhso{cd.pam}{88}{88} % SPECS 20.1
+\dinhso{cd.luoi1}{77,6}{77.6} % SPECS 20.2
+\dinhso{cd.luoi1.v}{28}{28} % SPECS 20.2
+\dinhso{cd.pd2.n}{406}{406} % SPECS 20.3
+\dinhso{cd.cut.train}{0,19}{0.19} % SPECS 20.5
+\dinhso{cd.cut.val}{0,41}{0.41} % SPECS 20.5
+\dinhso{cd.halfz.p95}{1,47}{1.47} % SPECS 20.5
+\dinhso{cd.halfz.max}{2,67}{2.67} % SPECS 20.5
+\dinhso{api.n}{22}{22} % app/backend/openapi.json
+\dinhso{kt.dat}{1.304}{1,304} % reports/app/test_summary_v2.0.0.json
+\dinhso{kt.bo_qua}{132}{132} % reports/app/test_summary_v2.0.0.json
+\dinhso{kt.loi}{0}{0} % reports/app/test_summary_v2.0.0.json
+\dinhso{od.ket}{87,46}{87.46} % CP6_ISSUE_REPORT, bước 800
+\dinhso{od.tile}{20,7}{20.7} % CP6_ISSUE_REPORT
+\dinhso{od.sau}{96,66}{96.66} % README.md mục 3.3
+\dinhso{ram.v1}{1893}{1893} % phase16_rss
+\dinhso{ram.v1.gb}{1,85}{1.85}
+\dinhso{quet.v1.min}{2,0}{2.0}
+\dinhso{quet.v1.max}{2,3}{2.3}
+\dinhso{ram.v2}{1800}{1800} % phase20_rss
+\dinhso{ram.v2.gb}{1,76}{1.76}
+\dinhso{quet.v2.min}{3,9}{3.9}
+\dinhso{quet.v2.max}{5,6}{5.6}
+\dinhso{hs.muc}{15}{15} % hotswap_rehearsal_v2.0.0.json
+\dinhso{hs.yeucau}{430}{430}
+\dinhso{hs.trao}{15,0}{15.0}
+\dinhso{hs.lantrao}{6}{6}
+\dinhso{cpu.SE}{31,6}{31.6} % cpu_latency_v2.0.0.json
+\dinhso{cpu.A0}{118,2}{118.2} % cpu_latency_v2.0.0.json
+\dinhso{cpu.A3}{80,8}{80.8} % cpu_latency_v2.0.0.json
+\dinhso{cpu.D0}{1724}{1724} % cpu_latency_v2.0.0.json
+\dinhso{cpu.D1}{1902}{1902} % cpu_latency_v2.0.0.json
+\dinhso{cpu.D2}{4310}{4310} % cpu_latency_v2.0.0.json
+\dinhso{cpu.D3}{4279}{4279} % cpu_latency_v2.0.0.json
+\dinhso{cpu.D4}{2527}{2527} % cpu_latency_v2.0.0.json
+\dinhso{cpu.nhanh}{1,5}{1.5}
+\dinhso{cpu.cham}{2,5}{2.5}
+\dinhso{par.seg}{$8{,}3\times10^{-6}$}{$8{,}3\times10^{-6}$} % bundle.yaml của RGSN A3
+\dinhso{par.n}{256}{256}
+\dinhso{par.det}{$1{,}1\times10^{-4}$}{$1{,}1\times10^{-4}$} % bundle.yaml của D3
+\dinhso{caaf.lech.lat.4.tb}{+0,52}{+0.52} % per_patch_metrics.csv lọc theo n_readers trong patches.csv
+\dinhso{caaf.lech.lat.4.min}{$-$5,66}{$-$5.66}
+\dinhso{caaf.lech.lat.4.max}{+3,92}{+3.92}
+\dinhso{caaf.lat.luna16.4.min}{85,22}{85.22}
+\dinhso{caaf.lat.luna16.4.max}{87,35}{87.35}
+\dinhso{caaf.lat.lidc.4.min}{85,01}{85.01}
+\dinhso{caaf.lat.lidc.4.max}{86,84}{86.84}
+\dinhso{caaf.lech.bc.4.tb}{+8,51}{+8.51} % per_patch_metrics.csv lọc theo n_readers trong patches.csv
+\dinhso{caaf.lech.bc.4.min}{+0,73}{+0.73}
+\dinhso{caaf.lech.bc.4.max}{+12,82}{+12.82}
+\dinhso{caaf.bc.luna16.4.min}{91,61}{91.61}
+\dinhso{caaf.bc.luna16.4.max}{95,61}{95.61}
+\dinhso{caaf.lech.bn.4.tb}{$-$4,38}{$-$4.38} % per_patch_metrics.csv lọc theo n_readers trong patches.csv
+\dinhso{caaf.lech.bn.4.min}{$-$9,80}{$-$9.80}
+\dinhso{caaf.lech.bn.4.max}{$-$0,66}{$-$0.66}
+\dinhso{caaf.bn.luna16.4.min}{81,08}{81.08}
+\dinhso{caaf.bn.luna16.4.max}{82,18}{82.18}
+\dinhso{caaf.bn.lidc.4.min}{81,87}{81.87}
+\dinhso{caaf.bn.lidc.4.max}{83,11}{83.11}
+\dinhso{caaf.lech.lidc.4.tb}{+0,32}{+0.32} % per_patch_metrics.csv lọc theo n_readers trong patches.csv
+\dinhso{caaf.lech.lidc.4.min}{$-$0,91}{$-$0.91}
+\dinhso{caaf.lech.lidc.4.max}{+1,17}{+1.17}
+\dinhso{caaf.bc.khac.4.min}{95,35}{95.35}
+\dinhso{caaf.bc.khac.4.max}{95,61}{95.61}
+\dinhso{caaf.giao.4.min}{9,64}{9.64}
+\dinhso{caaf.giao.4.max}{13,83}{13.83}
+\dinhso{caaf.hd.lat.4}{85,22}{85.22}
+\dinhso{caaf.hd.bc.4}{91,61}{91.61}
+\dinhso{caaf.hd.bn.4}{81,08}{81.08}
+\dinhso{caaf.lech.lat.all.tb}{$-$0,49}{$-$0.49} % per_patch_metrics.csv lọc theo n_readers trong patches.csv
+\dinhso{caaf.lech.lat.all.min}{$-$6,77}{$-$6.77}
+\dinhso{caaf.lech.lat.all.max}{+3,03}{+3.03}
+\dinhso{caaf.lat.luna16.all.min}{84,11}{84.11}
+\dinhso{caaf.lat.luna16.all.max}{86,41}{86.41}
+\dinhso{caaf.lat.lidc.all.min}{80,30}{80.30}
+\dinhso{caaf.lat.lidc.all.max}{82,88}{82.88}
+\dinhso{caaf.lech.bc.all.tb}{+8,03}{+8.03} % per_patch_metrics.csv lọc theo n_readers trong patches.csv
+\dinhso{caaf.lech.bc.all.min}{+0,03}{+0.03}
+\dinhso{caaf.lech.bc.all.max}{+12,56}{+12.56}
+\dinhso{caaf.bc.luna16.all.min}{90,91}{90.91}
+\dinhso{caaf.bc.luna16.all.max}{95,35}{95.35}
+\dinhso{caaf.lech.bn.all.tb}{$-$5,04}{$-$5.04} % per_patch_metrics.csv lọc theo n_readers trong patches.csv
+\dinhso{caaf.lech.bn.all.min}{$-$9,89}{$-$9.89}
+\dinhso{caaf.lech.bn.all.max}{$-$1,44}{$-$1.44}
+\dinhso{caaf.bn.luna16.all.min}{80,91}{80.91}
+\dinhso{caaf.bn.luna16.all.max}{81,47}{81.47}
+\dinhso{caaf.bn.lidc.all.min}{75,49}{75.49}
+\dinhso{caaf.bn.lidc.all.max}{76,43}{76.43}
+\dinhso{caaf.lech.lidc.all.tb}{$-$3,67}{$-$3.67} % per_patch_metrics.csv lọc theo n_readers trong patches.csv
+\dinhso{caaf.lech.lidc.all.min}{$-$5,62}{$-$5.62}
+\dinhso{caaf.lech.lidc.all.max}{$-$2,79}{$-$2.79}
+\dinhso{caaf.bc.khac.all.min}{94,93}{94.93}
+\dinhso{caaf.bc.khac.all.max}{95,35}{95.35}
+\dinhso{caaf.giao.all.min}{9,67}{9.67}
+\dinhso{caaf.giao.all.max}{14,04}{14.04}
+\dinhso{caaf.hd.lat.all}{84,11}{84.11}
+\dinhso{caaf.hd.bc.all}{90,91}{90.91}
+\dinhso{caaf.hd.bn.all}{80,99}{80.99}
+\dinhso{caaf.lech.n}{10}{10}
+\dinhso{caaf.lech.nlidc}{4}{4}
+\dinhso{caaf.paper.hd}{90,88}{90.88}
+\dinhso{caaf.paper.lidc.hd}{85,92}{85.92}
+\dinhso{caaf.n4.luna16.lat}{847}{847}
+\dinhso{caaf.n4.luna16.bc}{788}{788}
+\dinhso{caaf.n4.lidc.lat}{499}{499}
+\dinhso{caaf.n4.luna16.bn}{785}{785}
+\dinhso{caaf.n4.lidc.bn}{503}{503}
+\dinhso{caaf.luna16.4.bien}{1,10}{1.10}
+\dinhso{caaf.luna16.4.caaf_dice}{82,16}{82.16}
+\dinhso{caaf.luna16.4.caaf_dice.tt}{0,922}{0.922}
+\dinhso{caaf.luna16.4.caaf_dice.sens}{83,6}{83.6}
+\dinhso{caaf.luna16.4.caaf_hausdorff}{81,08}{81.08}
+\dinhso{caaf.luna16.4.caaf_hausdorff.tt}{0,835}{0.835}
+\dinhso{caaf.luna16.4.caaf_hausdorff.sens}{79,3}{79.3}
+\dinhso{caaf.luna16.all.bien}{0,56}{0.56}
+\dinhso{caaf.luna16.all.caaf_dice}{81,47}{81.47}
+\dinhso{caaf.luna16.all.caaf_dice.tt}{0,961}{0.961}
+\dinhso{caaf.luna16.all.caaf_dice.sens}{84,1}{84.1}
+\dinhso{caaf.luna16.all.caaf_hausdorff}{80,99}{80.99}
+\dinhso{caaf.luna16.all.caaf_hausdorff.tt}{0,875}{0.875}
+\dinhso{caaf.luna16.all.caaf_hausdorff.sens}{80,4}{80.4}
+\dinhso{caaf.lidc.4.bien}{1,23}{1.23}
+\dinhso{caaf.lidc.4.caaf_dice}{82,28}{82.28}
+\dinhso{caaf.lidc.4.caaf_dice.tt}{0,898}{0.898}
+\dinhso{caaf.lidc.4.caaf_dice.sens}{82,9}{82.9}
+\dinhso{caaf.lidc.4.caaf_hausdorff}{83,11}{83.11}
+\dinhso{caaf.lidc.4.caaf_hausdorff.tt}{0,857}{0.857}
+\dinhso{caaf.lidc.4.caaf_hausdorff.sens}{81,5}{81.5}
+\dinhso{caaf.lidc.all.bien}{0,94}{0.94}
+\dinhso{caaf.lidc.all.caaf_dice}{76,43}{76.43}
+\dinhso{caaf.lidc.all.caaf_dice.tt}{0,825}{0.825}
+\dinhso{caaf.lidc.all.caaf_dice.sens}{77,3}{77.3}
+\dinhso{caaf.lidc.all.caaf_hausdorff}{75,49}{75.49}
+\dinhso{caaf.lidc.all.caaf_hausdorff.tt}{0,775}{0.775}
+\dinhso{caaf.lidc.all.caaf_hausdorff.sens}{74,1}{74.1}
+\dinhso{caaf.seed.4.std}{0,76}{0.76} % ba hạt giống 42, 7, 123
+\dinhso{caaf.seed.4.bien}{1,35}{1.35}
+\dinhso{caaf.imp.4}{84,76}{84.76} % run imp-karimi-aug-cos
+\dinhso{caaf.seed.all.std}{0,45}{0.45} % ba hạt giống 42, 7, 123
+\dinhso{caaf.seed.all.bien}{0,89}{0.89}
+\dinhso{caaf.imp.all}{83,80}{83.80} % run imp-karimi-aug-cos
+\dinhso{cp.4.luna16.dice}{+0,47}{+0.47} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.dice.do}{0,47}{0.47} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.dice.ci}{[$-$0,12; +1,07]}{[$-$0.12, +1.07]} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.dice.p}{$p=1{,}000$}{$p=1.000$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.dice.tho}{$p=0{,}339$}{$p=0.339$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.dice.huong}{cao hơn}{higher} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.dice.yn}{không có ý nghĩa thống kê}{not statistically significant} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.sobel}{+0,25}{+0.25} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.sobel.do}{0,25}{0.25} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.sobel.ci}{[$-$0,45; +0,97]}{[$-$0.45, +0.97]} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.sobel.p}{$p=1{,}000$}{$p=1.000$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.sobel.tho}{$p=0{,}492$}{$p=0.492$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.sobel.huong}{cao hơn}{higher} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.sobel.yn}{không có ý nghĩa thống kê}{not statistically significant} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.laplacian}{+0,39}{+0.39} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.laplacian.do}{0,39}{0.39} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.laplacian.ci}{[$-$0,48; +1,37]}{[$-$0.48, +1.37]} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.laplacian.p}{$p=1{,}000$}{$p=1.000$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.laplacian.tho}{$p=0{,}720$}{$p=0.720$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.laplacian.huong}{cao hơn}{higher} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.laplacian.yn}{không có ý nghĩa thống kê}{not statistically significant} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.hausdorff}{$-$0,95}{$-$0.95} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.hausdorff.do}{0,95}{0.95} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.hausdorff.ci}{[$-$1,68; $-$0,26]}{[$-$1.68, $-$0.26]} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.hausdorff.p}{$p=0{,}066$}{$p=0.066$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.hausdorff.tho}{$p=0{,}016$}{$p=0.016$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.hausdorff.huong}{thấp hơn}{lower} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.luna16.hausdorff.yn}{không có ý nghĩa thống kê}{not statistically significant} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.lidc.dice}{$-$0,80}{$-$0.80} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.lidc.dice.do}{0,80}{0.80} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.lidc.dice.ci}{[$-$1,74; +0,16]}{[$-$1.74, +0.16]} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.lidc.dice.p}{$p=0{,}016$}{$p=0.016$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.lidc.dice.tho}{$p=0{,}016$}{$p=0.016$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.lidc.dice.huong}{thấp hơn}{lower} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.4.lidc.dice.yn}{có ý nghĩa thống kê}{statistically significant} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{imp.4.hd}{+3,52}{+3.52}
+\dinhso{imp.4.hd.do}{3,52}{3.52}
+\dinhso{imp.4.hd.ci}{[+1,80; +5,73]}{[+1.80, +5.73]}
+\dinhso{imp.4.hd.p}{$p<0{,}001$}{$p<0.001$}
+\dinhso{imp.4.hd.tho}{$p<0{,}001$}{$p<0.001$}
+\dinhso{imp.4.hd.huong}{cao hơn}{higher}
+\dinhso{imp.4.hd.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{imp.4.se}{+3,15}{+3.15}
+\dinhso{imp.4.se.do}{3,15}{3.15}
+\dinhso{imp.4.se.ci}{[+1,33; +5,57]}{[+1.33, +5.57]}
+\dinhso{imp.4.se.p}{$p<0{,}001$}{$p<0.001$}
+\dinhso{imp.4.se.tho}{$p<0{,}001$}{$p<0.001$}
+\dinhso{imp.4.se.huong}{cao hơn}{higher}
+\dinhso{imp.4.se.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{cp.all.luna16.dice}{+0,84}{+0.84} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.dice.do}{0,84}{0.84} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.dice.ci}{[+0,27; +1,44]}{[+0.27, +1.44]} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.dice.p}{$p=0{,}182$}{$p=0.182$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.dice.tho}{$p=0{,}045$}{$p=0.045$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.dice.huong}{cao hơn}{higher} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.dice.yn}{không có ý nghĩa thống kê}{not statistically significant} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.sobel}{$-$0,32}{$-$0.32} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.sobel.do}{0,32}{0.32} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.sobel.ci}{[$-$0,86; +0,23]}{[$-$0.86, +0.23]} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.sobel.p}{$p=0{,}474$}{$p=0.474$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.sobel.tho}{$p=0{,}158$}{$p=0.158$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.sobel.huong}{thấp hơn}{lower} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.sobel.yn}{không có ý nghĩa thống kê}{not statistically significant} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.laplacian}{+0,45}{+0.45} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.laplacian.do}{0,45}{0.45} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.laplacian.ci}{[$-$0,20; +1,14]}{[$-$0.20, +1.14]} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.laplacian.p}{$p=0{,}557$}{$p=0.557$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.laplacian.tho}{$p=0{,}429$}{$p=0.429$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.laplacian.huong}{cao hơn}{higher} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.laplacian.yn}{không có ý nghĩa thống kê}{not statistically significant} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.hausdorff}{$-$0,21}{$-$0.21} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.hausdorff.do}{0,21}{0.21} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.hausdorff.ci}{[$-$0,78; +0,36]}{[$-$0.78, +0.36]} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.hausdorff.p}{$p=0{,}557$}{$p=0.557$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.hausdorff.tho}{$p=0{,}278$}{$p=0.278$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.hausdorff.huong}{thấp hơn}{lower} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.luna16.hausdorff.yn}{không có ý nghĩa thống kê}{not statistically significant} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.lidc.dice}{$-$0,11}{$-$0.11} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.lidc.dice.do}{0,11}{0.11} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.lidc.dice.ci}{[$-$0,82; +0,63]}{[$-$0.82, +0.63]} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.lidc.dice.p}{$p=0{,}481$}{$p=0.481$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.lidc.dice.tho}{$p=0{,}481$}{$p=0.481$} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.lidc.dice.huong}{thấp hơn}{lower} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{cp.all.lidc.dice.yn}{không có ý nghĩa thống kê}{not statistically significant} % Wilcoxon theo bệnh nhân, Holm trong từng tập
+\dinhso{imp.all.hd}{+2,58}{+2.58}
+\dinhso{imp.all.hd.do}{2,58}{2.58}
+\dinhso{imp.all.hd.ci}{[+1,25; +4,29]}{[+1.25, +4.29]}
+\dinhso{imp.all.hd.p}{$p<0{,}001$}{$p<0.001$}
+\dinhso{imp.all.hd.tho}{$p<0{,}001$}{$p<0.001$}
+\dinhso{imp.all.hd.huong}{cao hơn}{higher}
+\dinhso{imp.all.hd.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{imp.all.se}{+2,63}{+2.63}
+\dinhso{imp.all.se.do}{2,63}{2.63}
+\dinhso{imp.all.se.ci}{[+1,24; +4,51]}{[+1.24, +4.51]}
+\dinhso{imp.all.se.p}{$p<0{,}001$}{$p<0.001$}
+\dinhso{imp.all.se.tho}{$p<0{,}001$}{$p<0.001$}
+\dinhso{imp.all.se.huong}{cao hơn}{higher}
+\dinhso{imp.all.se.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{d.val.D0.cpm}{81,66}{81.66} % ablation_scpm.json
+\dinhso{d.val.D0.cpm.ci}{[75,43; 86,42]}{[75.43, 86.42]}
+\dinhso{d.val.D0.luna}{81,66}{81.66}
+\dinhso{d.val.D0.trung}{188}{188}
+\dinhso{d.val.D0.tam}{0,62}{0.62}
+\dinhso{d.val.D0.bk}{0,28}{0.28}
+\dinhso{d.val.D0.r1}{39,8}{39.8}
+\dinhso{d.val.D0.r3}{64,7}{64.7}
+\dinhso{d.val.D0.r5}{78,6}{78.6}
+\dinhso{d.val.D0.r10}{88,6}{88.6}
+\dinhso{d.val.D1.cpm}{83,01}{83.01} % ablation_scpm.json
+\dinhso{d.val.D1.cpm.ci}{[77,31; 88,06]}{[77.31, 88.06]}
+\dinhso{d.val.D1.luna}{83,01}{83.01}
+\dinhso{d.val.D1.trung}{194}{194}
+\dinhso{d.val.D1.tam}{0,70}{0.70}
+\dinhso{d.val.D1.bk}{0,28}{0.28}
+\dinhso{d.val.D1.r1}{39,3}{39.3}
+\dinhso{d.val.D1.r3}{69,7}{69.7}
+\dinhso{d.val.D1.r5}{78,6}{78.6}
+\dinhso{d.val.D1.r10}{90,5}{90.5}
+\dinhso{d.val.D1.dcpm}{+1,35}{+1.35}
+\dinhso{d.val.D1.dcpm.do}{1,35}{1.35}
+\dinhso{d.val.D1.dcpm.ci}{[$-$1,07; +4,69]}{[$-$1.07, +4.69]}
+\dinhso{d.val.D1.pboot}{$p=0{,}687$}{$p=0.687$}
+\dinhso{d.val.D1.luna.dcpm}{+1,35}{+1.35}
+\dinhso{d.val.D1.luna.dcpm.do}{1,35}{1.35}
+\dinhso{d.val.D1.luna.dcpm.ci}{[$-$1,07; +4,69]}{[$-$1.07, +4.69]}
+\dinhso{d.val.D1.luna.pboot}{$p=0{,}687$}{$p=0.687$}
+\dinhso{d.val.D1.w}{+1,86}{+1.86}
+\dinhso{d.val.D1.w.do}{1,86}{1.86}
+\dinhso{d.val.D1.w.ci}{[$-$1,59; +5,52]}{[$-$1.59, +5.52]}
+\dinhso{d.val.D1.w.p}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.val.D1.w.tho}{$p=0{,}383$}{$p=0.383$}
+\dinhso{d.val.D1.w.huong}{cao hơn}{higher}
+\dinhso{d.val.D1.w.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{d.val.D2.cpm}{82,94}{82.94} % ablation_scpm.json
+\dinhso{d.val.D2.cpm.ci}{[77,87; 87,59]}{[77.87, 87.59]}
+\dinhso{d.val.D2.luna}{82,94}{82.94}
+\dinhso{d.val.D2.trung}{194}{194}
+\dinhso{d.val.D2.tam}{0,58}{0.58}
+\dinhso{d.val.D2.bk}{0,29}{0.29}
+\dinhso{d.val.D2.r1}{36,8}{36.8}
+\dinhso{d.val.D2.r3}{69,7}{69.7}
+\dinhso{d.val.D2.r5}{81,1}{81.1}
+\dinhso{d.val.D2.r10}{92,0}{92.0}
+\dinhso{d.val.D2.dcpm}{+1,28}{+1.28}
+\dinhso{d.val.D2.dcpm.do}{1,28}{1.28}
+\dinhso{d.val.D2.dcpm.ci}{[$-$1,00; +4,40]}{[$-$1.00, +4.40]}
+\dinhso{d.val.D2.pboot}{$p=0{,}687$}{$p=0.687$}
+\dinhso{d.val.D2.luna.dcpm}{+1,28}{+1.28}
+\dinhso{d.val.D2.luna.dcpm.do}{1,28}{1.28}
+\dinhso{d.val.D2.luna.dcpm.ci}{[$-$1,00; +4,40]}{[$-$1.00, +4.40]}
+\dinhso{d.val.D2.luna.pboot}{$p=0{,}687$}{$p=0.687$}
+\dinhso{d.val.D2.w}{+1,79}{+1.79}
+\dinhso{d.val.D2.w.do}{1,79}{1.79}
+\dinhso{d.val.D2.w.ci}{[$-$0,96; +4,69]}{[$-$0.96, +4.69]}
+\dinhso{d.val.D2.w.p}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.val.D2.w.tho}{$p=0{,}455$}{$p=0.455$}
+\dinhso{d.val.D2.w.huong}{cao hơn}{higher}
+\dinhso{d.val.D2.w.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{d.val.D3.cpm}{88,34}{88.34} % ablation_scpm.json
+\dinhso{d.val.D3.cpm.ci}{[82,79; 92,41]}{[82.79, 92.41]}
+\dinhso{d.val.D3.luna}{88,34}{88.34}
+\dinhso{d.val.D3.trung}{200}{200}
+\dinhso{d.val.D3.tam}{0,49}{0.49}
+\dinhso{d.val.D3.bk}{0,23}{0.23}
+\dinhso{d.val.D3.r1}{38,8}{38.8}
+\dinhso{d.val.D3.r3}{71,1}{71.1}
+\dinhso{d.val.D3.r5}{84,1}{84.1}
+\dinhso{d.val.D3.r10}{94,0}{94.0}
+\dinhso{d.val.D3.dcpm}{+6,68}{+6.68}
+\dinhso{d.val.D3.dcpm.do}{6,68}{6.68}
+\dinhso{d.val.D3.dcpm.ci}{[+3,17; +10,32]}{[+3.17, +10.32]}
+\dinhso{d.val.D3.pboot}{$p<0{,}001$}{$p<0.001$}
+\dinhso{d.val.D3.luna.dcpm}{+6,68}{+6.68}
+\dinhso{d.val.D3.luna.dcpm.do}{6,68}{6.68}
+\dinhso{d.val.D3.luna.dcpm.ci}{[+3,17; +10,32]}{[+3.17, +10.32]}
+\dinhso{d.val.D3.luna.pboot}{$p<0{,}001$}{$p<0.001$}
+\dinhso{d.val.D3.w}{+7,07}{+7.07}
+\dinhso{d.val.D3.w.do}{7,07}{7.07}
+\dinhso{d.val.D3.w.ci}{[+3,84; +10,54]}{[+3.84, +10.54]}
+\dinhso{d.val.D3.w.p}{$p<0{,}001$}{$p<0.001$}
+\dinhso{d.val.D3.w.tho}{$p<0{,}001$}{$p<0.001$}
+\dinhso{d.val.D3.w.huong}{cao hơn}{higher}
+\dinhso{d.val.D3.w.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{d.val.D4.cpm}{82,37}{82.37} % ablation_scpm.json
+\dinhso{d.val.D4.cpm.ci}{[77,05; 87,36]}{[77.05, 87.36]}
+\dinhso{d.val.D4.luna}{82,37}{82.37}
+\dinhso{d.val.D4.trung}{199}{199}
+\dinhso{d.val.D4.tam}{0,61}{0.61}
+\dinhso{d.val.D4.bk}{0,31}{0.31}
+\dinhso{d.val.D4.r1}{37,3}{37.3}
+\dinhso{d.val.D4.r3}{70,6}{70.6}
+\dinhso{d.val.D4.r5}{83,1}{83.1}
+\dinhso{d.val.D4.r10}{92,5}{92.5}
+\dinhso{d.val.D4.dcpm}{+0,71}{+0.71}
+\dinhso{d.val.D4.dcpm.do}{0,71}{0.71}
+\dinhso{d.val.D4.dcpm.ci}{[$-$1,94; +4,20]}{[$-$1.94, +4.20]}
+\dinhso{d.val.D4.pboot}{$p=0{,}687$}{$p=0.687$}
+\dinhso{d.val.D4.luna.dcpm}{+0,71}{+0.71}
+\dinhso{d.val.D4.luna.dcpm.do}{0,71}{0.71}
+\dinhso{d.val.D4.luna.dcpm.ci}{[$-$1,94; +4,20]}{[$-$1.94, +4.20]}
+\dinhso{d.val.D4.luna.pboot}{$p=0{,}687$}{$p=0.687$}
+\dinhso{d.val.D4.w}{+0,93}{+0.93}
+\dinhso{d.val.D4.w.do}{0,93}{0.93}
+\dinhso{d.val.D4.w.ci}{[$-$2,32; +4,34]}{[$-$2.32, +4.34]}
+\dinhso{d.val.D4.w.p}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.val.D4.w.tho}{$p=0{,}670$}{$p=0.670$}
+\dinhso{d.val.D4.w.huong}{cao hơn}{higher}
+\dinhso{d.val.D4.w.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{d.val.not}{201}{201}
+\dinhso{d.val.ca}{129}{129}
+\dinhso{d.t4.D0.cpm}{92,32}{92.32} % candidates.csv, nốt dưới 4 bác sĩ chuyển sang bỏ qua
+\dinhso{d.t4.D0.cpm.ci}{[88,20; 95,90]}{[88.20, 95.90]}
+\dinhso{d.t4.D0.luna}{92,32}{92.32}
+\dinhso{d.t4.D0.trung}{139}{139}
+\dinhso{d.t4.D0.tam}{0,63}{0.63}
+\dinhso{d.t4.D0.bk}{0,30}{0.30}
+\dinhso{d.t4.D0.r1}{62,1}{62.1}
+\dinhso{d.t4.D0.r3}{83,4}{83.4}
+\dinhso{d.t4.D0.r5}{91,7}{91.7}
+\dinhso{d.t4.D0.r10}{94,5}{94.5}
+\dinhso{d.t4.D1.cpm}{89,95}{89.95} % candidates.csv, nốt dưới 4 bác sĩ chuyển sang bỏ qua
+\dinhso{d.t4.D1.cpm.ci}{[85,92; 93,73]}{[85.92, 93.73]}
+\dinhso{d.t4.D1.luna}{89,95}{89.95}
+\dinhso{d.t4.D1.trung}{143}{143}
+\dinhso{d.t4.D1.tam}{0,64}{0.64}
+\dinhso{d.t4.D1.bk}{0,29}{0.29}
+\dinhso{d.t4.D1.r1}{56,6}{56.6}
+\dinhso{d.t4.D1.r3}{84,8}{84.8}
+\dinhso{d.t4.D1.r5}{89,0}{89.0}
+\dinhso{d.t4.D1.r10}{95,9}{95.9}
+\dinhso{d.t4.D1.dcpm}{$-$2,36}{$-$2.36}
+\dinhso{d.t4.D1.dcpm.do}{2,36}{2.36}
+\dinhso{d.t4.D1.dcpm.ci}{[$-$4,87; +0,40]}{[$-$4.87, +0.40]}
+\dinhso{d.t4.D1.pboot}{$p=0{,}477$}{$p=0.477$}
+\dinhso{d.t4.D1.luna.dcpm}{$-$2,36}{$-$2.36}
+\dinhso{d.t4.D1.luna.dcpm.do}{2,36}{2.36}
+\dinhso{d.t4.D1.luna.dcpm.ci}{[$-$4,89; +0,39]}{[$-$4.89, +0.39]}
+\dinhso{d.t4.D1.luna.pboot}{$p=0{,}468$}{$p=0.468$}
+\dinhso{d.t4.D1.w}{$-$1,33}{$-$1.33}
+\dinhso{d.t4.D1.w.do}{1,33}{1.33}
+\dinhso{d.t4.D1.w.ci}{[$-$3,97; +1,67]}{[$-$3.97, +1.67]}
+\dinhso{d.t4.D1.w.p}{$p=0{,}356$}{$p=0.356$}
+\dinhso{d.t4.D1.w.tho}{$p=0{,}071$}{$p=0.071$}
+\dinhso{d.t4.D1.w.huong}{thấp hơn}{lower}
+\dinhso{d.t4.D1.w.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{d.t4.D2.cpm}{92,51}{92.51} % candidates.csv, nốt dưới 4 bác sĩ chuyển sang bỏ qua
+\dinhso{d.t4.D2.cpm.ci}{[88,33; 95,69]}{[88.33, 95.69]}
+\dinhso{d.t4.D2.luna}{92,51}{92.51}
+\dinhso{d.t4.D2.trung}{143}{143}
+\dinhso{d.t4.D2.tam}{0,63}{0.63}
+\dinhso{d.t4.D2.bk}{0,28}{0.28}
+\dinhso{d.t4.D2.r1}{62,1}{62.1}
+\dinhso{d.t4.D2.r3}{82,1}{82.1}
+\dinhso{d.t4.D2.r5}{90,3}{90.3}
+\dinhso{d.t4.D2.r10}{95,2}{95.2}
+\dinhso{d.t4.D2.dcpm}{+0,20}{+0.20}
+\dinhso{d.t4.D2.dcpm.do}{0,20}{0.20}
+\dinhso{d.t4.D2.dcpm.ci}{[$-$2,03; +2,17]}{[$-$2.03, +2.17]}
+\dinhso{d.t4.D2.pboot}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.t4.D2.luna.dcpm}{+0,20}{+0.20}
+\dinhso{d.t4.D2.luna.dcpm.do}{0,20}{0.20}
+\dinhso{d.t4.D2.luna.dcpm.ci}{[$-$2,05; +2,17]}{[$-$2.05, +2.17]}
+\dinhso{d.t4.D2.luna.pboot}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.t4.D2.w}{+0,46}{+0.46}
+\dinhso{d.t4.D2.w.do}{0,46}{0.46}
+\dinhso{d.t4.D2.w.ci}{[$-$1,85; +3,16]}{[$-$1.85, +3.16]}
+\dinhso{d.t4.D2.w.p}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.t4.D2.w.tho}{$p=0{,}810$}{$p=0.810$}
+\dinhso{d.t4.D2.w.huong}{cao hơn}{higher}
+\dinhso{d.t4.D2.w.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{d.t4.D3.cpm}{94,38}{94.38} % candidates.csv, nốt dưới 4 bác sĩ chuyển sang bỏ qua
+\dinhso{d.t4.D3.cpm.ci}{[90,77; 97,08]}{[90.77, 97.08]}
+\dinhso{d.t4.D3.luna}{94,38}{94.38}
+\dinhso{d.t4.D3.trung}{144}{144}
+\dinhso{d.t4.D3.tam}{0,51}{0.51}
+\dinhso{d.t4.D3.bk}{0,21}{0.21}
+\dinhso{d.t4.D3.r1}{61,4}{61.4}
+\dinhso{d.t4.D3.r3}{86,2}{86.2}
+\dinhso{d.t4.D3.r5}{94,5}{94.5}
+\dinhso{d.t4.D3.r10}{97,9}{97.9}
+\dinhso{d.t4.D3.dcpm}{+2,07}{+2.07}
+\dinhso{d.t4.D3.dcpm.do}{2,07}{2.07}
+\dinhso{d.t4.D3.dcpm.ci}{[$-$0,73; +4,61]}{[$-$0.73, +4.61]}
+\dinhso{d.t4.D3.pboot}{$p=0{,}692$}{$p=0.692$}
+\dinhso{d.t4.D3.luna.dcpm}{+2,07}{+2.07}
+\dinhso{d.t4.D3.luna.dcpm.do}{2,07}{2.07}
+\dinhso{d.t4.D3.luna.dcpm.ci}{[$-$0,75; +4,59]}{[$-$0.75, +4.59]}
+\dinhso{d.t4.D3.luna.pboot}{$p=0{,}708$}{$p=0.708$}
+\dinhso{d.t4.D3.w}{+2,38}{+2.38}
+\dinhso{d.t4.D3.w.do}{2,38}{2.38}
+\dinhso{d.t4.D3.w.ci}{[$-$0,38; +5,62]}{[$-$0.38, +5.62]}
+\dinhso{d.t4.D3.w.p}{$p=0{,}608$}{$p=0.608$}
+\dinhso{d.t4.D3.w.tho}{$p=0{,}152$}{$p=0.152$}
+\dinhso{d.t4.D3.w.huong}{cao hơn}{higher}
+\dinhso{d.t4.D3.w.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{d.t4.D4.cpm}{91,77}{91.77} % candidates.csv, nốt dưới 4 bác sĩ chuyển sang bỏ qua
+\dinhso{d.t4.D4.cpm.ci}{[88,34; 95,33]}{[88.34, 95.33]}
+\dinhso{d.t4.D4.luna}{91,82}{91.82}
+\dinhso{d.t4.D4.trung}{143}{143}
+\dinhso{d.t4.D4.tam}{0,60}{0.60}
+\dinhso{d.t4.D4.bk}{0,28}{0.28}
+\dinhso{d.t4.D4.r1}{60,0}{60.0}
+\dinhso{d.t4.D4.r3}{83,4}{83.4}
+\dinhso{d.t4.D4.r5}{91,0}{91.0}
+\dinhso{d.t4.D4.r10}{97,2}{97.2}
+\dinhso{d.t4.D4.dcpm}{$-$0,54}{$-$0.54}
+\dinhso{d.t4.D4.dcpm.do}{0,54}{0.54}
+\dinhso{d.t4.D4.dcpm.ci}{[$-$2,49; +2,22]}{[$-$2.49, +2.22]}
+\dinhso{d.t4.D4.pboot}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.t4.D4.luna.dcpm}{$-$0,49}{$-$0.49}
+\dinhso{d.t4.D4.luna.dcpm.do}{0,49}{0.49}
+\dinhso{d.t4.D4.luna.dcpm.ci}{[$-$2,52; +2,22]}{[$-$2.52, +2.22]}
+\dinhso{d.t4.D4.luna.pboot}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.t4.D4.w}{$-$0,06}{$-$0.06}
+\dinhso{d.t4.D4.w.do}{0,06}{0.06}
+\dinhso{d.t4.D4.w.ci}{[$-$2,39; +2,73]}{[$-$2.39, +2.73]}
+\dinhso{d.t4.D4.w.p}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.t4.D4.w.tho}{$p=0{,}377$}{$p=0.377$}
+\dinhso{d.t4.D4.w.huong}{thấp hơn}{lower}
+\dinhso{d.t4.D4.w.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{d.t4.not}{145}{145}
+\dinhso{d.t4.ca}{184}{184}
+\dinhso{d.test.D0.cpm}{87,70}{87.70} % ablation_scpm.json
+\dinhso{d.test.D0.cpm.ci}{[83,86; 91,31]}{[83.86, 91.31]}
+\dinhso{d.test.D0.luna}{87,33}{87.33}
+\dinhso{d.test.D0.trung}{228}{228}
+\dinhso{d.test.D0.tam}{0,64}{0.64}
+\dinhso{d.test.D0.bk}{0,29}{0.29}
+\dinhso{d.test.D0.r1}{49,6}{49.6}
+\dinhso{d.test.D0.r3}{75,2}{75.2}
+\dinhso{d.test.D0.r5}{86,6}{86.6}
+\dinhso{d.test.D0.r10}{91,6}{91.6}
+\dinhso{d.test.D1.cpm}{85,71}{85.71} % ablation_scpm.json
+\dinhso{d.test.D1.cpm.ci}{[82,00; 89,43]}{[82.00, 89.43]}
+\dinhso{d.test.D1.luna}{85,41}{85.41}
+\dinhso{d.test.D1.trung}{234}{234}
+\dinhso{d.test.D1.tam}{0,63}{0.63}
+\dinhso{d.test.D1.bk}{0,28}{0.28}
+\dinhso{d.test.D1.r1}{46,6}{46.6}
+\dinhso{d.test.D1.r3}{76,5}{76.5}
+\dinhso{d.test.D1.r5}{84,9}{84.9}
+\dinhso{d.test.D1.r10}{93,7}{93.7}
+\dinhso{d.test.D1.dcpm}{$-$1,98}{$-$1.98}
+\dinhso{d.test.D1.dcpm.do}{1,98}{1.98}
+\dinhso{d.test.D1.dcpm.ci}{[$-$4,41; +0,67]}{[$-$4.41, +0.67]}
+\dinhso{d.test.D1.pboot}{$p=0{,}610$}{$p=0.610$}
+\dinhso{d.test.D1.luna.dcpm}{$-$1,92}{$-$1.92}
+\dinhso{d.test.D1.luna.dcpm.do}{1,92}{1.92}
+\dinhso{d.test.D1.luna.dcpm.ci}{[$-$4,32; +0,70]}{[$-$4.32, +0.70]}
+\dinhso{d.test.D1.luna.pboot}{$p=0{,}664$}{$p=0.664$}
+\dinhso{d.test.D1.w}{$-$1,57}{$-$1.57}
+\dinhso{d.test.D1.w.do}{1,57}{1.57}
+\dinhso{d.test.D1.w.ci}{[$-$3,56; +0,42]}{[$-$3.56, +0.42]}
+\dinhso{d.test.D1.w.p}{$p=0{,}143$}{$p=0.143$}
+\dinhso{d.test.D1.w.tho}{$p=0{,}036$}{$p=0.036$}
+\dinhso{d.test.D1.w.huong}{thấp hơn}{lower}
+\dinhso{d.test.D1.w.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{d.test.D2.cpm}{87,94}{87.94} % ablation_scpm.json
+\dinhso{d.test.D2.cpm.ci}{[83,96; 91,30]}{[83.96, 91.30]}
+\dinhso{d.test.D2.luna}{87,52}{87.52}
+\dinhso{d.test.D2.trung}{234}{234}
+\dinhso{d.test.D2.tam}{0,60}{0.60}
+\dinhso{d.test.D2.bk}{0,27}{0.27}
+\dinhso{d.test.D2.r1}{50,4}{50.4}
+\dinhso{d.test.D2.r3}{76,5}{76.5}
+\dinhso{d.test.D2.r5}{86,1}{86.1}
+\dinhso{d.test.D2.r10}{92,9}{92.9}
+\dinhso{d.test.D2.dcpm}{+0,24}{+0.24}
+\dinhso{d.test.D2.dcpm.do}{0,24}{0.24}
+\dinhso{d.test.D2.dcpm.ci}{[$-$1,96; +2,07]}{[$-$1.96, +2.07]}
+\dinhso{d.test.D2.pboot}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.test.D2.luna.dcpm}{+0,18}{+0.18}
+\dinhso{d.test.D2.luna.dcpm.do}{0,18}{0.18}
+\dinhso{d.test.D2.luna.dcpm.ci}{[$-$2,01; +2,07]}{[$-$2.01, +2.07]}
+\dinhso{d.test.D2.luna.pboot}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.test.D2.w}{+0,33}{+0.33}
+\dinhso{d.test.D2.w.do}{0,33}{0.33}
+\dinhso{d.test.D2.w.ci}{[$-$1,29; +2,04]}{[$-$1.29, +2.04]}
+\dinhso{d.test.D2.w.p}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.test.D2.w.tho}{$p=0{,}978$}{$p=0.978$}
+\dinhso{d.test.D2.w.huong}{cao hơn}{higher}
+\dinhso{d.test.D2.w.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{d.test.D3.cpm}{90,88}{90.88} % ablation_scpm.json
+\dinhso{d.test.D3.cpm.ci}{[87,38; 93,94]}{[87.38, 93.94]}
+\dinhso{d.test.D3.luna}{90,88}{90.88}
+\dinhso{d.test.D3.trung}{236}{236}
+\dinhso{d.test.D3.tam}{0,53}{0.53}
+\dinhso{d.test.D3.bk}{0,22}{0.22}
+\dinhso{d.test.D3.r1}{49,2}{49.2}
+\dinhso{d.test.D3.r3}{79,4}{79.4}
+\dinhso{d.test.D3.r5}{89,5}{89.5}
+\dinhso{d.test.D3.r10}{96,2}{96.2}
+\dinhso{d.test.D3.dcpm}{+3,18}{+3.18}
+\dinhso{d.test.D3.dcpm.do}{3,18}{3.18}
+\dinhso{d.test.D3.dcpm.ci}{[+0,43; +5,87]}{[+0.43, +5.87]}
+\dinhso{d.test.D3.pboot}{$p=0{,}120$}{$p=0.120$}
+\dinhso{d.test.D3.luna.dcpm}{+3,54}{+3.54}
+\dinhso{d.test.D3.luna.dcpm.do}{3,54}{3.54}
+\dinhso{d.test.D3.luna.dcpm.ci}{[+0,74; +6,46]}{[+0.74, +6.46]}
+\dinhso{d.test.D3.luna.pboot}{$p=0{,}067$}{$p=0.067$}
+\dinhso{d.test.D3.w}{+2,76}{+2.76}
+\dinhso{d.test.D3.w.do}{2,76}{2.76}
+\dinhso{d.test.D3.w.ci}{[+0,55; +5,09]}{[+0.55, +5.09]}
+\dinhso{d.test.D3.w.p}{$p=0{,}087$}{$p=0.087$}
+\dinhso{d.test.D3.w.tho}{$p=0{,}017$}{$p=0.017$}
+\dinhso{d.test.D3.w.huong}{cao hơn}{higher}
+\dinhso{d.test.D3.w.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{d.test.D4.cpm}{87,18}{87.18} % ablation_scpm.json
+\dinhso{d.test.D4.cpm.ci}{[83,78; 91,09]}{[83.78, 91.09]}
+\dinhso{d.test.D4.luna}{86,97}{86.97}
+\dinhso{d.test.D4.trung}{235}{235}
+\dinhso{d.test.D4.tam}{0,62}{0.62}
+\dinhso{d.test.D4.bk}{0,28}{0.28}
+\dinhso{d.test.D4.r1}{48,7}{48.7}
+\dinhso{d.test.D4.r3}{75,2}{75.2}
+\dinhso{d.test.D4.r5}{86,1}{86.1}
+\dinhso{d.test.D4.r10}{94,5}{94.5}
+\dinhso{d.test.D4.dcpm}{$-$0,51}{$-$0.51}
+\dinhso{d.test.D4.dcpm.do}{0,51}{0.51}
+\dinhso{d.test.D4.dcpm.ci}{[$-$2,29; +2,03]}{[$-$2.29, +2.03]}
+\dinhso{d.test.D4.pboot}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.test.D4.luna.dcpm}{$-$0,36}{$-$0.36}
+\dinhso{d.test.D4.luna.dcpm.do}{0,36}{0.36}
+\dinhso{d.test.D4.luna.dcpm.ci}{[$-$2,09; +2,19]}{[$-$2.09, +2.19]}
+\dinhso{d.test.D4.luna.pboot}{$p=1{,}000$}{$p=1.000$}
+\dinhso{d.test.D4.w}{$-$0,79}{$-$0.79}
+\dinhso{d.test.D4.w.do}{0,79}{0.79}
+\dinhso{d.test.D4.w.ci}{[$-$2,38; +0,85]}{[$-$2.38, +0.85]}
+\dinhso{d.test.D4.w.p}{$p=0{,}411$}{$p=0.411$}
+\dinhso{d.test.D4.w.tho}{$p=0{,}137$}{$p=0.137$}
+\dinhso{d.test.D4.w.huong}{thấp hơn}{lower}
+\dinhso{d.test.D4.w.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{d.test.not}{238}{238}
+\dinhso{d.test.ca}{184}{184}
+\dinhso{d.l4.D0.cpm}{87,33}{87.33} % candidates.csv, nốt dưới 4 bác sĩ chuyển sang bỏ qua
+\dinhso{d.l4.D0.cpm.ci}{[82,24; 91,70]}{[82.24, 91.70]}
+\dinhso{d.l4.D0.luna}{87,33}{87.33}
+\dinhso{d.l4.D0.trung}{155}{155}
+\dinhso{d.l4.D0.tam}{0,59}{0.59}
+\dinhso{d.l4.D0.bk}{0,32}{0.32}
+\dinhso{d.l4.D0.r1}{59,1}{59.1}
+\dinhso{d.l4.D0.r3}{83,0}{83.0}
+\dinhso{d.l4.D0.r5}{89,9}{89.9}
+\dinhso{d.l4.D0.r10}{95,6}{95.6}
+\dinhso{d.l4.not}{159}{159}
+\dinhso{d.l4.ca}{172}{172}
+\dinhso{d.lall.D0.cpm}{81,10}{81.10} % candidates.csv, nốt dưới 4 bác sĩ chuyển sang bỏ qua
+\dinhso{d.lall.D0.cpm.ci}{[76,37; 85,49]}{[76.37, 85.49]}
+\dinhso{d.lall.D0.luna}{80,72}{80.72}
+\dinhso{d.lall.D0.trung}{254}{254}
+\dinhso{d.lall.D0.tam}{0,65}{0.65}
+\dinhso{d.lall.D0.bk}{0,31}{0.31}
+\dinhso{d.lall.D0.r1}{47,9}{47.9}
+\dinhso{d.lall.D0.r3}{76,0}{76.0}
+\dinhso{d.lall.D0.r5}{83,7}{83.7}
+\dinhso{d.lall.D0.r10}{93,5}{93.5}
+\dinhso{d.lall.not}{263}{263}
+\dinhso{d.lall.ca}{172}{172}
+\dinhso{d.test.D424.luna}{88,54}{88.54} % D4 bước 24 mm
+\dinhso{d.t4.D424.luna}{93,00}{93.00} % D4 bước 24 mm
+\dinhso{scpm.train}{799}{799} % ablation_scpm.md mục 5
+\dinhso{scpm.cpm}{89,2}{89.2}
+\dinhso{d.t4.D3.hon18}{13,3}{13.3}
+\dinhso{d.test.D3.hon18}{5,5}{5.5}
+\dinhso{stop.all.luna16_val.a0}{73,91}{73.91} % baseline_internal_click_eval.csv
+\dinhso{stop.all.luna16_val.a0.dv}{92,4}{92.4}
+\dinhso{stop.all.luna16_val.a0.fp}{4,30}{4.30}
+\dinhso{stop.all.luna16_val.a0.n}{50}{50}
+\dinhso{stop.all.luna16_val.click}{79,73}{79.73} % baseline_internal_click_eval.csv
+\dinhso{stop.all.luna16_val.click.dv}{38,3}{38.3}
+\dinhso{stop.all.luna16_val.click.fp}{1,96}{1.96}
+\dinhso{stop.all.luna16_val.click.n}{50}{50}
+\dinhso{stop.all.luna16_val.click.d}{+5,82}{+5.82} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.click.d.do}{5,82}{5.82} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.click.d.ci}{[+2,89; +9,38]}{[+2.89, +9.38]} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.click.d.p}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.click.d.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.click.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.click.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.bk}{79,43}{79.43} % baseline_internal_click_eval.csv
+\dinhso{stop.all.luna16_val.bk.dv}{36,0}{36.0}
+\dinhso{stop.all.luna16_val.bk.fp}{1,76}{1.76}
+\dinhso{stop.all.luna16_val.bk.n}{50}{50}
+\dinhso{stop.all.luna16_val.bk.d}{+5,52}{+5.52} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.bk.d.do}{5,52}{5.52} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.bk.d.ci}{[+2,50; +9,13]}{[+2.50, +9.13]} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.bk.d.p}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.bk.d.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.bk.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_val.bk.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.a0}{80,51}{80.51} % baseline_internal_click_eval.csv
+\dinhso{stop.4.luna16_test.a0.dv}{26,7}{26.7}
+\dinhso{stop.4.luna16_test.a0.fp}{3,70}{3.70}
+\dinhso{stop.4.luna16_test.a0.n}{72}{72}
+\dinhso{stop.4.luna16_test.click}{82,98}{82.98} % baseline_internal_click_eval.csv
+\dinhso{stop.4.luna16_test.click.dv}{19,7}{19.7}
+\dinhso{stop.4.luna16_test.click.fp}{2,30}{2.30}
+\dinhso{stop.4.luna16_test.click.n}{72}{72}
+\dinhso{stop.4.luna16_test.click.d}{+2,48}{+2.48} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.click.d.do}{2,48}{2.48} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.click.d.ci}{[$-$0,58; +5,57]}{[$-$0.58, +5.57]} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.click.d.p}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.click.d.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.click.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.click.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.bk}{83,66}{83.66} % baseline_internal_click_eval.csv
+\dinhso{stop.4.luna16_test.bk.dv}{18,3}{18.3}
+\dinhso{stop.4.luna16_test.bk.fp}{2,22}{2.22}
+\dinhso{stop.4.luna16_test.bk.n}{72}{72}
+\dinhso{stop.4.luna16_test.bk.d}{+3,15}{+3.15} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.bk.d.do}{3,15}{3.15} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.bk.d.ci}{[+0,85; +5,86]}{[+0.85, +5.86]} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.bk.d.p}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.bk.d.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.bk.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.4.luna16_test.bk.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.a0}{80,23}{80.23} % baseline_internal_click_eval.csv
+\dinhso{stop.4.lidc_test.a0.dv}{51,6}{51.6}
+\dinhso{stop.4.lidc_test.a0.fp}{3,23}{3.23}
+\dinhso{stop.4.lidc_test.a0.n}{58}{58}
+\dinhso{stop.4.lidc_test.click}{83,92}{83.92} % baseline_internal_click_eval.csv
+\dinhso{stop.4.lidc_test.click.dv}{22,6}{22.6}
+\dinhso{stop.4.lidc_test.click.fp}{1,66}{1.66}
+\dinhso{stop.4.lidc_test.click.n}{58}{58}
+\dinhso{stop.4.lidc_test.click.d}{+3,69}{+3.69} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.click.d.do}{3,69}{3.69} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.click.d.ci}{[+0,67; +7,19]}{[+0.67, +7.19]} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.click.d.p}{$p=0{,}004$}{$p=0.004$} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.click.d.tho}{$p=0{,}003$}{$p=0.003$} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.click.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.click.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.bk}{83,68}{83.68} % baseline_internal_click_eval.csv
+\dinhso{stop.4.lidc_test.bk.dv}{24,1}{24.1}
+\dinhso{stop.4.lidc_test.bk.fp}{1,67}{1.67}
+\dinhso{stop.4.lidc_test.bk.n}{58}{58}
+\dinhso{stop.4.lidc_test.bk.d}{+3,45}{+3.45} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.bk.d.do}{3,45}{3.45} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.bk.d.ci}{[+0,80; +6,45]}{[+0.80, +6.45]} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.bk.d.p}{$p=0{,}004$}{$p=0.004$} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.bk.d.tho}{$p=0{,}002$}{$p=0.002$} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.bk.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test.bk.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.a0}{82,19}{82.19} % baseline_internal_click_eval.csv
+\dinhso{stop.4.lidc_test_unseen.a0.dv}{30,7}{30.7}
+\dinhso{stop.4.lidc_test_unseen.a0.fp}{3,05}{3.05}
+\dinhso{stop.4.lidc_test_unseen.a0.n}{22}{22}
+\dinhso{stop.4.lidc_test_unseen.click}{81,33}{81.33} % baseline_internal_click_eval.csv
+\dinhso{stop.4.lidc_test_unseen.click.dv}{24,7}{24.7}
+\dinhso{stop.4.lidc_test_unseen.click.fp}{1,67}{1.67}
+\dinhso{stop.4.lidc_test_unseen.click.n}{22}{22}
+\dinhso{stop.4.lidc_test_unseen.click.d}{$-$0,87}{$-$0.87} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.click.d.do}{0,87}{0.87} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.click.d.ci}{[$-$4,76; +2,82]}{[$-$4.76, +2.82]} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.click.d.p}{$p=0{,}535$}{$p=0.535$} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.click.d.tho}{$p=0{,}535$}{$p=0.535$} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.click.d.huong}{thấp hơn}{lower} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.click.d.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.bk}{82,54}{82.54} % baseline_internal_click_eval.csv
+\dinhso{stop.4.lidc_test_unseen.bk.dv}{21,9}{21.9}
+\dinhso{stop.4.lidc_test_unseen.bk.fp}{1,63}{1.63}
+\dinhso{stop.4.lidc_test_unseen.bk.n}{22}{22}
+\dinhso{stop.4.lidc_test_unseen.bk.d}{+0,35}{+0.35} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.bk.d.do}{0,35}{0.35} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.bk.d.ci}{[$-$3,20; +3,71]}{[$-$3.20, +3.71]} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.bk.d.p}{$p=0{,}334$}{$p=0.334$} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.bk.d.tho}{$p=0{,}167$}{$p=0.167$} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.bk.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.4.lidc_test_unseen.bk.d.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.a0}{78,28}{78.28} % baseline_internal_click_eval.csv
+\dinhso{stop.all.luna16_test.a0.dv}{46,9}{46.9}
+\dinhso{stop.all.luna16_test.a0.fp}{3,80}{3.80}
+\dinhso{stop.all.luna16_test.a0.n}{93}{93}
+\dinhso{stop.all.luna16_test.click}{81,82}{81.82} % baseline_internal_click_eval.csv
+\dinhso{stop.all.luna16_test.click.dv}{25,2}{25.2}
+\dinhso{stop.all.luna16_test.click.fp}{2,23}{2.23}
+\dinhso{stop.all.luna16_test.click.n}{93}{93}
+\dinhso{stop.all.luna16_test.click.d}{+3,53}{+3.53} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.click.d.do}{3,53}{3.53} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.click.d.ci}{[+1,47; +5,73]}{[+1.47, +5.73]} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.click.d.p}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.click.d.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.click.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.click.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.bk}{82,05}{82.05} % baseline_internal_click_eval.csv
+\dinhso{stop.all.luna16_test.bk.dv}{24,7}{24.7}
+\dinhso{stop.all.luna16_test.bk.fp}{2,28}{2.28}
+\dinhso{stop.all.luna16_test.bk.n}{93}{93}
+\dinhso{stop.all.luna16_test.bk.d}{+3,77}{+3.77} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.bk.d.do}{3,77}{3.77} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.bk.d.ci}{[+1,94; +5,78]}{[+1.94, +5.78]} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.bk.d.p}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.bk.d.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.bk.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.all.luna16_test.bk.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.a0}{72,30}{72.30} % baseline_internal_click_eval.csv
+\dinhso{stop.all.lidc_test.a0.dv}{84,5}{84.5}
+\dinhso{stop.all.lidc_test.a0.fp}{3,34}{3.34}
+\dinhso{stop.all.lidc_test.a0.n}{83}{83}
+\dinhso{stop.all.lidc_test.click}{76,31}{76.31} % baseline_internal_click_eval.csv
+\dinhso{stop.all.lidc_test.click.dv}{32,9}{32.9}
+\dinhso{stop.all.lidc_test.click.fp}{1,43}{1.43}
+\dinhso{stop.all.lidc_test.click.n}{83}{83}
+\dinhso{stop.all.lidc_test.click.d}{+4,01}{+4.01} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.click.d.do}{4,01}{4.01} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.click.d.ci}{[+1,65; +6,67]}{[+1.65, +6.67]} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.click.d.p}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.click.d.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.click.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.click.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.bk}{76,23}{76.23} % baseline_internal_click_eval.csv
+\dinhso{stop.all.lidc_test.bk.dv}{32,1}{32.1}
+\dinhso{stop.all.lidc_test.bk.fp}{1,52}{1.52}
+\dinhso{stop.all.lidc_test.bk.n}{83}{83}
+\dinhso{stop.all.lidc_test.bk.d}{+3,93}{+3.93} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.bk.d.do}{3,93}{3.93} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.bk.d.ci}{[+1,78; +6,31]}{[+1.78, +6.31]} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.bk.d.p}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.bk.d.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.bk.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test.bk.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.a0}{66,80}{66.80} % baseline_internal_click_eval.csv
+\dinhso{stop.all.lidc_test_unseen.a0.dv}{104,4}{104.4}
+\dinhso{stop.all.lidc_test_unseen.a0.fp}{3,69}{3.69}
+\dinhso{stop.all.lidc_test_unseen.a0.n}{36}{36}
+\dinhso{stop.all.lidc_test_unseen.click}{70,53}{70.53} % baseline_internal_click_eval.csv
+\dinhso{stop.all.lidc_test_unseen.click.dv}{38,5}{38.5}
+\dinhso{stop.all.lidc_test_unseen.click.fp}{1,04}{1.04}
+\dinhso{stop.all.lidc_test_unseen.click.n}{36}{36}
+\dinhso{stop.all.lidc_test_unseen.click.d}{+3,74}{+3.74} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.click.d.do}{3,74}{3.74} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.click.d.ci}{[+0,31; +7,31]}{[+0.31, +7.31]} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.click.d.p}{$p=0{,}027$}{$p=0.027$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.click.d.tho}{$p=0{,}027$}{$p=0.027$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.click.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.click.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.bk}{71,14}{71.14} % baseline_internal_click_eval.csv
+\dinhso{stop.all.lidc_test_unseen.bk.dv}{33,7}{33.7}
+\dinhso{stop.all.lidc_test_unseen.bk.fp}{1,20}{1.20}
+\dinhso{stop.all.lidc_test_unseen.bk.n}{36}{36}
+\dinhso{stop.all.lidc_test_unseen.bk.d}{+4,34}{+4.34} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.bk.d.do}{4,34}{4.34} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.bk.d.ci}{[+1,00; +7,73]}{[+1.00, +7.73]} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.bk.d.p}{$p=0{,}005$}{$p=0.005$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.bk.d.tho}{$p=0{,}003$}{$p=0.003$} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.bk.d.huong}{cao hơn}{higher} % Holm trong 2 phép so của tập
+\dinhso{stop.all.lidc_test_unseen.bk.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 2 phép so của tập
+\dinhso{stop.val75}{77,41}{77.41}
+\dinhso{stop.val100}{76,75}{76.75}
+\dinhso{rg.A1.val.click}{85,51}{85.51} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A1.4.click}{88,15}{88.15} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A1.all.click}{86,62}{86.62} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A2.val.guided}{86,20}{86.20} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A2.val.click}{85,11}{85.11} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A2.4.guided}{88,92}{88.92} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A2.4.click}{87,78}{87.78} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A2.all.guided}{87,33}{87.33} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A2.all.click}{86,28}{86.28} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A3.val.guided}{86,39}{86.39} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A3.val.click}{85,15}{85.15} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A3.4.guided}{89,37}{89.37} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A3.4.click}{88,06}{88.06} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A3.all.guided}{88,00}{88.00} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A3.all.click}{86,61}{86.61} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A3-SE.val.guided}{86,43}{86.43} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A3-SE.val.click}{85,08}{85.08} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A3-SE.4.guided}{89,50}{89.50} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A3-SE.4.click}{88,29}{88.29} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A3-SE.all.guided}{87,99}{87.99} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A3-SE.all.click}{86,64}{86.64} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A4.val.guided}{86,29}{86.29} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A4.val.click}{84,56}{84.56} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A4.4.guided}{89,03}{89.03} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A4.4.click}{87,55}{87.55} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A4.all.guided}{87,75}{87.75} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A4.all.click}{86,01}{86.01} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A5.val.guided}{86,45}{86.45} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A5.val.click}{84,81}{84.81} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A5.4.guided}{89,24}{89.24} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A5.4.click}{87,65}{87.65} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A5.all.guided}{87,80}{87.80} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.A5.all.click}{86,01}{86.01} % per_patch_metrics.csv của RGSN, lọc num_raters
+\dinhso{rg.seed.val.guided}{86,53 $\pm$ 0,12}{86.53 $\pm$ 0.12}
+\dinhso{rg.seed.val.click}{85,00 $\pm$ 0,15}{85.00 $\pm$ 0.15}
+\dinhso{rg.seed.4.guided}{89,31 $\pm$ 0,05}{89.31 $\pm$ 0.05}
+\dinhso{rg.seed.4.click}{87,72 $\pm$ 0,30}{87.72 $\pm$ 0.30}
+\dinhso{rg.seed.all.guided}{87,92 $\pm$ 0,08}{87.92 $\pm$ 0.08}
+\dinhso{rg.seed.all.click}{86,12 $\pm$ 0,43}{86.12 $\pm$ 0.43}
+\dinhso{rg.seed.std}{0,12}{0.12}
+\dinhso{rg.bien}{0,25}{0.25}
+\dinhso{rg.n4.not}{98}{98}
+\dinhso{rg.n4.bn}{72}{72}
+\dinhso{rt.val.guided.not.A2-A1}{+0,69}{+0.69}
+\dinhso{rt.val.guided.not.A2-A1.do}{0,69}{0.69}
+\dinhso{rt.val.guided.not.A2-A1.ci}{[$-$0,03; +1,53]}{[$-$0.03, +1.53]}
+\dinhso{rt.val.guided.not.A2-A1.p}{$p=0{,}321$}{$p=0.321$}
+\dinhso{rt.val.guided.not.A2-A1.tho}{$p=0{,}321$}{$p=0.321$}
+\dinhso{rt.val.guided.not.A2-A1.huong}{cao hơn}{higher}
+\dinhso{rt.val.guided.not.A2-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.val.guided.not.A3-A2}{+0,19}{+0.19}
+\dinhso{rt.val.guided.not.A3-A2.do}{0,19}{0.19}
+\dinhso{rt.val.guided.not.A3-A2.ci}{[$-$0,33; +0,69]}{[$-$0.33, +0.69]}
+\dinhso{rt.val.guided.not.A3-A2.p}{$p=0{,}283$}{$p=0.283$}
+\dinhso{rt.val.guided.not.A3-A2.tho}{$p=0{,}141$}{$p=0.141$}
+\dinhso{rt.val.guided.not.A3-A2.huong}{cao hơn}{higher}
+\dinhso{rt.val.guided.not.A3-A2.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.val.guided.not.A3-A1}{+0,87}{+0.87}
+\dinhso{rt.val.guided.not.A3-A1.do}{0,87}{0.87}
+\dinhso{rt.val.guided.not.A3-A1.ci}{[+0,29; +1,50]}{[+0.29, +1.50]}
+\dinhso{rt.val.guided.not.A3-A1.p}{$p=0{,}038$}{$p=0.038$}
+\dinhso{rt.val.guided.not.A3-A1.tho}{$p=0{,}013$}{$p=0.013$}
+\dinhso{rt.val.guided.not.A3-A1.huong}{cao hơn}{higher}
+\dinhso{rt.val.guided.not.A3-A1.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{rt.val.guided.bn.A2-A1}{+0,54}{+0.54}
+\dinhso{rt.val.guided.bn.A2-A1.do}{0,54}{0.54}
+\dinhso{rt.val.guided.bn.A2-A1.ci}{[$-$0,10; +1,21]}{[$-$0.10, +1.21]}
+\dinhso{rt.val.guided.bn.A2-A1.p}{$p=0{,}151$}{$p=0.151$}
+\dinhso{rt.val.guided.bn.A2-A1.tho}{$p=0{,}076$}{$p=0.076$}
+\dinhso{rt.val.guided.bn.A2-A1.huong}{cao hơn}{higher}
+\dinhso{rt.val.guided.bn.A2-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.val.guided.bn.A3-A2}{+0,34}{+0.34}
+\dinhso{rt.val.guided.bn.A3-A2.do}{0,34}{0.34}
+\dinhso{rt.val.guided.bn.A3-A2.ci}{[$-$0,16; +0,92]}{[$-$0.16, +0.92]}
+\dinhso{rt.val.guided.bn.A3-A2.p}{$p=0{,}702$}{$p=0.702$}
+\dinhso{rt.val.guided.bn.A3-A2.tho}{$p=0{,}702$}{$p=0.702$}
+\dinhso{rt.val.guided.bn.A3-A2.huong}{cao hơn}{higher}
+\dinhso{rt.val.guided.bn.A3-A2.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.val.guided.bn.A3-A1}{+0,88}{+0.88}
+\dinhso{rt.val.guided.bn.A3-A1.do}{0,88}{0.88}
+\dinhso{rt.val.guided.bn.A3-A1.ci}{[+0,27; +1,54]}{[+0.27, +1.54]}
+\dinhso{rt.val.guided.bn.A3-A1.p}{$p=0{,}026$}{$p=0.026$}
+\dinhso{rt.val.guided.bn.A3-A1.tho}{$p=0{,}009$}{$p=0.009$}
+\dinhso{rt.val.guided.bn.A3-A1.huong}{cao hơn}{higher}
+\dinhso{rt.val.guided.bn.A3-A1.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{rt.val.click.not.A2-A1}{$-$0,40}{$-$0.40}
+\dinhso{rt.val.click.not.A2-A1.do}{0,40}{0.40}
+\dinhso{rt.val.click.not.A2-A1.ci}{[$-$1,22; +0,29]}{[$-$1.22, +0.29]}
+\dinhso{rt.val.click.not.A2-A1.p}{$p=0{,}737$}{$p=0.737$}
+\dinhso{rt.val.click.not.A2-A1.tho}{$p=0{,}513$}{$p=0.513$}
+\dinhso{rt.val.click.not.A2-A1.huong}{thấp hơn}{lower}
+\dinhso{rt.val.click.not.A2-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.val.click.not.A3-A2}{+0,04}{+0.04}
+\dinhso{rt.val.click.not.A3-A2.do}{0,04}{0.04}
+\dinhso{rt.val.click.not.A3-A2.ci}{[$-$0,42; +0,59]}{[$-$0.42, +0.59]}
+\dinhso{rt.val.click.not.A3-A2.p}{$p=0{,}737$}{$p=0.737$}
+\dinhso{rt.val.click.not.A3-A2.tho}{$p=0{,}369$}{$p=0.369$}
+\dinhso{rt.val.click.not.A3-A2.huong}{cao hơn}{higher}
+\dinhso{rt.val.click.not.A3-A2.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.val.click.not.A3-A1}{$-$0,36}{$-$0.36}
+\dinhso{rt.val.click.not.A3-A1.do}{0,36}{0.36}
+\dinhso{rt.val.click.not.A3-A1.ci}{[$-$1,01; +0,23]}{[$-$1.01, +0.23]}
+\dinhso{rt.val.click.not.A3-A1.p}{$p=0{,}537$}{$p=0.537$}
+\dinhso{rt.val.click.not.A3-A1.tho}{$p=0{,}179$}{$p=0.179$}
+\dinhso{rt.val.click.not.A3-A1.huong}{thấp hơn}{lower}
+\dinhso{rt.val.click.not.A3-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.val.click.bn.A2-A1}{$-$0,03}{$-$0.03}
+\dinhso{rt.val.click.bn.A2-A1.do}{0,03}{0.03}
+\dinhso{rt.val.click.bn.A2-A1.ci}{[$-$0,69; +0,66]}{[$-$0.69, +0.66]}
+\dinhso{rt.val.click.bn.A2-A1.p}{$p=1{,}000$}{$p=1.000$}
+\dinhso{rt.val.click.bn.A2-A1.tho}{$p=0{,}595$}{$p=0.595$}
+\dinhso{rt.val.click.bn.A2-A1.huong}{thấp hơn}{lower}
+\dinhso{rt.val.click.bn.A2-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.val.click.bn.A3-A2}{$-$0,15}{$-$0.15}
+\dinhso{rt.val.click.bn.A3-A2.do}{0,15}{0.15}
+\dinhso{rt.val.click.bn.A3-A2.ci}{[$-$0,60; +0,31]}{[$-$0.60, +0.31]}
+\dinhso{rt.val.click.bn.A3-A2.p}{$p=1{,}000$}{$p=1.000$}
+\dinhso{rt.val.click.bn.A3-A2.tho}{$p=0{,}490$}{$p=0.490$}
+\dinhso{rt.val.click.bn.A3-A2.huong}{thấp hơn}{lower}
+\dinhso{rt.val.click.bn.A3-A2.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.val.click.bn.A3-A1}{$-$0,18}{$-$0.18}
+\dinhso{rt.val.click.bn.A3-A1.do}{0,18}{0.18}
+\dinhso{rt.val.click.bn.A3-A1.ci}{[$-$0,73; +0,41]}{[$-$0.73, +0.41]}
+\dinhso{rt.val.click.bn.A3-A1.p}{$p=1{,}000$}{$p=1.000$}
+\dinhso{rt.val.click.bn.A3-A1.tho}{$p=0{,}484$}{$p=0.484$}
+\dinhso{rt.val.click.bn.A3-A1.huong}{thấp hơn}{lower}
+\dinhso{rt.val.click.bn.A3-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test.guided.not.A2-A1}{+0,71}{+0.71}
+\dinhso{rt.test.guided.not.A2-A1.do}{0,71}{0.71}
+\dinhso{rt.test.guided.not.A2-A1.ci}{[+0,14; +1,36]}{[+0.14, +1.36]}
+\dinhso{rt.test.guided.not.A2-A1.p}{$p=0{,}228$}{$p=0.228$}
+\dinhso{rt.test.guided.not.A2-A1.tho}{$p=0{,}228$}{$p=0.228$}
+\dinhso{rt.test.guided.not.A2-A1.huong}{cao hơn}{higher}
+\dinhso{rt.test.guided.not.A2-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test.guided.not.A3-A2}{+0,67}{+0.67}
+\dinhso{rt.test.guided.not.A3-A2.do}{0,67}{0.67}
+\dinhso{rt.test.guided.not.A3-A2.ci}{[+0,24; +1,17]}{[+0.24, +1.17]}
+\dinhso{rt.test.guided.not.A3-A2.p}{$p=0{,}021$}{$p=0.021$}
+\dinhso{rt.test.guided.not.A3-A2.tho}{$p=0{,}011$}{$p=0.011$}
+\dinhso{rt.test.guided.not.A3-A2.huong}{cao hơn}{higher}
+\dinhso{rt.test.guided.not.A3-A2.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{rt.test.guided.not.A3-A1}{+1,39}{+1.39}
+\dinhso{rt.test.guided.not.A3-A1.do}{1,39}{1.39}
+\dinhso{rt.test.guided.not.A3-A1.ci}{[+0,78; +2,07]}{[+0.78, +2.07]}
+\dinhso{rt.test.guided.not.A3-A1.p}{$p<0{,}001$}{$p<0.001$}
+\dinhso{rt.test.guided.not.A3-A1.tho}{$p<0{,}001$}{$p<0.001$}
+\dinhso{rt.test.guided.not.A3-A1.huong}{cao hơn}{higher}
+\dinhso{rt.test.guided.not.A3-A1.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{rt.test.guided.bn.A2-A1}{+0,70}{+0.70}
+\dinhso{rt.test.guided.bn.A2-A1.do}{0,70}{0.70}
+\dinhso{rt.test.guided.bn.A2-A1.ci}{[+0,11; +1,36]}{[+0.11, +1.36]}
+\dinhso{rt.test.guided.bn.A2-A1.p}{$p=0{,}432$}{$p=0.432$}
+\dinhso{rt.test.guided.bn.A2-A1.tho}{$p=0{,}432$}{$p=0.432$}
+\dinhso{rt.test.guided.bn.A2-A1.huong}{cao hơn}{higher}
+\dinhso{rt.test.guided.bn.A2-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test.guided.bn.A3-A2}{+0,77}{+0.77}
+\dinhso{rt.test.guided.bn.A3-A2.do}{0,77}{0.77}
+\dinhso{rt.test.guided.bn.A3-A2.ci}{[+0,22; +1,48]}{[+0.22, +1.48]}
+\dinhso{rt.test.guided.bn.A3-A2.p}{$p=0{,}004$}{$p=0.004$}
+\dinhso{rt.test.guided.bn.A3-A2.tho}{$p=0{,}002$}{$p=0.002$}
+\dinhso{rt.test.guided.bn.A3-A2.huong}{cao hơn}{higher}
+\dinhso{rt.test.guided.bn.A3-A2.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{rt.test.guided.bn.A3-A1}{+1,47}{+1.47}
+\dinhso{rt.test.guided.bn.A3-A1.do}{1,47}{1.47}
+\dinhso{rt.test.guided.bn.A3-A1.ci}{[+0,76; +2,32]}{[+0.76, +2.32]}
+\dinhso{rt.test.guided.bn.A3-A1.p}{$p<0{,}001$}{$p<0.001$}
+\dinhso{rt.test.guided.bn.A3-A1.tho}{$p<0{,}001$}{$p<0.001$}
+\dinhso{rt.test.guided.bn.A3-A1.huong}{cao hơn}{higher}
+\dinhso{rt.test.guided.bn.A3-A1.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{rt.test.click.not.A2-A1}{$-$0,34}{$-$0.34}
+\dinhso{rt.test.click.not.A2-A1.do}{0,34}{0.34}
+\dinhso{rt.test.click.not.A2-A1.ci}{[$-$0,95; +0,25]}{[$-$0.95, +0.25]}
+\dinhso{rt.test.click.not.A2-A1.p}{$p=0{,}366$}{$p=0.366$}
+\dinhso{rt.test.click.not.A2-A1.tho}{$p=0{,}122$}{$p=0.122$}
+\dinhso{rt.test.click.not.A2-A1.huong}{thấp hơn}{lower}
+\dinhso{rt.test.click.not.A2-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test.click.not.A3-A2}{+0,33}{+0.33}
+\dinhso{rt.test.click.not.A3-A2.do}{0,33}{0.33}
+\dinhso{rt.test.click.not.A3-A2.ci}{[$-$0,03; +0,72]}{[$-$0.03, +0.72]}
+\dinhso{rt.test.click.not.A3-A2.p}{$p=0{,}366$}{$p=0.366$}
+\dinhso{rt.test.click.not.A3-A2.tho}{$p=0{,}177$}{$p=0.177$}
+\dinhso{rt.test.click.not.A3-A2.huong}{cao hơn}{higher}
+\dinhso{rt.test.click.not.A3-A2.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test.click.not.A3-A1}{0,00}{0.00}
+\dinhso{rt.test.click.not.A3-A1.do}{0,00}{0.00}
+\dinhso{rt.test.click.not.A3-A1.ci}{[$-$0,56; +0,56]}{[$-$0.56, +0.56]}
+\dinhso{rt.test.click.not.A3-A1.p}{$p=0{,}498$}{$p=0.498$}
+\dinhso{rt.test.click.not.A3-A1.tho}{$p=0{,}498$}{$p=0.498$}
+\dinhso{rt.test.click.not.A3-A1.huong}{thấp hơn}{lower}
+\dinhso{rt.test.click.not.A3-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test.click.bn.A2-A1}{$-$0,56}{$-$0.56}
+\dinhso{rt.test.click.bn.A2-A1.do}{0,56}{0.56}
+\dinhso{rt.test.click.bn.A2-A1.ci}{[$-$1,27; +0,04]}{[$-$1.27, +0.04]}
+\dinhso{rt.test.click.bn.A2-A1.p}{$p=0{,}261$}{$p=0.261$}
+\dinhso{rt.test.click.bn.A2-A1.tho}{$p=0{,}087$}{$p=0.087$}
+\dinhso{rt.test.click.bn.A2-A1.huong}{thấp hơn}{lower}
+\dinhso{rt.test.click.bn.A2-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test.click.bn.A3-A2}{+0,43}{+0.43}
+\dinhso{rt.test.click.bn.A3-A2.do}{0,43}{0.43}
+\dinhso{rt.test.click.bn.A3-A2.ci}{[+0,05; +0,83]}{[+0.05, +0.83]}
+\dinhso{rt.test.click.bn.A3-A2.p}{$p=0{,}261$}{$p=0.261$}
+\dinhso{rt.test.click.bn.A3-A2.tho}{$p=0{,}094$}{$p=0.094$}
+\dinhso{rt.test.click.bn.A3-A2.huong}{cao hơn}{higher}
+\dinhso{rt.test.click.bn.A3-A2.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test.click.bn.A3-A1}{$-$0,14}{$-$0.14}
+\dinhso{rt.test.click.bn.A3-A1.do}{0,14}{0.14}
+\dinhso{rt.test.click.bn.A3-A1.ci}{[$-$0,85; +0,45]}{[$-$0.85, +0.45]}
+\dinhso{rt.test.click.bn.A3-A1.p}{$p=0{,}692$}{$p=0.692$}
+\dinhso{rt.test.click.bn.A3-A1.tho}{$p=0{,}692$}{$p=0.692$}
+\dinhso{rt.test.click.bn.A3-A1.huong}{thấp hơn}{lower}
+\dinhso{rt.test.click.bn.A3-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test4.guided.not.A2-A1}{+0,78}{+0.78}
+\dinhso{rt.test4.guided.not.A2-A1.do}{0,78}{0.78}
+\dinhso{rt.test4.guided.not.A2-A1.ci}{[+0,12; +1,54]}{[+0.12, +1.54]}
+\dinhso{rt.test4.guided.not.A2-A1.p}{$p=0{,}188$}{$p=0.188$}
+\dinhso{rt.test4.guided.not.A2-A1.tho}{$p=0{,}188$}{$p=0.188$}
+\dinhso{rt.test4.guided.not.A2-A1.huong}{cao hơn}{higher}
+\dinhso{rt.test4.guided.not.A2-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test4.guided.not.A3-A2}{+0,45}{+0.45}
+\dinhso{rt.test4.guided.not.A3-A2.do}{0,45}{0.45}
+\dinhso{rt.test4.guided.not.A3-A2.ci}{[$-$0,06; +1,10]}{[$-$0.06, +1.10]}
+\dinhso{rt.test4.guided.not.A3-A2.p}{$p=0{,}143$}{$p=0.143$}
+\dinhso{rt.test4.guided.not.A3-A2.tho}{$p=0{,}072$}{$p=0.072$}
+\dinhso{rt.test4.guided.not.A3-A2.huong}{cao hơn}{higher}
+\dinhso{rt.test4.guided.not.A3-A2.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test4.guided.not.A3-A1}{+1,22}{+1.22}
+\dinhso{rt.test4.guided.not.A3-A1.do}{1,22}{1.22}
+\dinhso{rt.test4.guided.not.A3-A1.ci}{[+0,48; +2,11]}{[+0.48, +2.11]}
+\dinhso{rt.test4.guided.not.A3-A1.p}{$p=0{,}006$}{$p=0.006$}
+\dinhso{rt.test4.guided.not.A3-A1.tho}{$p=0{,}002$}{$p=0.002$}
+\dinhso{rt.test4.guided.not.A3-A1.huong}{cao hơn}{higher}
+\dinhso{rt.test4.guided.not.A3-A1.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{rt.test4.guided.bn.A2-A1}{+0,86}{+0.86}
+\dinhso{rt.test4.guided.bn.A2-A1.do}{0,86}{0.86}
+\dinhso{rt.test4.guided.bn.A2-A1.ci}{[+0,11; +1,74]}{[+0.11, +1.74]}
+\dinhso{rt.test4.guided.bn.A2-A1.p}{$p=0{,}334$}{$p=0.334$}
+\dinhso{rt.test4.guided.bn.A2-A1.tho}{$p=0{,}334$}{$p=0.334$}
+\dinhso{rt.test4.guided.bn.A2-A1.huong}{cao hơn}{higher}
+\dinhso{rt.test4.guided.bn.A2-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test4.guided.bn.A3-A2}{+0,45}{+0.45}
+\dinhso{rt.test4.guided.bn.A3-A2.do}{0,45}{0.45}
+\dinhso{rt.test4.guided.bn.A3-A2.ci}{[$-$0,18; +1,29]}{[$-$0.18, +1.29]}
+\dinhso{rt.test4.guided.bn.A3-A2.p}{$p=0{,}261$}{$p=0.261$}
+\dinhso{rt.test4.guided.bn.A3-A2.tho}{$p=0{,}130$}{$p=0.130$}
+\dinhso{rt.test4.guided.bn.A3-A2.huong}{cao hơn}{higher}
+\dinhso{rt.test4.guided.bn.A3-A2.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test4.guided.bn.A3-A1}{+1,31}{+1.31}
+\dinhso{rt.test4.guided.bn.A3-A1.do}{1,31}{1.31}
+\dinhso{rt.test4.guided.bn.A3-A1.ci}{[+0,44; +2,38]}{[+0.44, +2.38]}
+\dinhso{rt.test4.guided.bn.A3-A1.p}{$p=0{,}018$}{$p=0.018$}
+\dinhso{rt.test4.guided.bn.A3-A1.tho}{$p=0{,}006$}{$p=0.006$}
+\dinhso{rt.test4.guided.bn.A3-A1.huong}{cao hơn}{higher}
+\dinhso{rt.test4.guided.bn.A3-A1.yn}{có ý nghĩa thống kê}{statistically significant}
+\dinhso{rt.test4.click.not.A2-A1}{$-$0,37}{$-$0.37}
+\dinhso{rt.test4.click.not.A2-A1.do}{0,37}{0.37}
+\dinhso{rt.test4.click.not.A2-A1.ci}{[$-$1,08; +0,28]}{[$-$1.08, +0.28]}
+\dinhso{rt.test4.click.not.A2-A1.p}{$p=0{,}903$}{$p=0.903$}
+\dinhso{rt.test4.click.not.A2-A1.tho}{$p=0{,}329$}{$p=0.329$}
+\dinhso{rt.test4.click.not.A2-A1.huong}{thấp hơn}{lower}
+\dinhso{rt.test4.click.not.A2-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test4.click.not.A3-A2}{+0,28}{+0.28}
+\dinhso{rt.test4.click.not.A3-A2.do}{0,28}{0.28}
+\dinhso{rt.test4.click.not.A3-A2.ci}{[$-$0,06; +0,66]}{[$-$0.06, +0.66]}
+\dinhso{rt.test4.click.not.A3-A2.p}{$p=0{,}903$}{$p=0.903$}
+\dinhso{rt.test4.click.not.A3-A2.tho}{$p=0{,}301$}{$p=0.301$}
+\dinhso{rt.test4.click.not.A3-A2.huong}{cao hơn}{higher}
+\dinhso{rt.test4.click.not.A3-A2.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test4.click.not.A3-A1}{$-$0,09}{$-$0.09}
+\dinhso{rt.test4.click.not.A3-A1.do}{0,09}{0.09}
+\dinhso{rt.test4.click.not.A3-A1.ci}{[$-$0,80; +0,58]}{[$-$0.80, +0.58]}
+\dinhso{rt.test4.click.not.A3-A1.p}{$p=0{,}903$}{$p=0.903$}
+\dinhso{rt.test4.click.not.A3-A1.tho}{$p=0{,}722$}{$p=0.722$}
+\dinhso{rt.test4.click.not.A3-A1.huong}{thấp hơn}{lower}
+\dinhso{rt.test4.click.not.A3-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test4.click.bn.A2-A1}{$-$0,54}{$-$0.54}
+\dinhso{rt.test4.click.bn.A2-A1.do}{0,54}{0.54}
+\dinhso{rt.test4.click.bn.A2-A1.ci}{[$-$1,40; +0,18]}{[$-$1.40, +0.18]}
+\dinhso{rt.test4.click.bn.A2-A1.p}{$p=0{,}792$}{$p=0.792$}
+\dinhso{rt.test4.click.bn.A2-A1.tho}{$p=0{,}264$}{$p=0.264$}
+\dinhso{rt.test4.click.bn.A2-A1.huong}{thấp hơn}{lower}
+\dinhso{rt.test4.click.bn.A2-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test4.click.bn.A3-A2}{+0,34}{+0.34}
+\dinhso{rt.test4.click.bn.A3-A2.do}{0,34}{0.34}
+\dinhso{rt.test4.click.bn.A3-A2.ci}{[$-$0,06; +0,79]}{[$-$0.06, +0.79]}
+\dinhso{rt.test4.click.bn.A3-A2.p}{$p=0{,}842$}{$p=0.842$}
+\dinhso{rt.test4.click.bn.A3-A2.tho}{$p=0{,}421$}{$p=0.421$}
+\dinhso{rt.test4.click.bn.A3-A2.huong}{cao hơn}{higher}
+\dinhso{rt.test4.click.bn.A3-A2.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{rt.test4.click.bn.A3-A1}{$-$0,20}{$-$0.20}
+\dinhso{rt.test4.click.bn.A3-A1.do}{0,20}{0.20}
+\dinhso{rt.test4.click.bn.A3-A1.ci}{[$-$1,08; +0,52]}{[$-$1.08, +0.52]}
+\dinhso{rt.test4.click.bn.A3-A1.p}{$p=0{,}842$}{$p=0.842$}
+\dinhso{rt.test4.click.bn.A3-A1.tho}{$p=0{,}724$}{$p=0.724$}
+\dinhso{rt.test4.click.bn.A3-A1.huong}{thấp hơn}{lower}
+\dinhso{rt.test4.click.bn.A3-A1.yn}{không có ý nghĩa thống kê}{not statistically significant}
+\dinhso{hy.val.A3-SE}{0,00}{0.00} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A3-SE.do}{0,00}{0.00} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A3-SE.ci}{[$-$0,29; +0,28]}{[$-$0.29, +0.28]} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A3-SE.p}{$p=1{,}000$}{$p=1.000$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A3-SE.tho}{$p=0{,}933$}{$p=0.933$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A3-SE.huong}{thấp hơn}{lower} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A3-SE.yn}{không có ý nghĩa thống kê}{not statistically significant} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A4}{$-$0,05}{$-$0.05} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A4.do}{0,05}{0.05} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A4.ci}{[$-$0,36; +0,25]}{[$-$0.36, +0.25]} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A4.p}{$p=1{,}000$}{$p=1.000$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A4.tho}{$p=0{,}625$}{$p=0.625$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A4.huong}{thấp hơn}{lower} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A4.yn}{không có ý nghĩa thống kê}{not statistically significant} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A5}{+0,14}{+0.14} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A5.do}{0,14}{0.14} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A5.ci}{[$-$0,34; +0,70]}{[$-$0.34, +0.70]} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A5.p}{$p=1{,}000$}{$p=1.000$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A5.tho}{$p=0{,}615$}{$p=0.615$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A5.huong}{cao hơn}{higher} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.val.A5.yn}{không có ý nghĩa thống kê}{not statistically significant} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A3-SE}{+0,24}{+0.24} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A3-SE.do}{0,24}{0.24} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A3-SE.ci}{[$-$0,05; +0,56]}{[$-$0.05, +0.56]} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A3-SE.p}{$p=0{,}508$}{$p=0.508$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A3-SE.tho}{$p=0{,}481$}{$p=0.481$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A3-SE.huong}{cao hơn}{higher} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A3-SE.yn}{không có ý nghĩa thống kê}{not statistically significant} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A4}{$-$0,40}{$-$0.40} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A4.do}{0,40}{0.40} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A4.ci}{[$-$0,84; +0,05]}{[$-$0.84, +0.05]} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A4.p}{$p=0{,}007$}{$p=0.007$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A4.tho}{$p=0{,}002$}{$p=0.002$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A4.huong}{thấp hơn}{lower} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A4.yn}{có ý nghĩa thống kê}{statistically significant} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A5}{$-$0,10}{$-$0.10} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A5.do}{0,10}{0.10} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A5.ci}{[$-$0,45; +0,28]}{[$-$0.45, +0.28]} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A5.p}{$p=0{,}508$}{$p=0.508$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A5.tho}{$p=0{,}254$}{$p=0.254$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A5.huong}{thấp hơn}{lower} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.t4.A5.yn}{không có ý nghĩa thống kê}{not statistically significant} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A3-SE}{$-$0,03}{$-$0.03} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A3-SE.do}{0,03}{0.03} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A3-SE.ci}{[$-$0,31; +0,24]}{[$-$0.31, +0.24]} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A3-SE.p}{$p=0{,}618$}{$p=0.618$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A3-SE.tho}{$p=0{,}618$}{$p=0.618$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A3-SE.huong}{thấp hơn}{lower} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A3-SE.yn}{không có ý nghĩa thống kê}{not statistically significant} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A4}{$-$0,41}{$-$0.41} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A4.do}{0,41}{0.41} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A4.ci}{[$-$0,75; $-$0,10]}{[$-$0.75, $-$0.10]} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A4.p}{$p=0{,}002$}{$p=0.002$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A4.tho}{$p<0{,}001$}{$p<0.001$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A4.huong}{thấp hơn}{lower} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A4.yn}{có ý nghĩa thống kê}{statistically significant} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A5}{$-$0,23}{$-$0.23} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A5.do}{0,23}{0.23} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A5.ci}{[$-$0,51; +0,07]}{[$-$0.51, +0.07]} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A5.p}{$p=0{,}049$}{$p=0.049$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A5.tho}{$p=0{,}024$}{$p=0.024$} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A5.huong}{thấp hơn}{lower} % bệnh nhân, Holm trong 3 phép so
+\dinhso{hy.test.A5.yn}{có ý nghĩa thống kê}{statistically significant} % bệnh nhân, Holm trong 3 phép so
+\dinhso{a3.4.luna16.n.0}{27}{27}
+\dinhso{a3.4.luna16.n.6}{44}{44}
+\dinhso{a3.4.luna16.n.10}{26}{26}
+\dinhso{a3.4.luna16.n.20}{1}{1}
+\dinhso{a3.4.luna16.guided.not}{89,37}{89.37}
+\dinhso{a3.4.luna16.guided.bn}{88,92}{88.92}
+\dinhso{a3.4.luna16.guided.gop}{89,22}{89.22}
+\dinhso{a3.4.luna16.guided.tt}{0,924}{0.924}
+\dinhso{a3.4.luna16.guided.0}{87,25}{87.25}
+\dinhso{a3.4.luna16.guided.6}{89,91}{89.91}
+\dinhso{a3.4.luna16.guided.10}{90,48}{90.48}
+\dinhso{a3.4.luna16.guided.20}{93,78}{93.78}
+\dinhso{a3.4.luna16.click.not}{88,06}{88.06}
+\dinhso{a3.4.luna16.click.bn}{87,41}{87.41}
+\dinhso{a3.4.luna16.click.gop}{86,78}{86.78}
+\dinhso{a3.4.luna16.click.tt}{0,886}{0.886}
+\dinhso{a3.4.luna16.click.0}{85,66}{85.66}
+\dinhso{a3.4.luna16.click.6}{89,39}{89.39}
+\dinhso{a3.4.luna16.click.10}{88,08}{88.08}
+\dinhso{a3.4.luna16.click.20}{93,86}{93.86}
+\dinhso{a3.4.lidc.n.0}{23}{23}
+\dinhso{a3.4.lidc.n.6}{30}{30}
+\dinhso{a3.4.lidc.n.10}{23}{23}
+\dinhso{a3.4.lidc.n.20}{5}{5}
+\dinhso{a3.4.lidc.guided.not}{89,74}{89.74}
+\dinhso{a3.4.lidc.guided.bn}{89,77}{89.77}
+\dinhso{a3.4.lidc.guided.gop}{91,93}{91.93}
+\dinhso{a3.4.lidc.guided.tt}{0,973}{0.973}
+\dinhso{a3.4.lidc.guided.0}{86,73}{86.73}
+\dinhso{a3.4.lidc.guided.6}{89,89}{89.89}
+\dinhso{a3.4.lidc.guided.10}{91,85}{91.85}
+\dinhso{a3.4.lidc.guided.20}{93,04}{93.04}
+\dinhso{a3.4.lidc.click.not}{89,04}{89.04}
+\dinhso{a3.4.lidc.click.bn}{89,32}{89.32}
+\dinhso{a3.4.lidc.click.gop}{91,29}{91.29}
+\dinhso{a3.4.lidc.click.tt}{0,972}{0.972}
+\dinhso{a3.4.lidc.click.0}{84,50}{84.50}
+\dinhso{a3.4.lidc.click.6}{90,20}{90.20}
+\dinhso{a3.4.lidc.click.10}{91,46}{91.46}
+\dinhso{a3.4.lidc.click.20}{91,92}{91.92}
+\dinhso{a3.all.luna16.n.0}{68}{68}
+\dinhso{a3.all.luna16.n.6}{62}{62}
+\dinhso{a3.all.luna16.n.10}{32}{32}
+\dinhso{a3.all.luna16.n.20}{3}{3}
+\dinhso{a3.all.luna16.guided.not}{88,00}{88.00}
+\dinhso{a3.all.luna16.guided.bn}{88,20}{88.20}
+\dinhso{a3.all.luna16.guided.gop}{89,00}{89.00}
+\dinhso{a3.all.luna16.guided.tt}{0,980}{0.980}
+\dinhso{a3.all.luna16.guided.0}{86,64}{86.64}
+\dinhso{a3.all.luna16.guided.6}{88,44}{88.44}
+\dinhso{a3.all.luna16.guided.10}{89,52}{89.52}
+\dinhso{a3.all.luna16.guided.20}{93,90}{93.90}
+\dinhso{a3.all.luna16.click.not}{86,61}{86.61}
+\dinhso{a3.all.luna16.click.bn}{86,59}{86.59}
+\dinhso{a3.all.luna16.click.gop}{87,36}{87.36}
+\dinhso{a3.all.luna16.click.tt}{0,939}{0.939}
+\dinhso{a3.all.luna16.click.0}{84,93}{84.93}
+\dinhso{a3.all.luna16.click.6}{87,58}{87.58}
+\dinhso{a3.all.luna16.click.10}{87,57}{87.57}
+\dinhso{a3.all.luna16.click.20}{94,46}{94.46}
+\dinhso{a3.all.lidc.n.0}{115}{115}
+\dinhso{a3.all.lidc.n.6}{76}{76}
+\dinhso{a3.all.lidc.n.10}{32}{32}
+\dinhso{a3.all.lidc.n.20}{7}{7}
+\dinhso{a3.all.lidc.guided.not}{84,47}{84.47}
+\dinhso{a3.all.lidc.guided.bn}{85,45}{85.45}
+\dinhso{a3.all.lidc.guided.gop}{85,80}{85.80}
+\dinhso{a3.all.lidc.guided.tt}{0,975}{0.975}
+\dinhso{a3.all.lidc.guided.0}{82,53}{82.53}
+\dinhso{a3.all.lidc.guided.6}{85,50}{85.50}
+\dinhso{a3.all.lidc.guided.10}{87,49}{87.49}
+\dinhso{a3.all.lidc.guided.20}{91,28}{91.28}
+\dinhso{a3.all.lidc.click.not}{82,33}{82.33}
+\dinhso{a3.all.lidc.click.bn}{83,64}{83.64}
+\dinhso{a3.all.lidc.click.gop}{82,88}{82.88}
+\dinhso{a3.all.lidc.click.tt}{0,973}{0.973}
+\dinhso{a3.all.lidc.click.0}{80,84}{80.84}
+\dinhso{a3.all.lidc.click.6}{82,37}{82.37}
+\dinhso{a3.all.lidc.click.10}{85,81}{85.81}
+\dinhso{a3.all.lidc.click.20}{90,49}{90.49}
+\dinhso{a3.muc.luna16.3}{86,01}{86.01}
+\dinhso{a3.muc.luna16.4}{89,37}{89.37}
+\dinhso{a3.muc.luna16.all}{88,00}{88.00}
+\dinhso{a3.muc.lidc.1}{79,45}{79.45}
+\dinhso{a3.muc.lidc.2}{80,37}{80.37}
+\dinhso{a3.muc.lidc.3}{85,61}{85.61}
+\dinhso{a3.muc.lidc.4}{89,74}{89.74}
+\dinhso{a3.muc.lidc.all}{84,47}{84.47}
+\dinhso{cl.4.luna16_test.rgsn}{82,60}{82.60} % internal_e2e/ghep.csv, det = click
+\dinhso{cl.4.lidc_test.rgsn}{82,24}{82.24} % internal_e2e/ghep.csv, det = click
+\dinhso{cl.4.lidc_test_unseen.rgsn}{79,91}{79.91} % internal_e2e/ghep.csv, det = click
+\dinhso{cl.4.luna16_test.d}{$-$0,39}{$-$0.39} % Holm trong 3 tập
+\dinhso{cl.4.luna16_test.d.do}{0,39}{0.39} % Holm trong 3 tập
+\dinhso{cl.4.luna16_test.d.ci}{[$-$1,84; +1,15]}{[$-$1.84, +1.15]} % Holm trong 3 tập
+\dinhso{cl.4.luna16_test.d.p}{$p=0{,}053$}{$p=0.053$} % Holm trong 3 tập
+\dinhso{cl.4.luna16_test.d.tho}{$p=0{,}027$}{$p=0.027$} % Holm trong 3 tập
+\dinhso{cl.4.luna16_test.d.huong}{thấp hơn}{lower} % Holm trong 3 tập
+\dinhso{cl.4.luna16_test.d.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test.d}{$-$1,68}{$-$1.68} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test.d.do}{1,68}{1.68} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test.d.ci}{[$-$3,66; +0,23]}{[$-$3.66, +0.23]} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test.d.p}{$p=0{,}011$}{$p=0.011$} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test.d.tho}{$p=0{,}004$}{$p=0.004$} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test.d.huong}{thấp hơn}{lower} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test.d.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test_unseen.d}{$-$1,41}{$-$1.41} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test_unseen.d.do}{1,41}{1.41} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test_unseen.d.ci}{[$-$5,20; +2,19]}{[$-$5.20, +2.19]} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test_unseen.d.p}{$p=0{,}166$}{$p=0.166$} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test_unseen.d.tho}{$p=0{,}166$}{$p=0.166$} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test_unseen.d.huong}{thấp hơn}{lower} % Holm trong 3 tập
+\dinhso{cl.4.lidc_test_unseen.d.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong 3 tập
+\dinhso{cl.all.luna16_test.rgsn}{81,62}{81.62} % internal_e2e/ghep.csv, det = click
+\dinhso{cl.all.lidc_test.rgsn}{75,26}{75.26} % internal_e2e/ghep.csv, det = click
+\dinhso{cl.all.lidc_test_unseen.rgsn}{70,21}{70.21} % internal_e2e/ghep.csv, det = click
+\dinhso{cl.all.luna16_test.d}{$-$0,20}{$-$0.20} % Holm trong 3 tập
+\dinhso{cl.all.luna16_test.d.do}{0,20}{0.20} % Holm trong 3 tập
+\dinhso{cl.all.luna16_test.d.ci}{[$-$1,31; +0,93]}{[$-$1.31, +0.93]} % Holm trong 3 tập
+\dinhso{cl.all.luna16_test.d.p}{$p=0{,}290$}{$p=0.290$} % Holm trong 3 tập
+\dinhso{cl.all.luna16_test.d.tho}{$p=0{,}145$}{$p=0.145$} % Holm trong 3 tập
+\dinhso{cl.all.luna16_test.d.huong}{thấp hơn}{lower} % Holm trong 3 tập
+\dinhso{cl.all.luna16_test.d.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test.d}{$-$1,05}{$-$1.05} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test.d.do}{1,05}{1.05} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test.d.ci}{[$-$2,92; +0,80]}{[$-$2.92, +0.80]} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test.d.p}{$p=0{,}074$}{$p=0.074$} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test.d.tho}{$p=0{,}025$}{$p=0.025$} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test.d.huong}{thấp hơn}{lower} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test.d.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test_unseen.d}{$-$0,33}{$-$0.33} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test_unseen.d.do}{0,33}{0.33} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test_unseen.d.ci}{[$-$3,38; +2,84]}{[$-$3.38, +2.84]} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test_unseen.d.p}{$p=0{,}293$}{$p=0.293$} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test_unseen.d.tho}{$p=0{,}293$}{$p=0.293$} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test_unseen.d.huong}{thấp hơn}{lower} % Holm trong 3 tập
+\dinhso{cl.all.lidc_test_unseen.d.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong 3 tập
+\dinhso{gh.4.S1.k1.bn}{57,79}{57.79} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.4.S1.k1.ci}{[49,53; 65,65]}{[49.53, 65.65]}
+\dinhso{gh.4.S1.k1.not}{49,32}{49.32}
+\dinhso{gh.4.S1.k1.sot}{29,6}{29.6}
+\dinhso{gh.4.S1.k1.sotn}{39,8}{39.8}
+\dinhso{gh.4.S1.k1.trung}{81,92}{81.92}
+\dinhso{gh.4.S4.k1.bn}{56,00}{56.00} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.4.S4.k1.ci}{[47,67; 63,96]}{[47.67, 63.96]}
+\dinhso{gh.4.S4.k1.not}{48,69}{48.69}
+\dinhso{gh.4.S4.k1.sot}{33,1}{33.1}
+\dinhso{gh.4.S4.k1.sotn}{41,8}{41.8}
+\dinhso{gh.4.S4.k1.trung}{83,71}{83.71}
+\dinhso{gh.4.S5.k1.bn}{57,73}{57.73} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.4.S5.k1.ci}{[49,31; 65,77]}{[49.31, 65.77]}
+\dinhso{gh.4.S5.k1.not}{50,24}{50.24}
+\dinhso{gh.4.S5.k1.sot}{33,1}{33.1}
+\dinhso{gh.4.S5.k1.sotn}{41,8}{41.8}
+\dinhso{gh.4.S5.k1.trung}{86,37}{86.37}
+\dinhso{ght.4.luna16.k1.S5-S1}{$-$0,06}{$-$0.06} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S1.do}{0,06}{0.06} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S1.ci}{[$-$5,96; +5,83]}{[$-$5.96, +5.83]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S1.p}{$p=0{,}720$}{$p=0.720$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S1.tho}{$p=0{,}360$}{$p=0.360$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S1.huong}{thấp hơn}{lower} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S1.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S4}{+1,74}{+1.74} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S4.do}{1,74}{1.74} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S4.ci}{[+0,13; +3,69]}{[+0.13, +3.69]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S4.p}{$p=0{,}127$}{$p=0.127$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S4.tho}{$p=0{,}042$}{$p=0.042$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S4.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S5-S4.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S4-S1}{$-$1,79}{$-$1.79} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S4-S1.do}{1,79}{1.79} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S4-S1.ci}{[$-$7,39; +3,73]}{[$-$7.39, +3.73]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S4-S1.p}{$p=0{,}720$}{$p=0.720$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S4-S1.tho}{$p=0{,}517$}{$p=0.517$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S4-S1.huong}{thấp hơn}{lower} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k1.S4-S1.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.4.S1.k3.bn}{71,01}{71.01} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.4.S1.k3.ci}{[64,24; 77,11]}{[64.24, 77.11]}
+\dinhso{gh.4.S1.k3.not}{69,18}{69.18}
+\dinhso{gh.4.S1.k3.sot}{13,2}{13.2}
+\dinhso{gh.4.S1.k3.sotn}{15,3}{15.3}
+\dinhso{gh.4.S1.k3.trung}{81,74}{81.74}
+\dinhso{gh.4.S4.k3.bn}{73,81}{73.81} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.4.S4.k3.ci}{[68,19; 78,94]}{[68.19, 78.94]}
+\dinhso{gh.4.S4.k3.not}{72,12}{72.12}
+\dinhso{gh.4.S4.k3.sot}{8,9}{8.9}
+\dinhso{gh.4.S4.k3.sotn}{11,2}{11.2}
+\dinhso{gh.4.S4.k3.trung}{80,98}{80.98}
+\dinhso{gh.4.S5.k3.bn}{78,26}{78.26} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.4.S5.k3.ci}{[72,78; 82,92]}{[72.78, 82.92]}
+\dinhso{gh.4.S5.k3.not}{76,55}{76.55}
+\dinhso{gh.4.S5.k3.sot}{8,9}{8.9}
+\dinhso{gh.4.S5.k3.sotn}{11,2}{11.2}
+\dinhso{gh.4.S5.k3.trung}{85,86}{85.86}
+\dinhso{ght.4.luna16.k3.S5-S1}{+7,25}{+7.25} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S1.do}{7,25}{7.25} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S1.ci}{[+2,79; +12,41]}{[+2.79, +12.41]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S1.p}{$p=0{,}012$}{$p=0.012$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S1.tho}{$p=0{,}006$}{$p=0.006$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S1.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S4}{+4,45}{+4.45} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S4.do}{4,45}{4.45} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S4.ci}{[+1,85; +7,41]}{[+1.85, +7.41]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S4.p}{$p=0{,}008$}{$p=0.008$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S4.tho}{$p=0{,}003$}{$p=0.003$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S4.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S5-S4.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S4-S1}{+2,80}{+2.80} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S4-S1.do}{2,80}{2.80} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S4-S1.ci}{[$-$0,38; +6,87]}{[$-$0.38, +6.87]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S4-S1.p}{$p=0{,}543$}{$p=0.543$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S4-S1.tho}{$p=0{,}543$}{$p=0.543$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S4-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k3.S4-S1.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.4.S1.k5.bn}{74,07}{74.07} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.4.S1.k5.ci}{[67,80; 79,64]}{[67.80, 79.64]}
+\dinhso{gh.4.S1.k5.not}{74,92}{74.92}
+\dinhso{gh.4.S1.k5.sot}{9,4}{9.4}
+\dinhso{gh.4.S1.k5.sotn}{8,2}{8.2}
+\dinhso{gh.4.S1.k5.trung}{81,75}{81.75}
+\dinhso{gh.4.S4.k5.bn}{75,80}{75.80} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.4.S4.k5.ci}{[70,54; 80,46]}{[70.54, 80.46]}
+\dinhso{gh.4.S4.k5.not}{75,95}{75.95}
+\dinhso{gh.4.S4.k5.sot}{6,2}{6.2}
+\dinhso{gh.4.S4.k5.sotn}{6,1}{6.1}
+\dinhso{gh.4.S4.k5.trung}{80,75}{80.75}
+\dinhso{gh.4.S5.k5.bn}{80,27}{80.27} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.4.S5.k5.ci}{[75,27; 84,38]}{[75.27, 84.38]}
+\dinhso{gh.4.S5.k5.not}{80,62}{80.62}
+\dinhso{gh.4.S5.k5.sot}{6,2}{6.2}
+\dinhso{gh.4.S5.k5.sotn}{6,1}{6.1}
+\dinhso{gh.4.S5.k5.trung}{85,56}{85.56}
+\dinhso{ght.4.luna16.k5.S5-S1}{+6,20}{+6.20} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S1.do}{6,20}{6.20} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S1.ci}{[+1,76; +11,25]}{[+1.76, +11.25]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S1.p}{$p=0{,}020$}{$p=0.020$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S1.tho}{$p=0{,}010$}{$p=0.010$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S1.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S4}{+4,47}{+4.47} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S4.do}{4,47}{4.47} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S4.ci}{[+1,87; +7,43]}{[+1.87, +7.43]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S4.p}{$p=0{,}011$}{$p=0.011$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S4.tho}{$p=0{,}004$}{$p=0.004$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S4.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S5-S4.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S4-S1}{+1,74}{+1.74} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S4-S1.do}{1,74}{1.74} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S4-S1.ci}{[$-$1,67; +5,88]}{[$-$1.67, +5.88]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S4-S1.p}{$p=0{,}709$}{$p=0.709$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S4-S1.tho}{$p=0{,}709$}{$p=0.709$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S4-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k5.S4-S1.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.4.S1.k10.bn}{74,29}{74.29} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.4.S1.k10.ci}{[68,08; 79,86]}{[68.08, 79.86]}
+\dinhso{gh.4.S1.k10.not}{75,57}{75.57}
+\dinhso{gh.4.S1.k10.sot}{9,0}{9.0}
+\dinhso{gh.4.S1.k10.sotn}{7,1}{7.1}
+\dinhso{gh.4.S1.k10.trung}{81,69}{81.69}
+\dinhso{gh.4.S4.k10.bn}{76,91}{76.91} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.4.S4.k10.ci}{[71,88; 81,34]}{[71.88, 81.34]}
+\dinhso{gh.4.S4.k10.not}{77,58}{77.58}
+\dinhso{gh.4.S4.k10.sot}{4,9}{4.9}
+\dinhso{gh.4.S4.k10.sotn}{4,1}{4.1}
+\dinhso{gh.4.S4.k10.trung}{80,88}{80.88}
+\dinhso{gh.4.S5.k10.bn}{81,34}{81.34} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.4.S5.k10.ci}{[76,68; 85,14]}{[76.68, 85.14]}
+\dinhso{gh.4.S5.k10.not}{82,19}{82.19}
+\dinhso{gh.4.S5.k10.sot}{4,9}{4.9}
+\dinhso{gh.4.S5.k10.sotn}{4,1}{4.1}
+\dinhso{gh.4.S5.k10.trung}{85,51}{85.51}
+\dinhso{ght.4.luna16.k10.S5-S1}{+7,05}{+7.05} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S1.do}{7,05}{7.05} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S1.ci}{[+2,80; +11,99]}{[+2.80, +11.99]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S1.p}{$p=0{,}007$}{$p=0.007$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S1.tho}{$p=0{,}002$}{$p=0.002$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S1.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S4}{+4,43}{+4.43} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S4.do}{4,43}{4.43} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S4.ci}{[+1,83; +7,39]}{[+1.83, +7.39]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S4.p}{$p=0{,}009$}{$p=0.009$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S4.tho}{$p=0{,}005$}{$p=0.005$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S4.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S5-S4.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S4-S1}{+2,62}{+2.62} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S4-S1.do}{2,62}{2.62} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S4-S1.ci}{[$-$0,54; +6,65]}{[$-$0.54, +6.65]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S4-S1.p}{$p=0{,}523$}{$p=0.523$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S4-S1.tho}{$p=0{,}523$}{$p=0.523$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S4-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.luna16.k10.S4-S1.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.all.S1.k1.bn}{50,03}{50.03} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.all.S1.k1.ci}{[43,27; 56,69]}{[43.27, 56.69]}
+\dinhso{gh.all.S1.k1.not}{38,84}{38.84}
+\dinhso{gh.all.S1.k1.sot}{39,1}{39.1}
+\dinhso{gh.all.S1.k1.sotn}{52,7}{52.7}
+\dinhso{gh.all.S1.k1.trung}{82,15}{82.15}
+\dinhso{gh.all.S4.k1.bn}{49,28}{49.28} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.all.S4.k1.ci}{[42,55; 55,95]}{[42.55, 55.95]}
+\dinhso{gh.all.S4.k1.not}{38,70}{38.70}
+\dinhso{gh.all.S4.k1.sot}{40,2}{40.2}
+\dinhso{gh.all.S4.k1.sotn}{53,3}{53.3}
+\dinhso{gh.all.S4.k1.trung}{82,93}{82.93}
+\dinhso{gh.all.S5.k1.bn}{51,03}{51.03} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.all.S5.k1.ci}{[44,07; 58,05]}{[44.07, 58.05]}
+\dinhso{gh.all.S5.k1.not}{39,82}{39.82}
+\dinhso{gh.all.S5.k1.sot}{40,2}{40.2}
+\dinhso{gh.all.S5.k1.sotn}{53,3}{53.3}
+\dinhso{gh.all.S5.k1.trung}{85,34}{85.34}
+\dinhso{ght.all.luna16.k1.S5-S1}{+1,00}{+1.00} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S1.do}{1,00}{1.00} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S1.ci}{[$-$4,13; +6,02]}{[$-$4.13, +6.02]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S1.p}{$p=0{,}268$}{$p=0.268$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S1.tho}{$p=0{,}134$}{$p=0.134$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S1.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S4}{+1,75}{+1.75} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S4.do}{1,75}{1.75} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S4.ci}{[+0,49; +3,26]}{[+0.49, +3.26]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S4.p}{$p=0{,}117$}{$p=0.117$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S4.tho}{$p=0{,}039$}{$p=0.039$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S4.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S5-S4.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S4-S1}{$-$0,75}{$-$0.75} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S4-S1.do}{0,75}{0.75} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S4-S1.ci}{[$-$5,58; +3,92]}{[$-$5.58, +3.92]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S4-S1.p}{$p=0{,}978$}{$p=0.978$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S4-S1.tho}{$p=0{,}978$}{$p=0.978$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S4-S1.huong}{thấp hơn}{lower} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k1.S4-S1.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.all.S1.k3.bn}{66,68}{66.68} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.all.S1.k3.ci}{[61,01; 72,00]}{[61.01, 72.00]}
+\dinhso{gh.all.S1.k3.not}{60,52}{60.52}
+\dinhso{gh.all.S1.k3.sot}{17,8}{17.8}
+\dinhso{gh.all.S1.k3.sotn}{25,5}{25.5}
+\dinhso{gh.all.S1.k3.trung}{81,23}{81.23}
+\dinhso{gh.all.S4.k3.bn}{69,99}{69.99} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.all.S4.k3.ci}{[65,07; 74,48]}{[65.07, 74.48]}
+\dinhso{gh.all.S4.k3.not}{64,38}{64.38}
+\dinhso{gh.all.S4.k3.sot}{12,6}{12.6}
+\dinhso{gh.all.S4.k3.sotn}{19,4}{19.4}
+\dinhso{gh.all.S4.k3.trung}{80,09}{80.09}
+\dinhso{gh.all.S5.k3.bn}{74,10}{74.10} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.all.S5.k3.ci}{[69,15; 78,46]}{[69.15, 78.46]}
+\dinhso{gh.all.S5.k3.not}{68,36}{68.36}
+\dinhso{gh.all.S5.k3.sot}{12,6}{12.6}
+\dinhso{gh.all.S5.k3.sotn}{19,4}{19.4}
+\dinhso{gh.all.S5.k3.trung}{84,73}{84.73}
+\dinhso{ght.all.luna16.k3.S5-S1}{+7,42}{+7.42} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S1.do}{7,42}{7.42} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S1.ci}{[+4,15; +11,04]}{[+4.15, +11.04]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S1.p}{$p<0{,}001$}{$p<0.001$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S1.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S1.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S4}{+4,11}{+4.11} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S4.do}{4,11}{4.11} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S4.ci}{[+2,24; +6,20]}{[+2.24, +6.20]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S4.p}{$p<0{,}001$}{$p<0.001$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S4.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S4.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S5-S4.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S4-S1}{+3,31}{+3.31} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S4-S1.do}{3,31}{3.31} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S4-S1.ci}{[+0,73; +6,38]}{[+0.73, +6.38]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S4-S1.p}{$p=0{,}062$}{$p=0.062$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S4-S1.tho}{$p=0{,}062$}{$p=0.062$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S4-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k3.S4-S1.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.all.S1.k5.bn}{71,38}{71.38} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.all.S1.k5.ci}{[66,20; 75,98]}{[66.20, 75.98]}
+\dinhso{gh.all.S1.k5.not}{68,65}{68.65}
+\dinhso{gh.all.S1.k5.sot}{11,1}{11.1}
+\dinhso{gh.all.S1.k5.sotn}{13,9}{13.9}
+\dinhso{gh.all.S1.k5.trung}{80,26}{80.26}
+\dinhso{gh.all.S4.k5.bn}{73,00}{73.00} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.all.S4.k5.ci}{[68,43; 77,04]}{[68.43, 77.04]}
+\dinhso{gh.all.S4.k5.not}{69,89}{69.89}
+\dinhso{gh.all.S4.k5.sot}{8,1}{8.1}
+\dinhso{gh.all.S4.k5.sotn}{11,5}{11.5}
+\dinhso{gh.all.S4.k5.trung}{79,33}{79.33}
+\dinhso{gh.all.S5.k5.bn}{77,54}{77.54} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.all.S5.k5.ci}{[73,13; 81,22]}{[73.13, 81.22]}
+\dinhso{gh.all.S5.k5.not}{74,58}{74.58}
+\dinhso{gh.all.S5.k5.sot}{8,1}{8.1}
+\dinhso{gh.all.S5.k5.sotn}{11,5}{11.5}
+\dinhso{gh.all.S5.k5.trung}{84,33}{84.33}
+\dinhso{ght.all.luna16.k5.S5-S1}{+6,16}{+6.16} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S1.do}{6,16}{6.16} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S1.ci}{[+2,41; +10,15]}{[+2.41, +10.15]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S1.p}{$p=0{,}005$}{$p=0.005$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S1.tho}{$p=0{,}002$}{$p=0.002$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S1.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S4}{+4,53}{+4.53} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S4.do}{4,53}{4.53} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S4.ci}{[+2,59; +6,72]}{[+2.59, +6.72]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S4.p}{$p<0{,}001$}{$p<0.001$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S4.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S4.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S5-S4.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S4-S1}{+1,62}{+1.62} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S4-S1.do}{1,62}{1.62} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S4-S1.ci}{[$-$1,46; +5,00]}{[$-$1.46, +5.00]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S4-S1.p}{$p=0{,}867$}{$p=0.867$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S4-S1.tho}{$p=0{,}867$}{$p=0.867$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S4-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k5.S4-S1.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.all.S1.k10.bn}{72,02}{72.02} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.all.S1.k10.ci}{[66,89; 76,59]}{[66.89, 76.59]}
+\dinhso{gh.all.S1.k10.not}{70,84}{70.84}
+\dinhso{gh.all.S1.k10.sot}{10,2}{10.2}
+\dinhso{gh.all.S1.k10.sotn}{10,9}{10.9}
+\dinhso{gh.all.S1.k10.trung}{80,16}{80.16}
+\dinhso{gh.all.S4.k10.bn}{74,47}{74.47} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.all.S4.k10.ci}{[70,14; 78,27]}{[70.14, 78.27]}
+\dinhso{gh.all.S4.k10.not}{73,34}{73.34}
+\dinhso{gh.all.S4.k10.sot}{6,3}{6.3}
+\dinhso{gh.all.S4.k10.sotn}{7,3}{7.3}
+\dinhso{gh.all.S4.k10.trung}{79,40}{79.40}
+\dinhso{gh.all.S5.k10.bn}{79,02}{79.02} % internal_e2e/luna16/ghep.csv
+\dinhso{gh.all.S5.k10.ci}{[74,87; 82,45]}{[74.87, 82.45]}
+\dinhso{gh.all.S5.k10.not}{78,03}{78.03}
+\dinhso{gh.all.S5.k10.sot}{6,3}{6.3}
+\dinhso{gh.all.S5.k10.sotn}{7,3}{7.3}
+\dinhso{gh.all.S5.k10.trung}{84,38}{84.38}
+\dinhso{ght.all.luna16.k10.S5-S1}{+7,00}{+7.00} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S1.do}{7,00}{7.00} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S1.ci}{[+3,28; +11,03]}{[+3.28, +11.03]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S1.p}{$p<0{,}001$}{$p<0.001$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S1.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S1.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S4}{+4,55}{+4.55} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S4.do}{4,55}{4.55} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S4.ci}{[+2,61; +6,73]}{[+2.61, +6.73]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S4.p}{$p<0{,}001$}{$p<0.001$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S4.tho}{$p<0{,}001$}{$p<0.001$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S4.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S5-S4.yn}{có ý nghĩa thống kê}{statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S4-S1}{+2,45}{+2.45} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S4-S1.do}{2,45}{2.45} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S4-S1.ci}{[$-$0,64; +5,85]}{[$-$0.64, +5.85]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S4-S1.p}{$p=0{,}460$}{$p=0.460$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S4-S1.tho}{$p=0{,}460$}{$p=0.460$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S4-S1.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.luna16.k10.S4-S1.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.4.S1-LIDC.k1.bn}{56,73}{56.73} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.4.S1-LIDC.k1.ci}{[46,97; 66,13]}{[46.97, 66.13]}
+\dinhso{gh.4.S1-LIDC.k1.not}{48,01}{48.01}
+\dinhso{gh.4.S1-LIDC.k1.sot}{31,0}{31.0}
+\dinhso{gh.4.S1-LIDC.k1.sotn}{42,0}{42.0}
+\dinhso{gh.4.S1-LIDC.k1.trung}{82,55}{82.55}
+\dinhso{gh.4.S5-LIDC.k1.bn}{58,49}{58.49} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.4.S5-LIDC.k1.ci}{[48,83; 67,65]}{[48.83, 67.65]}
+\dinhso{gh.4.S5-LIDC.k1.not}{49,36}{49.36}
+\dinhso{gh.4.S5-LIDC.k1.sot}{31,0}{31.0}
+\dinhso{gh.4.S5-LIDC.k1.sotn}{42,0}{42.0}
+\dinhso{gh.4.S5-LIDC.k1.trung}{84,94}{84.94}
+\dinhso{ght.4.lidc.k1.S5-LIDC-S1-LIDC}{+1,75}{+1.75} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k1.S5-LIDC-S1-LIDC.do}{1,75}{1.75} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k1.S5-LIDC-S1-LIDC.ci}{[$-$1,00; +5,19]}{[$-$1.00, +5.19]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k1.S5-LIDC-S1-LIDC.p}{$p=0{,}207$}{$p=0.207$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k1.S5-LIDC-S1-LIDC.tho}{$p=0{,}207$}{$p=0.207$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k1.S5-LIDC-S1-LIDC.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k1.S5-LIDC-S1-LIDC.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.4.S1-LIDC.k3.bn}{69,84}{69.84} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.4.S1-LIDC.k3.ci}{[61,75; 77,16]}{[61.75, 77.16]}
+\dinhso{gh.4.S1-LIDC.k3.not}{66,19}{66.19}
+\dinhso{gh.4.S1-LIDC.k3.sot}{15,1}{15.1}
+\dinhso{gh.4.S1-LIDC.k3.sotn}{19,8}{19.8}
+\dinhso{gh.4.S1-LIDC.k3.trung}{82,10}{82.10}
+\dinhso{gh.4.S5-LIDC.k3.bn}{71,99}{71.99} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.4.S5-LIDC.k3.ci}{[64,27; 78,85]}{[64.27, 78.85]}
+\dinhso{gh.4.S5-LIDC.k3.not}{68,28}{68.28}
+\dinhso{gh.4.S5-LIDC.k3.sot}{15,1}{15.1}
+\dinhso{gh.4.S5-LIDC.k3.sotn}{19,8}{19.8}
+\dinhso{gh.4.S5-LIDC.k3.trung}{84,79}{84.79}
+\dinhso{ght.4.lidc.k3.S5-LIDC-S1-LIDC}{+2,15}{+2.15} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k3.S5-LIDC-S1-LIDC.do}{2,15}{2.15} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k3.S5-LIDC-S1-LIDC.ci}{[$-$0,67; +5,59]}{[$-$0.67, +5.59]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k3.S5-LIDC-S1-LIDC.p}{$p=0{,}757$}{$p=0.757$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k3.S5-LIDC-S1-LIDC.tho}{$p=0{,}757$}{$p=0.757$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k3.S5-LIDC-S1-LIDC.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k3.S5-LIDC-S1-LIDC.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.4.S1-LIDC.k5.bn}{71,73}{71.73} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.4.S1-LIDC.k5.ci}{[63,76; 78,83]}{[63.76, 78.83]}
+\dinhso{gh.4.S1-LIDC.k5.not}{71,15}{71.15}
+\dinhso{gh.4.S1-LIDC.k5.sot}{12,4}{12.4}
+\dinhso{gh.4.S1-LIDC.k5.sotn}{12,3}{12.3}
+\dinhso{gh.4.S1-LIDC.k5.trung}{81,61}{81.61}
+\dinhso{gh.4.S5-LIDC.k5.bn}{73,99}{73.99} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.4.S5-LIDC.k5.ci}{[66,33; 80,64]}{[66.33, 80.64]}
+\dinhso{gh.4.S5-LIDC.k5.not}{73,67}{73.67}
+\dinhso{gh.4.S5-LIDC.k5.sot}{12,4}{12.4}
+\dinhso{gh.4.S5-LIDC.k5.sotn}{12,3}{12.3}
+\dinhso{gh.4.S5-LIDC.k5.trung}{84,40}{84.40}
+\dinhso{ght.4.lidc.k5.S5-LIDC-S1-LIDC}{+2,25}{+2.25} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k5.S5-LIDC-S1-LIDC.do}{2,25}{2.25} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k5.S5-LIDC-S1-LIDC.ci}{[$-$0,61; +5,67]}{[$-$0.61, +5.67]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k5.S5-LIDC-S1-LIDC.p}{$p=0{,}927$}{$p=0.927$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k5.S5-LIDC-S1-LIDC.tho}{$p=0{,}927$}{$p=0.927$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k5.S5-LIDC-S1-LIDC.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k5.S5-LIDC-S1-LIDC.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.4.S1-LIDC.k10.bn}{72,00}{72.00} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.4.S1-LIDC.k10.ci}{[64,00; 79,08]}{[64.00, 79.08]}
+\dinhso{gh.4.S1-LIDC.k10.not}{72,28}{72.28}
+\dinhso{gh.4.S1-LIDC.k10.sot}{12,1}{12.1}
+\dinhso{gh.4.S1-LIDC.k10.sotn}{11,1}{11.1}
+\dinhso{gh.4.S1-LIDC.k10.trung}{81,66}{81.66}
+\dinhso{gh.4.S5-LIDC.k10.bn}{74,18}{74.18} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.4.S5-LIDC.k10.ci}{[66,58; 80,83]}{[66.58, 80.83]}
+\dinhso{gh.4.S5-LIDC.k10.not}{74,49}{74.49}
+\dinhso{gh.4.S5-LIDC.k10.sot}{12,1}{12.1}
+\dinhso{gh.4.S5-LIDC.k10.sotn}{11,1}{11.1}
+\dinhso{gh.4.S5-LIDC.k10.trung}{84,35}{84.35}
+\dinhso{ght.4.lidc.k10.S5-LIDC-S1-LIDC}{+2,18}{+2.18} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k10.S5-LIDC-S1-LIDC.do}{2,18}{2.18} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k10.S5-LIDC-S1-LIDC.ci}{[$-$0,69; +5,61]}{[$-$0.69, +5.61]} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k10.S5-LIDC-S1-LIDC.p}{$p=0{,}757$}{$p=0.757$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k10.S5-LIDC-S1-LIDC.tho}{$p=0{,}757$}{$p=0.757$} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k10.S5-LIDC-S1-LIDC.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.4.lidc.k10.S5-LIDC-S1-LIDC.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.all.S1-LIDC.k1.bn}{37,84}{37.84} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.all.S1-LIDC.k1.ci}{[30,55; 45,34]}{[30.55, 45.34]}
+\dinhso{gh.all.S1-LIDC.k1.not}{23,83}{23.83}
+\dinhso{gh.all.S1-LIDC.k1.sot}{52,9}{52.9}
+\dinhso{gh.all.S1-LIDC.k1.sotn}{70,4}{70.4}
+\dinhso{gh.all.S1-LIDC.k1.trung}{80,94}{80.94}
+\dinhso{gh.all.S5-LIDC.k1.bn}{38,96}{38.96} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.all.S5-LIDC.k1.ci}{[31,56; 46,42]}{[31.56, 46.42]}
+\dinhso{gh.all.S5-LIDC.k1.not}{24,45}{24.45}
+\dinhso{gh.all.S5-LIDC.k1.sot}{52,9}{52.9}
+\dinhso{gh.all.S5-LIDC.k1.sotn}{70,4}{70.4}
+\dinhso{gh.all.S5-LIDC.k1.trung}{83,13}{83.13}
+\dinhso{ght.all.lidc.k1.S5-LIDC-S1-LIDC}{+1,13}{+1.13} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k1.S5-LIDC-S1-LIDC.do}{1,13}{1.13} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k1.S5-LIDC-S1-LIDC.ci}{[$-$0,64; +3,38]}{[$-$0.64, +3.38]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k1.S5-LIDC-S1-LIDC.p}{$p=0{,}262$}{$p=0.262$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k1.S5-LIDC-S1-LIDC.tho}{$p=0{,}262$}{$p=0.262$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k1.S5-LIDC-S1-LIDC.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k1.S5-LIDC-S1-LIDC.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.all.S1-LIDC.k3.bn}{47,51}{47.51} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.all.S1-LIDC.k3.ci}{[40,51; 54,39]}{[40.51, 54.39]}
+\dinhso{gh.all.S1-LIDC.k3.not}{38,30}{38.30}
+\dinhso{gh.all.S1-LIDC.k3.sot}{39,8}{39.8}
+\dinhso{gh.all.S1-LIDC.k3.sotn}{51,3}{51.3}
+\dinhso{gh.all.S1-LIDC.k3.trung}{79,02}{79.02}
+\dinhso{gh.all.S5-LIDC.k3.bn}{48,98}{48.98} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.all.S5-LIDC.k3.ci}{[42,06; 55,80]}{[42.06, 55.80]}
+\dinhso{gh.all.S5-LIDC.k3.not}{39,40}{39.40}
+\dinhso{gh.all.S5-LIDC.k3.sot}{39,8}{39.8}
+\dinhso{gh.all.S5-LIDC.k3.sotn}{51,3}{51.3}
+\dinhso{gh.all.S5-LIDC.k3.trung}{81,31}{81.31}
+\dinhso{ght.all.lidc.k3.S5-LIDC-S1-LIDC}{+1,48}{+1.48} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k3.S5-LIDC-S1-LIDC.do}{1,48}{1.48} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k3.S5-LIDC-S1-LIDC.ci}{[$-$0,37; +3,75]}{[$-$0.37, +3.75]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k3.S5-LIDC-S1-LIDC.p}{$p=0{,}881$}{$p=0.881$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k3.S5-LIDC-S1-LIDC.tho}{$p=0{,}881$}{$p=0.881$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k3.S5-LIDC-S1-LIDC.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k3.S5-LIDC-S1-LIDC.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.all.S1-LIDC.k5.bn}{50,14}{50.14} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.all.S1-LIDC.k5.ci}{[43,25; 56,91]}{[43.25, 56.91]}
+\dinhso{gh.all.S1-LIDC.k5.not}{43,41}{43.41}
+\dinhso{gh.all.S1-LIDC.k5.sot}{36,3}{36.3}
+\dinhso{gh.all.S1-LIDC.k5.sotn}{44,3}{44.3}
+\dinhso{gh.all.S1-LIDC.k5.trung}{78,81}{78.81}
+\dinhso{gh.all.S5-LIDC.k5.bn}{51,64}{51.64} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.all.S5-LIDC.k5.ci}{[44,63; 58,45]}{[44.63, 58.45]}
+\dinhso{gh.all.S5-LIDC.k5.not}{44,48}{44.48}
+\dinhso{gh.all.S5-LIDC.k5.sot}{36,3}{36.3}
+\dinhso{gh.all.S5-LIDC.k5.sotn}{44,3}{44.3}
+\dinhso{gh.all.S5-LIDC.k5.trung}{80,69}{80.69}
+\dinhso{ght.all.lidc.k5.S5-LIDC-S1-LIDC}{+1,50}{+1.50} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k5.S5-LIDC-S1-LIDC.do}{1,50}{1.50} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k5.S5-LIDC-S1-LIDC.ci}{[$-$0,38; +3,79]}{[$-$0.38, +3.79]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k5.S5-LIDC-S1-LIDC.p}{$p=0{,}998$}{$p=0.998$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k5.S5-LIDC-S1-LIDC.tho}{$p=0{,}998$}{$p=0.998$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k5.S5-LIDC-S1-LIDC.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k5.S5-LIDC-S1-LIDC.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{gh.all.S1-LIDC.k10.bn}{51,06}{51.06} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.all.S1-LIDC.k10.ci}{[44,21; 57,81]}{[44.21, 57.81]}
+\dinhso{gh.all.S1-LIDC.k10.not}{46,06}{46.06}
+\dinhso{gh.all.S1-LIDC.k10.sot}{34,9}{34.9}
+\dinhso{gh.all.S1-LIDC.k10.sotn}{40,4}{40.4}
+\dinhso{gh.all.S1-LIDC.k10.trung}{78,58}{78.58}
+\dinhso{gh.all.S5-LIDC.k10.bn}{52,54}{52.54} % internal_e2e/lidc/ghep.csv
+\dinhso{gh.all.S5-LIDC.k10.ci}{[45,61; 59,31]}{[45.61, 59.31]}
+\dinhso{gh.all.S5-LIDC.k10.not}{47,06}{47.06}
+\dinhso{gh.all.S5-LIDC.k10.sot}{34,9}{34.9}
+\dinhso{gh.all.S5-LIDC.k10.sotn}{40,4}{40.4}
+\dinhso{gh.all.S5-LIDC.k10.trung}{80,34}{80.34}
+\dinhso{ght.all.lidc.k10.S5-LIDC-S1-LIDC}{+1,47}{+1.47} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k10.S5-LIDC-S1-LIDC.do}{1,47}{1.47} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k10.S5-LIDC-S1-LIDC.ci}{[$-$0,41; +3,77]}{[$-$0.41, +3.77]} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k10.S5-LIDC-S1-LIDC.p}{$p=0{,}854$}{$p=0.854$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k10.S5-LIDC-S1-LIDC.tho}{$p=0{,}854$}{$p=0.854$} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k10.S5-LIDC-S1-LIDC.huong}{cao hơn}{higher} % Holm trong từng tập và giao thức
+\dinhso{ght.all.lidc.k10.S5-LIDC-S1-LIDC.yn}{không có ý nghĩa thống kê}{not statistically significant} % Holm trong từng tập và giao thức
+\dinhso{ep.SE}{10,8}{10.8} % trung vị cột seconds, train_log.csv
+\dinhso{ts.SE}{6,43}{6.43}
+\dinhso{ep.A0}{50,1}{50.1} % trung vị cột seconds, train_log.csv
+\dinhso{ts.A0}{6,65}{6.65}
+\dinhso{ep.A3-SE}{14,1}{14.1} % trung vị cột seconds, train_log.csv
+\dinhso{ts.A3-SE}{6,43}{6.43}
+\dinhso{ep.A3}{16,7}{16.7} % trung vị cột seconds, train_log.csv
+\dinhso{ts.A3}{6,64}{6.64}
+\dinhso{ep.D0}{31,8}{31.8}
+\dinhso{ep.D1}{40,1}{40.1}
+\dinhso{ep.D2}{81,7}{81.7}
+\dinhso{ep.D3}{82,5}{82.5}
+\dinhso{ep.D4}{41,0}{41.0}
+\dinhso{ep.nhanh}{3,0}{3.0}

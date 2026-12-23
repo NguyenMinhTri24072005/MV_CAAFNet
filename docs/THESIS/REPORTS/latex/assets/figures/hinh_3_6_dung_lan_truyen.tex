@@ -1,0 +1,18 @@
+% Quy tắc dừng lan truyền: bốn lát liên tiếp
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=5pt]},
+  giu/.style={draw=blue!60!black,fill=blue!25}, bo/.style={draw=orange!85!black,fill=orange!25}]
+\foreach \i/\t in {0/$z_0$,1/$z_0+1$,2/$z_0+2$,3/$z_0+3$} { \draw (3.5*\i,0) rectangle +(2.7,2.7); \node at (3.5*\i+1.35,3.0) {\t}; }
+\draw[giu] (1.35,1.35) ellipse (0.62 and 0.55); \fill (1.35,1.35) circle (1.4pt);
+\draw[giu] (4.9,1.38) ellipse (0.5 and 0.44); \draw[bo] (5.85,2.2) circle (0.2);
+\draw[dashed,gray] (4.85,1.35) ellipse (0.62 and 0.55);
+\draw[giu] (8.42,1.4) ellipse (0.28 and 0.25); \draw[bo] (9.3,2.15) circle (0.24); \draw[dashed,gray] (8.4,1.38) ellipse (0.5 and 0.44);
+\draw[bo] (12.75,2.1) circle (0.27); \draw[dashed,gray] (11.92,1.4) ellipse (0.28 and 0.25);
+\node[align=center] at (1.35,-0.5) {chọn thành phần\\ chứa điểm bấm};
+\node[align=center] at (4.85,-0.5) {giữ: chồng lấp,\\ trọng tâm lệch ít};
+\node[align=center] at (8.35,-0.5) {giữ};
+\node[align=center] at (11.85,-0.5) {dừng: không còn\\ thành phần hợp lệ};
+\foreach \i in {0,1,2} \draw[->] (3.5*\i+2.8,1.35)--(3.5*\i+3.4,1.35);
+\draw[giu] (0.4,-1.6) rectangle +(0.35,0.25); \node[anchor=west] at (0.8,-1.48) {phần được giữ};
+\draw[bo] (4.2,-1.6) rectangle +(0.35,0.25); \node[anchor=west] at (4.6,-1.48) {phần bị loại (mạch máu)};
+\draw[dashed,gray] (9.0,-1.48)--(9.5,-1.48); \node[anchor=west] at (9.6,-1.48) {mặt nạ của lát trước};
+\end{tikzpicture}

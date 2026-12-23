@@ -1,0 +1,138 @@
+{
+  "created": "2026-12-23T20:18:26",
+  "may": "CPU Intel Core i3-1005G1, 4 luồng",
+  "cpu": "Intel64 Family 6 Model 126 Stepping 5, GenuineIntel",
+  "platform": "Windows-11-10.0.26100-SP0",
+  "onnxruntime": "1.32.0",
+  "threads": 4,
+  "segment": [
+    {
+      "ma": "SE",
+      "bundle": "caafseg-luna16-baseline_resunetpp/1.0.0",
+      "input": [
+        1,
+        1,
+        64,
+        64
+      ],
+      "rounds": 8,
+      "block": 10,
+      "ms_median": 31.61,
+      "ms_min": 30.82,
+      "ms_max": 52.1
+    },
+    {
+      "ma": "A0",
+      "bundle": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos/1.0.0",
+      "input": [
+        1,
+        1,
+        64,
+        64
+      ],
+      "rounds": 8,
+      "block": 10,
+      "ms_median": 118.21,
+      "ms_min": 115.75,
+      "ms_max": 153.72
+    },
+    {
+      "ma": "A3",
+      "bundle": "caafseg-luna16-a3_gauss_prior/2.0.0",
+      "input": [
+        1,
+        4,
+        64,
+        64
+      ],
+      "rounds": 8,
+      "block": 10,
+      "ms_median": 80.81,
+      "ms_min": 79.92,
+      "ms_max": 89.0
+    }
+  ],
+  "detect": [
+    {
+      "ma": "D0",
+      "bundle": "caafdet-luna16-scpm_baseline/1.0.0",
+      "input": [
+        1,
+        1,
+        96,
+        96,
+        96
+      ],
+      "reps": 7,
+      "ms_median": 1723.99,
+      "ms_min": 1628.28,
+      "ms_max": 2038.06
+    },
+    {
+      "ma": "D1",
+      "bundle": "caafdet-luna16-scpm_se_coord_refocal/2.0.0",
+      "input": [
+        1,
+        4,
+        96,
+        96,
+        96
+      ],
+      "reps": 7,
+      "ms_median": 1902.16,
+      "ms_min": 1833.63,
+      "ms_max": 2502.77
+    },
+    {
+      "ma": "D2",
+      "bundle": "caafdet-luna16-scpm_full_sioupp/2.0.0",
+      "input": [
+        1,
+        4,
+        96,
+        96,
+        96
+      ],
+      "reps": 7,
+      "ms_median": 4310.05,
+      "ms_min": 4221.88,
+      "ms_max": 5352.07
+    },
+    {
+      "ma": "D3",
+      "bundle": "caafdet-luna16-scpm_full_aug3d_cos/2.0.0",
+      "input": [
+        1,
+        4,
+        96,
+        96,
+        96
+      ],
+      "reps": 7,
+      "ms_median": 4278.57,
+      "ms_min": 4246.38,
+      "ms_max": 6469.34
+    },
+    {
+      "ma": "D4",
+      "bundle": "caafdet-luna16-scpm_official/2.0.0",
+      "input": [
+        1,
+        4,
+        96,
+        96,
+        96
+      ],
+      "reps": 7,
+      "ms_median": 2526.75,
+      "ms_min": 2411.49,
+      "ms_max": 3041.45
+    }
+  ],
+  "ratio_median_per_round": {
+    "A0/A3": 1.469,
+    "A3/SE": 2.566,
+    "D3/D0": 2.54,
+    "D3/D4": 1.739
+  }
+}

@@ -1,0 +1,24 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Dice theo nốt (\%) của các cấu hình RGSN-CAAFNet-2.5D trên LUNA16}\label{tab:bac-thang}
+\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabularx}{\linewidth}{@{}lLcccccc@{}}
+\toprule
+& & \multicolumn{2}{c}{\textbf{Kiểm định, toàn tập}} & \multicolumn{2}{c}{\textbf{Kiểm thử, nốt 4/4}} & \multicolumn{2}{c}{\textbf{Kiểm thử, toàn tập}}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+\textbf{Mã} & \textbf{Khác biệt} & có $\hat{r}$ & chỉ bấm & có $\hat{r}$ & chỉ bấm & có $\hat{r}$ & chỉ bấm\\
+\midrule
+A1 & 2.5D ba lát, Fast-CAAF, khung cố định & -- & \textbf{85,51} & -- & 88,15 & -- & 86,62\\
+A2 & A1 + chuẩn hóa tỷ lệ & 86,20 & 85,11 & 88,92 & 87,78 & 87,33 & 86,28\\
+A3 & A2 + tiên nghiệm Gauss & 86,39 & 85,15 & 89,37 & 88,06 & \textbf{88,00} & 86,61\\
+A3-SE & A3, thay PAM và CAM bằng SE & 86,43 & 85,08 & \textbf{89,50} & \textbf{88,29} & 87,99 & \textbf{86,64}\\
+A4 & A3 + cổng không gian & 86,29 & 84,56 & 89,03 & 87,55 & 87,75 & 86,01\\
+A5 & A3 + nhãn mềm đa bác sĩ & \textbf{86,45} & 84,81 & 89,24 & 87,65 & 87,80 & 86,01\\
+\midrule
+A3 & Ba hạt giống ngẫu nhiên & 86,53 $\pm$ 0,12 & 85,00 $\pm$ 0,15 & 89,31 $\pm$ 0,05 & 87,72 $\pm$ 0,30 & 87,92 $\pm$ 0,08 & 86,12 $\pm$ 0,43\\
+\bottomrule
+\end{tabularx}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Tính trên lưới ảnh gốc, chỉ gồm các lát có nốt: 111 nốt kiểm định; 98 nốt 4/4 và 165 nốt toàn tập kiểm thử. Cấu hình được chọn theo tập kiểm định. Có $\hat{r}$: tâm và bán kính có nhiễu mô phỏng. Sáu dòng đầu dùng hạt giống 42. Thước đo này khác Dice 3D ở Bảng~\ref{tab:dung-lan-truyen}.\end{minipage}
+\end{table}

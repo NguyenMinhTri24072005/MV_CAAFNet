@@ -1,0 +1,24 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Độ nhạy (\%) tại 1 / 2 / 8 FP/ca: các bảng loại trừ của SCPM-Net và cấu hình gần nhất của đề tài}\label{tab:b-doi-chieu}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llclc@{}}
+\toprule
+\multicolumn{3}{l}{\textbf{Bài báo}~\cite{luo2022scpm}} & \multicolumn{2}{l}{\textbf{Đề tài}}\\
+\cmidrule(lr){1-3}\cmidrule(lr){4-5}
+Bảng & Cấu hình & Độ nhạy & Mã & Độ nhạy\\
+\midrule
+Bảng 1 & Baseline + OHEM + Focal Loss & 89,3 / 90,2 / 91,5 & D0 & 89,1 / 91,6 / 94,5\\
+ & Baseline + OHEM + Re-Focal Loss & 91,2 / 92,4 / 92,5 & D1 & 89,5 / 92,4 / 95,8\\
+Bảng 2 & CPM-Net, không có SE và tọa độ & 86,8 / 89,4 / 90,4 & D0 & 89,1 / 91,6 / 94,5\\
+ & CPM-Net đầy đủ & 91,2 / 92,4 / 92,5 & D1 & 89,5 / 92,4 / 95,8\\
+Bảng 3 & CPM-Net + SIoU++ & 92,3 / 92,7 / 94,8 & D2 & 89,1 / 92,0 / 97,1\\
+ & CPM-Net + SIoU++ & 92,3 / 92,7 / 94,8 & D4 & 89,1 / 92,4 / 96,2\\
+Bảng 4 & SCPM-Net & 92,3 / 92,7 / 94,8 & D3 & 92,9 / 95,4 / 97,5\\
+ & SCPM-Net & 92,3 / 92,7 / 94,8 & D4 & 89,1 / 92,4 / 96,2\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Tính trên toàn tập kiểm thử LUNA16. Hai bên dùng cách chia dữ liệu khác nhau, nên bảng chỉ có giá trị tham khảo.\end{minipage}
+\end{table}

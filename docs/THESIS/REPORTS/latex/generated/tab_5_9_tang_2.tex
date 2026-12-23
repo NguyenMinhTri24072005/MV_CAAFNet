@@ -1,0 +1,21 @@
+% TỰ SINH bởi scripts/sinh_muc_5_5.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Tầng 2 trên LNDb, nốt 3/3 (44 nốt, 33 bệnh nhân): năm bộ phân đoạn với điểm bấm tại tâm nốt, không có bán kính}\label{tab:tang-2}
+\scriptsize\setlength{\tabcolsep}{1.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccccccc@{}}
+\toprule
+& \multicolumn{5}{c}{\textbf{Dice 3D (\%) theo độ lệch điểm bấm}} & $|\Delta\mathcal{V}|$ & $|\Delta d|$ & \textbf{Lát} & \textbf{Thất} & \textbf{$p$}\\
+\cmidrule(lr){2-6}
+\textbf{Bộ phân đoạn} & 0 px & KTC 95\% & 0 px, nốt & 3 px & 6 px & (\%) & (mm) & \textbf{thừa} & \textbf{bại} & \textbf{Holm}\\
+\midrule
+CAAF (BCBIC) & 71,19 & [63,7; 77,7] & 69,95 & 73,30 & 72,40 & 30,6 & 0,95 & 0,34 & 5,6 & $0{,}004$\\
+PA (BCBIC) & 72,45 & [66,9; 77,5] & 71,14 & 72,14 & 71,35 & 31,8 & 0,96 & 0,40 & 1,0 & $<0{,}001$\\
+CAAF v1.0.0 & 75,86 & [69,0; 81,3] & 75,20 & 76,87 & 75,41 & 257,4 & 1,22 & 3,79 & 0,0 & $0{,}747$\\
+RGSN (LUNA16) & 79,49 & [75,7; 82,9] & 79,77 & \textbf{79,93} & 80,04 & 20,0 & 0,71 & 2,19 & 0,0 & --\\
+RGSN (LIDC) & \textbf{80,31} & [77,6; 82,8] & \textbf{80,16} & 79,92 & \textbf{80,17} & \textbf{14,0} & \textbf{0,67} & 3,14 & 0,0 & $0{,}747$\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize Trung bình theo bệnh nhân, riêng cột ``0 px, nốt'' tính theo nốt. $|\Delta\mathcal{V}|$: sai số thể tích tuyệt đối tương đối; $|\Delta d|$: sai số đường kính 2D tuyệt đối; hai cột này bỏ qua nốt thất bại. Thất bại (\%): mặt nạ rỗng. Năm cột cuối tính ở độ lệch 0~px; $p$~Holm: so Dice 3D với RGSN (LUNA16). Chữ đậm: giá trị tốt nhất.\end{minipage}
+\end{table}

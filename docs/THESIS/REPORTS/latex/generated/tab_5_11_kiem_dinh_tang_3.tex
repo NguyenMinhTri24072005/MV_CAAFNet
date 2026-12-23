@@ -1,0 +1,22 @@
+% TỰ SINH bởi scripts/sinh_muc_5_5.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Tầng 3 trên LNDb, Assisted Top-5: chênh lệch Dice 3D ở ba nhóm nốt}\label{tab:kiem-dinh-tang-3}
+\scriptsize\setlength{\tabcolsep}{1.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Nốt 3/3} (33 BN)} & \multicolumn{3}{c}{\textbf{Từ 2 bác sĩ} (109 BN)} & \multicolumn{3}{c}{\textbf{Toàn tập} (164 BN)}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+\textbf{Phép so} & $\Delta$ & KTC 95\% & $p$ Holm & $\Delta$ & KTC 95\% & $p$ Holm & $\Delta$ & KTC 95\% & $p$ Holm\\
+\midrule
+S5--S1 & +5,89 & [+0,2; +12,5] & $0{,}824$ & \textbf{+8,38} & [+4,7; +12,3] & $<0{,}001$ & \textbf{+8,20} & [+5,3; +11,3] & $<0{,}001$\\
+S5--S4 & +1,52 & [$-$1,0; +4,1] & $0{,}955$ & +2,56 & [+1,1; +4,1] & $0{,}061$ & \textbf{+2,88} & [+1,6; +4,3] & $0{,}003$\\
+S5--S2 & \textbf{+5,47} & [+2,5; +8,9] & $0{,}008$ & \textbf{+6,07} & [+4,0; +8,4] & $<0{,}001$ & \textbf{+6,26} & [+4,4; +8,4] & $<0{,}001$\\
+S5--S3 & \textbf{+5,61} & [+3,3; +8,1] & $<0{,}001$ & \textbf{+6,43} & [+4,3; +8,9] & $<0{,}001$ & \textbf{+7,04} & [+5,1; +9,2] & $<0{,}001$\\
+S5--S7 & +1,01 & [$-$0,2; +3,3] & $0{,}955$ & +3,33 & [+0,2; +6,6] & $0{,}106$ & \textbf{+3,46} & [+1,1; +5,8] & $0{,}018$\\
+S4--S1 & +4,37 & [$-$0,1; +9,7] & $0{,}665$ & \textbf{+5,82} & [+2,4; +9,3] & $0{,}016$ & \textbf{+5,32} & [+2,7; +8,0] & $0{,}002$\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize $\Delta$ tính theo bệnh nhân, đơn vị điểm phần trăm, dương là hệ thống viết trước tốt hơn; chữ đậm khi $p$~Holm $<0{,}05$. Kiểm định Wilcoxon, hiệu chỉnh Holm trên tám phép so khai báo trước trong từng nhóm nốt. S5 và S1 khác nhau ở cả hai giai đoạn; S5 và S7, S4 và S1 chỉ khác bộ phát hiện; các cặp còn lại chỉ khác phần phân đoạn. Các giao thức khác nằm ở Bảng~\ref{tab:b-kiem-dinh}.\end{minipage}
+\end{table}

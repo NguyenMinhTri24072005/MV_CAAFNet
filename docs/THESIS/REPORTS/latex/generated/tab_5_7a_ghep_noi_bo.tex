@@ -1,0 +1,26 @@
+% TỰ SINH bởi scripts/sinh_noi_bo.py. Không sửa tay.
+\begin{table}[!htbp]
+\centering
+\caption{Hệ thống ghép nối trên nốt 4/4 của tập kiểm thử nội bộ: tỷ lệ bỏ sót và Dice 3D (\%)}\label{tab:ghep-noi-bo}
+\scriptsize\setlength{\tabcolsep}{1pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llcccccccccccc@{}}
+\toprule
+& & \multicolumn{3}{c}{\textbf{Auto Top-1}} & \multicolumn{3}{c}{\textbf{Assisted Top-3}} & \multicolumn{3}{c}{\textbf{Assisted Top-5}} & \multicolumn{3}{c}{\textbf{Assisted Top-10}}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}\cmidrule(lr){12-14}
+\textbf{Mã} & \textbf{Hệ thống} & sót & BN & nốt & sót & BN & nốt & sót & BN & nốt & sót & BN & nốt\\
+\midrule
+\multicolumn{14}{@{}l}{\textit{LUNA16: 98 nốt, 72 bệnh nhân}}\\
+\addlinespace[1pt]
+S1 & D0 + v1.0.0 & \textbf{29,6} & \textbf{57,79} & 49,32 & 13,2 & 71,01 & 69,18 & 9,4 & 74,07 & 74,92 & 9,0 & 74,29 & 75,57\\
+S4 & D3 + v1.0.0 & 33,1 & 56,00 & 48,69 & \textbf{8,9} & 73,81 & 72,12 & \textbf{6,2} & 75,80 & 75,95 & \textbf{4,9} & 76,91 & 77,58\\
+S5 & D3 + RGSN & 33,1 & 57,73 & \textbf{50,24} & \textbf{8,9} & \textbf{78,26} & \textbf{76,55} & \textbf{6,2} & \textbf{80,27} & \textbf{80,62} & \textbf{4,9} & \textbf{81,34} & \textbf{82,19}\\
+\addlinespace[3pt]
+\multicolumn{14}{@{}l}{\textit{LIDC-IDRI, D0 huấn luyện trên LIDC-IDRI: 81 nốt, 58 bệnh nhân}}\\
+\addlinespace[1pt]
+S1 & D0 + v1.0.0 & \textbf{31,0} & 56,73 & 48,01 & \textbf{15,1} & 69,84 & 66,19 & \textbf{12,4} & 71,73 & 71,15 & \textbf{12,1} & 72,00 & 72,28\\
+S5 & D0 + RGSN & \textbf{31,0} & \textbf{58,49} & \textbf{49,36} & \textbf{15,1} & \textbf{71,99} & \textbf{68,28} & \textbf{12,4} & \textbf{73,99} & \textbf{73,67} & \textbf{12,1} & \textbf{74,18} & \textbf{74,49}\\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\footnotesize v1.0.0 là CAAF-ResUNet 2D. Trên LIDC-IDRI, RGSN được huấn luyện bằng LIDC-IDRI; lời văn gọi hai hệ thống này là S1-LIDC và S5-LIDC. Nốt bị bỏ sót có Dice bằng 0. BN: Dice 3D trung bình theo bệnh nhân; nốt: trung bình theo nốt; tỷ lệ bỏ sót tính theo bệnh nhân. Chữ đậm: giá trị tốt nhất trong tập.\end{minipage}
+\end{table}

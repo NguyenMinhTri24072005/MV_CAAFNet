@@ -1,0 +1,58 @@
+% !TEX root = ../main.tex
+\chapter{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}\label{ch:ket-luan}
+
+\section{Kết quả đạt được}\label{sec:dat-duoc}
+
+Đề tài đã xây dựng một hệ thống hai giai đoạn phát hiện và phân đoạn nốt phổi trên ảnh CT ngực. Bán kính ước lượng ở giai đoạn phát hiện dẫn hướng cho giai đoạn phân đoạn. Bảng~\ref{tab:doi-chieu-muc-tieu} đối chiếu kết quả với năm mục tiêu đặt ra ở Mục~\ref{sec:muc-tieu}.
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu kết quả với mục tiêu đề tài}\label{tab:doi-chieu-muc-tieu}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}P{3.5cm}LP{2.9cm}@{}}
+\toprule
+\textbf{Mục tiêu} & \textbf{Kết quả chính} & \textbf{Mức độ hoàn thành}\\
+\midrule
+\textbf{MT1.} Phục dựng CAAF-ResUNet & Mười một cấu hình trên LUNA16, tám trên LIDC-IDRI, bốn giao thức dữ liệu. CAAF + Hausdorff đạt \so{caaf.hd.bc.all}\% theo giao thức cắt dịch tâm (bài báo: \so{caaf.paper.hd}\%) & Hoàn thành; chưa tái hiện được thứ hạng các hàm mất mát của bài báo\\
+\addlinespace
+\textbf{MT2.} Phục dựng SCPM-Net và cải tiến bộ phát hiện & D4 đạt CPM \so{d.test.D424.luna}\% (bài báo: \so{scpm.cpm}\%). D3 đạt \so{d.t4.D3.cpm}\% trên nốt 4/4 và \so{d.test.D3.cpm}\% trên toàn tập LUNA16; hơn D0 có ý nghĩa thống kê trên LNDb & Hoàn thành\\
+\addlinespace
+\textbf{MT3.} RGSN-CAAFNet-2.5D & Dice theo nốt \so{rg.seed.4.guided}\% trên LUNA16 và \so{a3.4.lidc.guided.not}\% trên LIDC-IDRI (nốt 4/4). Suy luận trên CPU nhanh hơn \slNhanhCpu{} lần & Hoàn thành; hai giả thuyết A4 và A5 không được ủng hộ\\
+\addlinespace
+\textbf{MT4.} Đánh giá ngoại viện ba tầng & \so{loc.tong} ca chụp. S5 đạt Dice 3D \so{t3.lndb3.top5.S5.dice}\% trên nốt 3/3 của LNDb và \so{t3.nsclc.top5.S5.dice}\% trên NSCLC-Radiogenomics (Assisted Top\nobreakdash-5) & Hoàn thành; trên nốt 3/3, mức hơn S1 chưa đạt mức ý nghĩa\\
+\addlinespace
+\textbf{MT5.} Ứng dụng web & Bộ nhớ đỉnh \so{ram.v2.gb}~GB trên CPU (giới hạn 2,2~GB). Thay mô hình khi máy chủ đang chạy với \so{hs.yeucau} yêu cầu, không yêu cầu nào lỗi & Hoàn thành; chưa thử với bác sĩ\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Từ các thí nghiệm, đề tài rút ra bốn kết luận:
+
+\begin{enumerate}
+  \item \textbf{Bộ phát hiện D3 tổng quát hóa tốt hơn mô hình cơ sở.} Trên LNDb, CPM của D3 cao hơn D0 \so{t1.lndb.D3.dcpm.do} điểm ở toàn tập và \so{t1.ge2.D3.dcpm.do} điểm ở nhóm ca có từ hai bác sĩ đọc. Cả hai khác biệt đều có ý nghĩa thống kê. Phần cải thiện chủ yếu xuất hiện khi thêm tăng cường dữ liệu 3D và lịch học, không phải khi thêm khối kiến trúc.
+  \item \textbf{Dùng bán kính để dẫn hướng phân đoạn có lợi trong hệ thống ghép nối.} Trên nốt 4/4 của LUNA16, hệ thống đề xuất S5 cao hơn hệ thống cơ sở \so{ght.4.luna16.k5.S5-S1.do} điểm Dice 3D ở Assisted Top\nobreakdash-5, và khác biệt có ý nghĩa thống kê. Lợi ích này đến từ tổ hợp khung cắt chuẩn hóa, kênh tiên nghiệm và quy tắc dừng lan truyền, không phải từ riêng mạng nơ-ron.
+  \item \textbf{Ưu thế của hệ thống giữ được chiều trên dữ liệu ngoại viện.} Trên LNDb, S5 hơn S1 \so{t3.lndb.top5.S5-S1.do} điểm ở toàn tập và \so{t3.ge2.top5.S5-S1.do} điểm ở nhóm từ hai bác sĩ, đều có ý nghĩa thống kê. Trên \so{ln.a3.not} nốt 3/3 và trên khối u của NSCLC-Radiogenomics, độ chênh cùng chiều nhưng chưa đạt mức ý nghĩa.
+  \item \textbf{Giao thức dữ liệu và mức đồng thuận của nhãn chi phối con số Dice.} Cùng một cấu hình có thể chênh tới \so{caaf.giao.all.max} điểm khi đổi giao thức. Vì vậy, kết quả phân đoạn nốt phổi chỉ có ý nghĩa khi nêu kèm cách chia dữ liệu và cách chọn nốt.
+\end{enumerate}
+
+\section{Hạn chế}\label{sec:han-che-chinh}
+
+Mục~\ref{sec:han-che} đã phân tích chi tiết các hạn chế. Bốn điểm ảnh hưởng nhiều nhất đến phạm vi áp dụng của kết quả là:
+
+\begin{itemize}
+  \item nhóm nốt 3/3 của LNDb chỉ có \so{ln.a3.bn} bệnh nhân, chưa đủ để kết luận về khác biệt giữa S5 và S1 ở riêng nhóm này;
+  \item phần lớn cấu hình chỉ được huấn luyện một lần, và một số cải tiến được gộp chung nên chưa tách được đóng góp riêng;
+  \item đề tài chưa so sánh với mô hình phân đoạn 3D đầy đủ như nnU-Net trên cùng dữ liệu;
+  \item hệ thống khoanh thiếu phần rìa mờ của khối u lớn, và chưa được bác sĩ sử dụng thử.
+\end{itemize}
+
+\section{Hướng phát triển}\label{sec:huong-phat-trien}
+
+Từ các hạn chế trên, đề tài đề xuất bốn hướng tiếp theo:
+
+\begin{enumerate}
+  \item \textbf{So sánh với mô hình 3D.} Huấn luyện nnU-Net~3D trên cùng cách chia bệnh nhân, rồi thử một nhánh 3D nhẹ nhận bán kính dẫn hướng, để biết mô hình 2.5D còn cách phương pháp 3D bao xa.
+  \item \textbf{Tách đóng góp của từng yếu tố.} Huấn luyện D4 với tăng cường dữ liệu 3D, chạy kiểm chứng chéo 10 phần cho bộ phát hiện như bài báo gốc, và lặp lại các cấu hình chính với nhiều hạt giống.
+  \item \textbf{Cung cấp bán kính khi bác sĩ bấm chọn.} Cho phép bác sĩ kéo một vòng tròn quanh nốt thay vì chỉ bấm một điểm. Mô hình hiện tại đã nhận được bán kính, nên thay đổi này chỉ nằm ở giao diện.
+  \item \textbf{Mở rộng dữ liệu và thử nghiệm với người dùng.} Bổ sung khối u có rìa mờ vào tập huấn luyện, mở rộng tập ngoại viện có nhiều bác sĩ cùng đọc, và đo thời gian cùng độ chính xác khi bác sĩ dùng hệ thống so với khi đọc thông thường.
+\end{enumerate}
