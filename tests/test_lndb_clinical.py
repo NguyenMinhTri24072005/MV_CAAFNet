@@ -378,7 +378,7 @@ def suite(tmp_path, monkeypatch):
 
 def test_suite_three_tiers(suite):
     errs, rep = suite.run()
-    assert errs == [] and rep["missing"] == [] and rep["tier1"]["nsclc"] is None
+    assert errs == [] and rep["missing"] == [] and "nsclc" not in rep["tier1"]
     t1 = rep["tier1"]["lndb"]["rules"]
     assert rep["tier1"]["lndb"]["n_targets"] == 2 and rep["tier1"]["lndb"]["n_ignored"] == 3
     d0, d3 = (t1["project"]["detectors"][d] for d in ("D0", "D3"))

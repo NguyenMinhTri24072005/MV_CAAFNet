@@ -1,13 +1,16 @@
-"""Đánh giá ngoại viện 3 tầng trên NSCLC-Radiogenomics và LNDb (PLAN 20.2b, SPECS §20.7). Không cần torch.
+"""Đánh giá ngoại viện 3 tầng (PLAN 20.2b, SPECS §20.7, §20.7b). Không cần torch.
 
     PYTHONPATH=app/backend:. ORT_PROVIDER=cuda DET_MAX_BATCH=4 python -m src.rgsn.clinical_eval_suite \\
-        --stage detect segment report --nsclc-dir <NSCLC> --lndb-dir <thư mục của lndb_adapter> \\
+        --stage detect segment report --nsclc-dir <NSCLC> --rider-dir <dir> --radiomics-dir <dir> \\
         --model-store models --bench-store models_bench --cache-dir <Drive>/cache --out-dir reports/clinical
 
 Ba bước độc lập, chạy tiếp được sau khi ngắt:
 - `detect`: mỗi Detector quét mỗi ca **một lần** (`score ≥ 0,05`, ≤ 100 ứng viên); 5 Detector dùng chung bản tiền xử lý 1 mm;
 - `segment`: mọi cú click của Tầng 2 và mọi điểm khởi tạo của Tầng 3; mỗi cặp (mô hình, điểm, bán kính) chỉ chạy một lần;
 - `report`: chỉ đọc cache, tính lại toàn bộ bảng và kiểm định.
+
+Tập dữ liệu là các thư mục được truyền vào: `--nsclc-dir`, `--rider-dir` và `--radiomics-dir` (`src.rgsn.idc_external_adapter`), `--lndb-dir`
+(`src.rgsn.lndb_adapter`). Báo cáo chỉ gồm các tập có trong lượt chạy.
 
 Danh sách mô hình, hệ thống và phép so ở dưới được khóa trước khi chấm. Đọc CT, phát hiện, phân đoạn đều gọi đúng lõi của ứng dụng (`caafseg`).
 Ca có nhiều nốt đích: chấm từng nốt rồi lấy trung bình theo bệnh nhân trước khi tính trung bình toàn tập, KTC và kiểm định.
@@ -17,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import shutil
 import sys
 import time
 from collections import deque
@@ -49,14 +53,16 @@ SYSTEMS = {"S1": ("D0", "v1"), "S2": ("D3", "bcbic_caaf"), "S3": ("D3", "bcbic_p
            "S6": ("D3", "a3_lidc"), "S7": ("D4", "a3_luna16")}
 TIER2_PAIRS = (("a3_luna16", "v1"), ("a3_luna16", "bcbic_caaf"), ("a3_luna16", "bcbic_pa"), ("a3_lidc", "v1"), ("a3_lidc", "a3_luna16"))
 TIER3_PAIRS = (("S5", "S1"), ("S5", "S2"), ("S5", "S3"), ("S5", "S4"), ("S6", "S4"), ("S6", "S5"), ("S5", "S7"), ("S4", "S1"))
-PROTOCOLS = {"nsclc": ("auto_top1", "assisted_top3", "assisted_top5"),
+_TOP5 = ("auto_top1", "assisted_top3", "assisted_top5")
+PROTOCOLS = {"nsclc": _TOP5, "rider": _TOP5, "radiomics": _TOP5,
              "lndb": ("auto_top1", "assisted_top3", "assisted_top5", "assisted_top10")}
 JITTERS, REPEATS = (0, 3, 6), 3
 RULES = {"project": {"hit_min_mm": 3.0, "duplicates_as_fp": True}, "luna16": {"hit_min_mm": 0.0, "duplicates_as_fp": False}}
 BANDS = ((0.0, 6.0), (6.0, 10.0), (10.0, 20.0), (20.0, math.inf))
 BAND_LABEL = ("< 6 mm", "6 – < 10 mm", "10 – < 20 mm", "≥ 20 mm")
-VIEWS = {"nsclc": ("nsclc", 1), "lndb": ("lndb", 1), "lndb_multi": ("lndb", 2)}      # tên → (tập, số bác sĩ đọc tối thiểu)
-VIEW_LABEL = {"nsclc": "NSCLC-Radiogenomics", "lndb": "LNDb", "lndb_multi": "LNDb, chỉ ca có ≥ 2 bác sĩ đọc"}
+VIEWS = {"nsclc": ("nsclc", 1), "rider": ("rider", 1), "radiomics": ("radiomics", 1), "lndb": ("lndb", 1),
+         "lndb_multi": ("lndb", 2)}                    # tên → (tập, số bác sĩ đọc tối thiểu)
+VIEW_LABEL = {"nsclc": "NSCLC-Radiogenomics", "rider": "RIDER Lung CT", "radiomics": "NSCLC-Radiomics", "lndb": "LNDb", "lndb_multi": "LNDb, chỉ ca có ≥ 2 bác sĩ đọc"}
 SEG_METRICS = ("dice_3d", "iou_3d", "abs_rel_volume_err", "abs_diam_2d_err_mm", "failure", "fp_slices")
 DASH = "—"
 
@@ -88,6 +94,24 @@ def nsclc_sources(raw: Path) -> list[Source]:
 def lndb_sources(work: Path) -> list[Source]:
     findings, n_readers = L.read_labels(work / "csv")
     return [Source("lndb", L.case_name(i), partial(L.load_case, work, i, findings, n)) for i, n in sorted(n_readers.items())]
+
+
+def dataset_sources(dataset: str, root: Path) -> list[Source]:
+    from src.rgsn.idc_external_adapter import idc_sources
+
+    return {"nsclc": nsclc_sources, "lndb": lndb_sources}.get(dataset, partial(idc_sources, dataset))(root)
+
+
+def copy_cohorts(dirs: dict[str, str | None], out: Path) -> list[str]:
+    """Chép danh sách ca và phễu loại trừ của các tập IDC mới vào `<out>/cohorts/` để kiểm toán."""
+    done = []
+    for ds in ("rider", "radiomics"):
+        for name in (f"{ds}_selected.csv", f"{ds}_selection_summary.json") if dirs.get(ds) else ():
+            if (src := Path(dirs[ds]) / name).is_file():
+                (out / "cohorts").mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, out / "cohorts" / name)
+                done.append(name)
+    return done
 
 
 def prefetch(items: Sequence[Any], fn: Callable[[Any], Any], n: int) -> Iterator[tuple[Any, Any, Exception | None]]:
@@ -229,7 +253,7 @@ def tier2_clicks(rec: dict, seed: int) -> list[dict[str, Any]]:
 
     out = []
     for n, t in enumerate(rec["targets"]):
-        idx = rec["case_index"] if rec["dataset"] == "nsclc" else 1000 * rec["case_index"] + int(t["id"].rsplit("_f", 1)[1])
+        idx = rec["case_index"] if rec["dataset"] != "lndb" else 1000 * rec["case_index"] + int(t["id"].rsplit("_f", 1)[1])
         for j in JITTERS:
             for rep in range(1 if j == 0 else REPEATS):
                 out.append({"target": n, "jitter_px": j, "rep": rep, "click": list(jitter_click(t["click"], j, seed, idx, rep, rec["shape"]))})
@@ -300,7 +324,7 @@ def needed_jobs(rec: dict, dets: dict[str, dict], min_scores: dict[str, float], 
 
 
 def run_segment(sources: Sequence[Source], segmentors: dict[str, Any], keys: dict[str, str], det_keys: dict[str, str], min_scores: dict[str, float],
-                cache: Cache, seed: int, workers: int = 3, parallel: int = 4) -> list[dict[str, str]]:
+                cache: Cache, seed: int, workers: int = 3, parallel: int = 1) -> list[dict[str, str]]:
     plan = []
     for s in sources:
         rec = cache.case(s.dataset, s.case_id)
@@ -507,16 +531,21 @@ def _tests(tests: list[dict], label: Callable[[str], str]) -> str:
 
 
 def render_markdown(rep: dict[str, Any]) -> str:
-    m = rep["meta"]
+    m, has = rep["meta"], {VIEWS[v][0] for v in rep["tier1"]}
+    names = [VIEW_LABEL[d] for d in ("nsclc", "rider", "radiomics", "lndb") if d in has]
+    title = " và ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+    idc_note = ("- RIDER Lung CT và NSCLC-Radiomics: danh sách ca, phễu loại trừ và SHA-256 nằm ở `cohorts/`, khóa theo SPECS §20.7b trước khi chấm. Nhãn là "
+                "khối u nguyên phát do người vẽ, đường kính 2D từ 3 đến 40 mm.\n") if has & {"rider", "radiomics"} else ""
+    lndb_note = ("- `auto_top1` trên LNDb bị giới hạn bởi số nốt của ca: một gợi ý chỉ trúng được một nốt.\n"
+                 "- LNDb: nốt đích là nốt ≥ 3 mm có đủ đồng thuận bác sĩ; nốt nhỏ hơn, nốt thiếu đồng thuận và tổn thương không phải nốt là vùng bỏ qua.\n"
+                 ) if "lndb" in has else ""
     parts = [
-        "# Đánh giá ngoại viện 3 tầng trên NSCLC-Radiogenomics và LNDb (PLAN 20.2b)",
+        f"# Đánh giá ngoại viện 3 tầng trên {title} (PLAN 20.2b)",
         f"Sinh tự động bởi `src.rgsn.clinical_eval_suite` lúc {m['created']}, commit `{m['commit']}`. ONNX Runtime: {m['providers']}. KTC 95% bootstrap theo "
         f"bệnh nhân ({m['n_boot']} mẫu, seed {m['seed']}). Kiểm định: Wilcoxon signed-rank ghép cặp theo bệnh nhân, Holm trong từng bảng.",
-        "- Mô hình, hệ thống, phép so và quy tắc nhãn được khóa ở SPECS §20.7 trước khi chấm. Không mô hình nào được huấn luyện hay chọn trên hai tập này; "
+        ("- Mô hình, hệ thống, phép so và quy tắc nhãn được khóa ở SPECS §20.7 trước khi chấm. Không mô hình nào được huấn luyện trên các tập này; "
         "riêng `v1.0.0` đã được chọn trên NSCLC ở Phase 11 nên số của nó trên NSCLC lạc quan.\n"
-        "- Ca có nhiều nốt đích: chấm từng nốt, lấy trung bình theo bệnh nhân rồi mới tính trung bình toàn tập. Vì vậy `auto_top1` trên LNDb bị giới hạn bởi số "
-        "nốt của ca: một gợi ý chỉ trúng được một nốt.\n"
-        "- LNDb: nốt đích là nốt ≥ 3 mm có đủ đồng thuận bác sĩ; nốt nhỏ hơn, nốt thiếu đồng thuận và tổn thương không phải nốt là vùng bỏ qua."]
+        "- Ca có nhiều nốt đích: chấm từng nốt, lấy trung bình theo bệnh nhân rồi mới tính trung bình toàn tập.\n" + idc_note + lndb_note).rstrip()]
     if rep["regression"]:
         parts.append("**Đối chiếu với kết quả NSCLC cũ (Dice 3D, %):** " + "; ".join(
             f"{r['what']}: {_n(r['old'])} → {_n(r['new'])}" for r in rep["regression"]) + ".")
@@ -561,10 +590,10 @@ def render_markdown(rep: dict[str, Any]) -> str:
     parts += ["## Ca đặc biệt và giới hạn",
               f"- Ca thiếu kết quả, bị loại khỏi mọi tầng: {len(rep['missing'])}" + (": " + ", ".join(
                   f"{e['dataset']}/{e['case_id']} ({e['stage']})" for e in rep["missing"]) if rep["missing"] else "") + ".\n"
-              f"- Ca LNDb chụp nghiêng quá 5°, được đưa về trục gần nhất: {f.get('oblique_snapped', 0)}. Ứng dụng web hiện từ chối các ca này.\n"
-              "- LNDb có nhiều ca chỉ 1 bác sĩ đọc; bảng \"chỉ ca có ≥ 2 bác sĩ đọc\" kiểm tra độ nhạy của kết quả với việc này.\n"
-              "- NSCLC chỉ có một khối u đích mỗi bệnh nhân do một người vẽ; nốt thật khác bị tính là dương tính giả ở Tầng 1.\n"
-              "- LNDb: Pedrosa và cộng sự, Zenodo 7153205, CC BY-NC-ND 4.0."]
+              f"- Ca chụp nghiêng quá 5°, được đưa về trục gần nhất: {f.get('oblique_snapped', 0)}. Ứng dụng web hiện từ chối các ca này."
+              + ("\n- Các tập từ NCI IDC chỉ có một khối u đích mỗi bệnh nhân; nốt thật khác bị tính là dương tính giả ở Tầng 1." if has - {"lndb"} else "")
+              + ("\n- LNDb có nhiều ca chỉ 1 bác sĩ đọc; bảng \"chỉ ca có ≥ 2 bác sĩ đọc\" kiểm tra độ nhạy của kết quả với việc này.\n"
+                 "- LNDb: Pedrosa và cộng sự, Zenodo 7153205, CC BY-NC-ND 4.0." if "lndb" in has else "")]
     return "\n\n".join(parts) + "\n"
 
 
@@ -575,15 +604,16 @@ def build_report(cases: Sequence[tuple[str, str]], cache: Cache, det_keys: dict,
     for r in g["recs"].values():
         for f in r["flags"]:
             flags[f.split(":")[0]] = flags.get(f.split(":")[0], 0) + 1
-    jobs = {(fn.__name__, v): fn for v in VIEWS for fn in (tier1, tier2, tier3)}
+    asked = {ds for ds, _ in cases}
+    jobs = {(fn.__name__, v): fn for v in VIEWS if VIEWS[v][0] in asked for fn in (tier1, tier2, tier3)}
     with ThreadPoolExecutor(4) as ex:
         futs = {k: ex.submit(fn, g, k[1], n_boot, seed) for k, fn in jobs.items()}
         res = {k: f.result() for k, f in futs.items()}
     rep: dict[str, Any] = {"meta": {"created": time.strftime("%Y-%m-%dT%H:%M:%S"), "n_boot": n_boot, "seed": seed, "suite_version": SUITE_VERSION, **meta},
                            "design": {"detectors": DETECTORS, "best_detector": BEST_DETECTOR, "segmentors": SEGMENTORS, "systems": SYSTEMS,
-                                      "tier2_pairs": TIER2_PAIRS, "tier3_pairs": TIER3_PAIRS, "protocols": PROTOCOLS, "rules": RULES,
+                                      "tier2_pairs": TIER2_PAIRS, "tier3_pairs": TIER3_PAIRS, "protocols": {d: p for d, p in PROTOCOLS.items() if d in asked}, "rules": RULES,
                                       "jitter_px": JITTERS, "repeats": REPEATS, "min_scores": min_scores},
-                           "missing": g["missing"], "flags": flags, **{t: {v: res[t, v] for v in VIEWS} for t in ("tier1", "tier2", "tier3")}}
+                           "missing": g["missing"], "flags": flags, **{t: {v: res[t, v] for v in VIEWS if res.get((t, v)) is not None} for t in ("tier1", "tier2", "tier3")}}
     rep["regression"] = regression(rep, ref_dir)
     out.mkdir(parents=True, exist_ok=True)
     write_csvs(g, out)
@@ -595,9 +625,11 @@ def build_report(cases: Sequence[tuple[str, str]], cache: Cache, det_keys: dict,
 
 # ---------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Đánh giá ngoại viện 3 tầng trên NSCLC và LNDb (PLAN 20.2b)")
+    p = argparse.ArgumentParser(description="Đánh giá ngoại viện 3 tầng (PLAN 20.2b)")
     p.add_argument("--stage", nargs="+", default=list(STAGES), choices=STAGES, help="Các bước cần chạy")
     p.add_argument("--nsclc-dir", default=None, help="Thư mục NSCLC-Radiogenomics (CT/, SEG/, nsclc_selected.csv)")
+    p.add_argument("--rider-dir", default=None, help="Thư mục RIDER Lung CT do src.rgsn.idc_external_adapter chuẩn bị (CT/, SEG/, rider_selected.csv)")
+    p.add_argument("--radiomics-dir", default=None, help="Thư mục NSCLC-Radiomics do src.rgsn.idc_external_adapter chuẩn bị")
     p.add_argument("--lndb-dir", default=None, help="Thư mục do src.rgsn.lndb_adapter chuẩn bị (csv/, masks/, ct/)")
     p.add_argument("--model-store", default="models", help="Thư mục bundle của ứng dụng")
     p.add_argument("--bench-store", default="models_bench", help="Thư mục hai bundle BCBIC chỉ dùng đối chứng")
@@ -608,7 +640,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=2024)
     p.add_argument("--load-workers", type=int, default=3, help="Số ca đọc và tiền xử lý trước ở luồng nền")
     p.add_argument("--det-parallel", type=int, default=2, help="Số Detector chạy đồng thời")
-    p.add_argument("--seg-parallel", type=int, default=4, help="Số lượt phân đoạn chạy đồng thời")
+    p.add_argument("--seg-parallel", type=int, default=1, help="Số lượt phân đoạn chạy đồng thời; > 1 dễ hết bộ nhớ GPU ở khối PAM 64×64")
     p.add_argument("--limit", type=int, default=None, help="Chỉ lấy N ca đầu của mỗi tập (gỡ lỗi)")
     return p
 
@@ -624,9 +656,10 @@ def main(argv: list[str] | None = None) -> int:
 
     det_dirs, seg_dirs = model_dirs(Path(a.model_store), Path(a.bench_store))
     det_keys, seg_keys = model_keys(det_dirs), model_keys(seg_dirs)
-    sources = (nsclc_sources(Path(a.nsclc_dir))[:a.limit] if a.nsclc_dir else []) + (lndb_sources(Path(a.lndb_dir))[:a.limit] if a.lndb_dir else [])
+    dirs = {"nsclc": a.nsclc_dir, "rider": a.rider_dir, "radiomics": a.radiomics_dir, "lndb": a.lndb_dir}
+    sources = [s for ds, d in dirs.items() if d for s in dataset_sources(ds, Path(d))[:a.limit]]
     if not sources:
-        raise SystemExit("cần --nsclc-dir và / hoặc --lndb-dir")
+        raise SystemExit("cần ít nhất một trong --nsclc-dir, --rider-dir, --radiomics-dir, --lndb-dir")
     cache, errors, providers = Cache(Path(a.cache_dir)), [], set()
     detectors = {k: load_detector_bundle(p) for k, p in det_dirs.items()}
     min_scores = {k: float(b.default_score_thresh) for k, b in detectors.items()}
@@ -645,6 +678,7 @@ def main(argv: list[str] | None = None) -> int:
         rep = build_report([(s.dataset, s.case_id) for s in sources], cache, det_keys, seg_keys, min_scores, Path(a.out_dir), a.n_boot, a.seed,
                            {"commit": git_commit(), "providers": ", ".join(sorted(providers)) or "đọc cache", "errors": errors,
                             "digests": {**det_keys, **seg_keys}}, Path(a.ref_dir))
+        copy_cohorts(dirs, Path(a.out_dir))
         print(f"→ {Path(a.out_dir) / 'clinical_eval.md'} | thiếu {len(rep['missing'])} ca", flush=True)
         if rep["missing"]:
             return 1

@@ -1234,6 +1234,27 @@ Bằng chứng về lưới: với `K = 7` trên 1.186 nốt LUNA16, **52,7%** �
 - **Ngoại lệ của §18B.5:** hai bundle BCBIC chỉ nằm ở `models_bench/` (gitignore) để làm đối chứng ở bước này; không vào `registry.yaml`, không dùng khởi tạo.
 - **Lưu ý đọc kết quả:** `v1.0.0` từng được chọn trên NSCLC (§11.6) nên số của nó trên NSCLC lạc quan. Không chỉnh mô hình, ngưỡng hay quy tắc nhãn sau khi xem kết quả.
 
+#### 20.7b Mở rộng Đánh giá Ngoại viện 3 Tầng trên Bộ 3 Tập Dữ liệu IDC (`NSCLC-Radiogenomics` + `RIDER Lung CT` + `NSCLC-Radiomics`) — Đưa vào Báo cáo Niên luận (2026-12-23)
+
+- **Chủ trương của chủ dự án:** Giữ nguyên `src.rgsn.lndb_adapter` và cờ `--lndb-dir` trong mã nguồn, nhưng **không đưa số liệu và văn bản về `LNDb` vào báo cáo Niên luận (`Phase 22`)**. Thay vào đó, báo cáo Niên luận đánh giá ngoại viện 3 tầng trên **bộ 3 tập dữ liệu bệnh viện độc lập từ NCI IDC**:
+  1. **`NSCLC-Radiogenomics`** (`collection_id = "nsclc_radiogenomics"`, Stanford / VA Palo Alto, Mỹ — `66` bệnh nhân đã niêm phong ở §10.1, dùng lại trực tiếp từ cache theo mã băm bundle).
+  2. **`RIDER Lung CT`** (`collection_id = "rider_lung_ct"`, Memorial Sloan Kettering Cancer Center — MSKCC, Mỹ, lát mỏng `1,25 mm`).
+  3. **`NSCLC-Radiomics`** (`collection_id = "nsclc_radiomics"`, tức *Lung1* — Maastro Clinic, Hà Lan, lát mô phỏng xạ trị `≤ 3,0 mm`).
+- **Công cụ tải & chuẩn hóa (`src.rgsn.idc_external_adapter`, không cần `torch`):** Truy vấn `idc-index` + tải song song qua `s5cmd` theo 3 pha (tải tệp `DICOM-SEG` nhẹ → đọc header & mặt nạ để lọc ca, kiểm độc lập UID và xuất `<dataset>_selected.csv` kèm `SHA-256` + phễu loại trừ `<dataset>_selection_summary.json` → chỉ tải đúng chuỗi `DICOM CT` được tham chiếu):
+  - **Loại nhãn tự động & trùng lặp bệnh nhân:** Loại mọi `SEG` có `AlgorithmType` chứa `AUTOMATIC` (như `QIN CT challenge: alg01..03` trên `rider_lung_ct` hay `TotalSegmentator` trên `nsclc_radiomics`). Trên `rider_lung_ct`, loại các chuỗi `RETEST` (chụp lặp sau 15 phút), chỉ lấy **đúng 1 ca `TEST` lát mỏng nhất mỗi `PatientID`** (ưu tiên bản vẽ thủ công đơn nhất `RIDER-<PatientID>_*_TEST` của `RIDER-LungCT-Seg`; dự phòng `Tumor Segmentation` thủ công đầu tiên theo `SeriesInstanceUID` tăng dần).
+  - **Trích xuất đúng `GTV-1` từ `DICOM-SEG` đa cơ quan (`nsclc_radiomics`):** Đọc `SegmentSequence` để tìm đúng `SegmentNumber` của khối u phổi nguyên phát **`GTV-1`** (khớp không phân biệt hoa thường `SegmentLabel` / `SegmentDescription == "GTV-1"`; dự phòng segment khối u nguyên phát đơn nhất nếu đặt tên `"GTV1"` / `"GTV"` hoặc `Tumor` khi `total_segments == 1`; tuyệt đối loại `GTV-2..N`, hạch `LN` và các cơ quan lành `Lung*`, `Heart`, `Esophagus`, `Spinal*`, `Cord`, `Trachea`, `Body`). Chỉ đọc các frame trong `PerFrameFunctionalGroupsSequence` có `ReferencedSegmentNumber` khớp `SegmentNumber` đã chọn.
+  - **Tiêu chí hình học khóa cứng trước khi chấm (áp dụng đồng nhất cho `rider` và `radiomics`):**
+    1. Chuỗi `CT` đều lát (`regularly_spaced_3d_volume != False`), độ dày lát và khoảng cách lát **`≤ 3,05 mm`** (bao hàm chuẩn `1,25 mm` của RIDER và `3,0 mm` của Maastro), **`≥ 3` lát dương tính**.
+    2. Đường kính tương đương 2D ở lát lớn nhất thuộc miền nốt / khối u phổi khu trú `T1–T2a` (AJCC 8): **`3,0 mm ≤ diameter_2d_mm ≤ 40,0 mm`**. **Không** áp điều kiện "lọt khung cố định `64×64 px`" của §10.1 để kiểm định công bằng cơ chế co giãn khung nhìn $L(\hat{r}) \in [24, 96]\text{ mm}$ của `RGSN-CAAFNet-2.5D` so với khung cố định `64×64 px` của `v1.0.0`.
+    3. **`0%` trùng `SeriesInstanceUID` và `PatientID`** với `LIDC-IDRI` (`data/index/ct_scans.csv`), `NSCLC-Radiogenomics` (`nsclc_selected.csv`) và giữa hai tập mới; đúng **1 chuỗi CT & 1 khối u mục tiêu `GTV-1` mỗi bệnh nhân**.
+- **Ghi chú hiện thực từ khảo sát dữ liệu thật (IDC v26, 2026-12-23, trước khi chạy bất kỳ mô hình nào):**
+  - 30 SEG `RIDER-<PatientID>_*_TEST` có `total_segments = 2` (`GTVp_test_man` — `MANUAL`, `GTVp_test_auto` — `AUTOMATIC`), nên `AlgorithmType` của chuỗi là `AUTOMATIC,MANUAL`. Quy tắc "loại nhãn tự động" vì vậy áp ở **mức segment** (`SegmentAlgorithmType`): chuỗi chỉ bị loại ngay từ chỉ mục khi mọi segment đều `AUTOMATIC`; với RIDER chỉ đọc `GTVp_test_man`. Kết quả `QIN CT challenge` tự khai là `SEMIAUTOMATIC` nên bị loại theo tên chuỗi.
+  - Danh sách `rider` đã khóa: 32 → **22** bệnh nhân (loại 1 ca không đều lát, 9 ca ngoài dải 3–40 mm); `rider_selected.csv` SHA-256 `bfa629a12b45fc163bc6d7bb8d0f26d8211ff5f7b16b8fc57005f7901c2dc947` (`idc-index 0.14.0`). Danh sách `radiomics` được khóa trong lượt Colab, trước bước `detect`.
+- **Giao thức chấm & tổng hợp (`src.rgsn.clinical_eval_suite`):**
+  - Thêm `--rider-dir` (`dataset = "rider"`) và `--radiomics-dir` (`dataset = "radiomics"`), giữ nguyên `--nsclc-dir` và `--lndb-dir`; đặt mặc định `--seg-parallel = 1` để tránh tràn VRAM tại khối `PAM 64×64`.
+  - Khi đọc CT của `rider` / `radiomics`, nếu góc nghiêng trục `> 5°` (gantry xạ trị) thì áp cùng phép `snap_direction` + gắn cờ `oblique_snapped` như §20.7 để không làm rơi ca.
+  - Giữ nguyên 100% 5 Detector (`D0..D4`), 5 Segmentor, 7 Hệ thống (`S1..S7`), các cặp kiểm định `TIER2_PAIRS` / `TIER3_PAIRS`, giao thức Tầng 3 `("auto_top1", "assisted_top3", "assisted_top5")`, `n_boot = 10000`, `seed = 2024` và phép hiệu chỉnh Holm trong từng tập × mức nhiễu / giao thức. Chỉ sinh bảng báo cáo cho các `VIEWS` có dữ liệu trong lượt chạy.
+
 ---
 
 ## Phụ lục A — Bảng tổng hợp CLI của toàn bộ script
@@ -1274,8 +1295,9 @@ Bằng chứng về lưới: với `K = 7` trên 1.186 nốt LUNA16, **52,7%** �
 | P20 | `src.rgsn.export_bundle_v2` | `--run-dir`, `--ckpt`, `--version`, `--bundle-id`, `--out-dir`, `--opset`, `--parity-data`, `--parity-n`, `--tracked-propagation`/`--no-tracked-propagation`, `--centroid-jump-factor`, `--adaptive-extent`/`--no-adaptive-extent` | 11 |
 | P19 | `tools/report_detect_ablation.py` *(công cụ hậu kiểm, ngoài hợp đồng notebook)* | `--exp-root`, `--data-dir`, `--splits-dir`, `--out-dir`, `--n-boot`, `--seed` | 6 |
 | P20 | `tools/report_rgsn_internal.py` *(công cụ hậu kiểm, ngoài hợp đồng notebook)* | `--exp-root`, `--baseline`, `--out-dir`, `--ckpt` | 4 |
-| P20 | `src.rgsn.lndb_adapter` *(Colab, ngoài hợp đồng notebook)* | `--work-dir`, `--cache-dir`, `--save-cache`, `--parts`, `--workers`, `--labels-only` | 6 |
-| P20 | `src.rgsn.clinical_eval_suite` *(Colab GPU, ngoài hợp đồng notebook)* | `--stage`, `--nsclc-dir`, `--lndb-dir`, `--model-store`, `--bench-store`, `--cache-dir`, `--out-dir`, `--ref-dir`, `--n-boot`, `--seed`, `--load-workers`, `--det-parallel`, `--seg-parallel`, `--limit` | 14 |
+| P20 | `src.rgsn.lndb_adapter` *(Colab, ngoài hợp đồng notebook — giữ trong mã nguồn)* | `--work-dir`, `--cache-dir`, `--save-cache`, `--parts`, `--workers`, `--labels-only` | 6 |
+| P20 | `src.rgsn.idc_external_adapter` *(Colab, ngoài hợp đồng notebook)* | `--dataset`, `--work-dir`, `--lidc-index`, `--nsclc-selected`, `--min-diameter-mm`, `--max-diameter-mm`, `--max-slice-thickness-mm`, `--min-slices`, `--seg-batch-size`, `--ct-batch-size`, `--dry-run` | 11 |
+| P20 | `src.rgsn.clinical_eval_suite` *(Colab GPU, ngoài hợp đồng notebook)* | `--stage`, `--nsclc-dir`, `--rider-dir`, `--radiomics-dir`, `--lndb-dir`, `--model-store`, `--bench-store`, `--cache-dir`, `--out-dir`, `--ref-dir`, `--n-boot`, `--seed`, `--load-workers`, `--det-parallel`, `--seg-parallel`, `--limit` | 16 |
 
 ---
 
