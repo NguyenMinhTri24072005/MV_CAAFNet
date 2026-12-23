@@ -1,0 +1,1475 @@
+{
+ "ckpt": "last",
+ "seed": 42,
+ "dataset": "luna16",
+ "created": "2026-12-23T10:59:34",
+ "assumptions": {
+  "W1": "Mỗi nốt lấy 1 lát chứa tâm annotation (`coordZ`); mặt nạ rỗng ở lát đó thì lấy lát gần nhất có mặt nạ.",
+  "W2": "Tâm gốc là tâm trong `annotations.csv` đổi sang voxel, không phải trọng tâm mặt nạ.",
+  "W3": "Độ lệch đều rời rạc trong `[-m, m]`, `m = 31 − r_px − 2`; nhận khi 100% mặt nạ nốt nằm trong khung.",
+  "W4": "10 độ lệch khác nhau cho mỗi lát, không ép có bản đúng tâm.",
+  "W5": "Mặt nạ đồng thuận ≥ 50% và tiền xử lý ảnh giữ nguyên như Phase 5.",
+  "W6": "Chia tập hai cách trên cùng dữ liệu: ngẫu nhiên theo mẫu (B-rand) và theo bệnh nhân (B-pat); test 1.200 mẫu.",
+  "W7": "Báo cáo theo patch, lát gốc và bệnh nhân; kiểm định ghép cặp chỉ ở mức lát gốc hoặc bệnh nhân."
+ },
+ "rows": [
+  {
+   "config": "baseline_resunetpp",
+   "label": "ResUNet++ (SE)",
+   "paper_dice": 83.89,
+   "patient": {
+    "run": "baseline_resunetpp_s42",
+    "commit": "b609fe5",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 81.34445902794327,
+    "dice_std": 18.86153531572907,
+    "iou": 71.83017487566853,
+    "sensitivity": 84.40039611696763,
+    "pred_gt_ratio": 0.9586293706293706,
+    "dice_lt_50": 85,
+    "n_patients": 94
+   },
+   "slice": {
+    "run": "baseline_resunetpp_s42__s1-slice",
+    "commit": "93ea34b",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 86.102872679454,
+    "dice_std": 12.560655211931863,
+    "iou": 77.33392124197988,
+    "sensitivity": 87.42888540599405,
+    "pred_gt_ratio": 0.9798068531532773,
+    "dice_lt_50": 28,
+    "n_patients": 461
+   },
+   "bcbic_pat": {
+    "run": "baseline_resunetpp_s42__bcbic-pat",
+    "commit": "c8fa15e",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 84.28258699106831,
+    "dice_std": 19.63446423073647,
+    "iou": 76.18001123592578,
+    "sensitivity": 84.84342763549024,
+    "pred_gt_ratio": 0.9919144070565175,
+    "dice_lt_50": 58,
+    "n_patients": 70,
+    "units": {
+     "patch": {
+      "mean": 84.28258699106831,
+      "std": 19.63446423073647,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 84.2825869910683,
+      "std": 17.66012133374671,
+      "n": 120
+     },
+     "patient": {
+      "mean": 85.21166016353284,
+      "std": 14.617201852577134,
+      "n": 70
+     }
+    }
+   },
+   "bcbic_rand": {
+    "run": "baseline_resunetpp_s42__bcbic-rand",
+    "commit": "c8fa15e",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 95.11749953245524,
+    "dice_std": 7.234393018009078,
+    "iou": 91.32108951188792,
+    "sensitivity": 95.17875825967741,
+    "pred_gt_ratio": 0.9931046716564811,
+    "dice_lt_50": 8,
+    "n_patients": 453,
+    "units": {
+     "patch": {
+      "mean": 95.11749953245524,
+      "std": 7.234393018009078,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 95.06458938430369,
+      "std": 7.463102778166238,
+      "n": 765
+     },
+     "patient": {
+      "mean": 95.2886650603235,
+      "std": 4.397023016037801,
+      "n": 453
+     }
+    }
+   },
+   "gap_paper": {
+    "patient": -2.5455409720567275,
+    "slice": 2.2128726794539944,
+    "bcbic_pat": 0.3925869910683133,
+    "bcbic_rand": 11.22749953245524
+   },
+   "leak": {
+    "delta": {
+     "patch": 10.834912541386927,
+     "slice": 10.782002393235388,
+     "patient": 10.077004896790655
+    },
+    "common_test": {
+     "n_patches": 112,
+     "slice": {
+      "metric": "dice",
+      "unit": "%",
+      "n_used": 71,
+      "mean_a": 95.22203406310662,
+      "std_a": 3.4308679303344514,
+      "mean_b": 84.17887691658436,
+      "std_b": 19.388678977291615,
+      "mean_diff": 11.04315714652223,
+      "std_diff": 19.514847168880824,
+      "t": 4.7682308388098775,
+      "p": 9.792421356012055e-06,
+      "wilcoxon_stat": 0.0,
+      "wilcoxon_p": 5.214926521052866e-13,
+      "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+      "unit_of_analysis": "slice",
+      "diff_ci95": [
+       7.100667381673582,
+       15.925009791536178
+      ],
+      "n_a_better": 69,
+      "n_b_better": 0,
+      "n_ties": 2,
+      "primary": "wilcoxon_p",
+      "n_units": 71,
+      "wilcoxon_p_holm": 2.0859706084211463e-12,
+      "holm_family_size": 4
+     },
+     "patient": {
+      "metric": "dice",
+      "unit": "%",
+      "n_used": 51,
+      "mean_a": 95.0648547532965,
+      "std_a": 3.2573613988862467,
+      "mean_b": 85.19193766931053,
+      "std_b": 14.92464456245078,
+      "mean_diff": 9.872917083985964,
+      "std_diff": 14.699862975395236,
+      "t": 4.796420949925761,
+      "p": 1.4954379296079077e-05,
+      "wilcoxon_stat": 0.0,
+      "wilcoxon_p": 5.145276051717656e-10,
+      "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+      "unit_of_analysis": "patient",
+      "diff_ci95": [
+       6.649688349259404,
+       14.37297919834154
+      ],
+      "n_a_better": 51,
+      "n_b_better": 0,
+      "n_ties": 0,
+      "primary": "wilcoxon_p",
+      "n_units": 51,
+      "wilcoxon_p_holm": 2.0581104206870623e-09,
+      "holm_family_size": 4
+     }
+    }
+   }
+  },
+  {
+   "config": "pa_resunet",
+   "label": "Position (PA)",
+   "paper_dice": 82.79,
+   "patient": {
+    "run": "pa_resunet_s42",
+    "commit": "93ea34b",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 81.34676135417637,
+    "dice_std": 18.972360830263664,
+    "iou": 71.87289318201448,
+    "sensitivity": 84.16605370910175,
+    "pred_gt_ratio": 0.9589300699300699,
+    "dice_lt_50": 92,
+    "n_patients": 94
+   },
+   "slice": {
+    "run": "pa_resunet_s42__s1-slice",
+    "commit": "d371089",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 85.8228061055953,
+    "dice_std": 13.425089641120653,
+    "iou": 77.08328703298551,
+    "sensitivity": 86.8973119553245,
+    "pred_gt_ratio": 0.9812709567773644,
+    "dice_lt_50": 38,
+    "n_patients": 461
+   },
+   "bcbic_pat": null,
+   "bcbic_rand": {
+    "run": "pa_resunet_s42__bcbic-rand",
+    "commit": "eaeb5c0",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 95.34909944920477,
+    "dice_std": 5.187745723699258,
+    "iou": 91.49423299263243,
+    "sensitivity": 95.10154840208035,
+    "pred_gt_ratio": 0.9911362127766715,
+    "dice_lt_50": 3,
+    "n_patients": 453,
+    "units": {
+     "patch": {
+      "mean": 95.34909944920477,
+      "std": 5.187745723699258,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 95.45612375867931,
+      "std": 4.765424235402989,
+      "n": 765
+     },
+     "patient": {
+      "mean": 95.43313547063121,
+      "std": 3.714176696795176,
+      "n": 453
+     }
+    }
+   },
+   "gap_paper": {
+    "patient": -1.4432386458236408,
+    "slice": 3.0328061055952986,
+    "bcbic_pat": null,
+    "bcbic_rand": 12.559099449204766
+   },
+   "leak": null
+  },
+  {
+   "config": "ca_resunet",
+   "label": "Channel (CA)",
+   "paper_dice": 84.44,
+   "patient": {
+    "run": "ca_resunet_s42",
+    "commit": "93ea34b",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 81.1037416952321,
+    "dice_std": 19.698458169716954,
+    "iou": 71.72123271476417,
+    "sensitivity": 84.30818307915881,
+    "pred_gt_ratio": 0.9584335664335665,
+    "dice_lt_50": 93,
+    "n_patients": 94
+   },
+   "slice": {
+    "run": "ca_resunet_s42__s1-slice",
+    "commit": "d371089",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 85.96874270534121,
+    "dice_std": 12.969397601510202,
+    "iou": 77.22078486849354,
+    "sensitivity": 87.13911983857182,
+    "pred_gt_ratio": 0.9794279086858665,
+    "dice_lt_50": 36,
+    "n_patients": 461
+   },
+   "bcbic_pat": null,
+   "bcbic_rand": {
+    "run": "ca_resunet_s42__bcbic-rand",
+    "commit": "eaeb5c0",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 95.06356776013142,
+    "dice_std": 7.016200019239366,
+    "iou": 91.19015685909993,
+    "sensitivity": 94.93734790717116,
+    "pred_gt_ratio": 0.991559660326398,
+    "dice_lt_50": 5,
+    "n_patients": 453,
+    "units": {
+     "patch": {
+      "mean": 95.06356776013142,
+      "std": 7.016200019239366,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 95.08956919478818,
+      "std": 7.112394428345304,
+      "n": 765
+     },
+     "patient": {
+      "mean": 95.29387477994514,
+      "std": 4.3300062381068605,
+      "n": 453
+     }
+    }
+   },
+   "gap_paper": {
+    "patient": -3.3362583047678953,
+    "slice": 1.528742705341216,
+    "bcbic_pat": null,
+    "bcbic_rand": 10.623567760131422
+   },
+   "leak": null
+  },
+  {
+   "config": "pcam_dice",
+   "label": "PCAM + Dice",
+   "paper_dice": 85.96,
+   "patient": {
+    "run": "pcam_dice_s42",
+    "commit": "93ea34b",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 81.10367911360952,
+    "dice_std": 19.28881605415213,
+    "iou": 71.61070745789529,
+    "sensitivity": 84.49223182797253,
+    "pred_gt_ratio": 0.9671188811188811,
+    "dice_lt_50": 91,
+    "n_patients": 94
+   },
+   "slice": {
+    "run": "pcam_dice_s42__s1-slice",
+    "commit": "d371089",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 86.1318424770302,
+    "dice_std": 12.594261771479468,
+    "iou": 77.39143808768623,
+    "sensitivity": 87.36810982061834,
+    "pred_gt_ratio": 0.9841761976941803,
+    "dice_lt_50": 32,
+    "n_patients": 461
+   },
+   "bcbic_pat": {
+    "run": "pcam_dice_s42__bcbic-pat",
+    "commit": "c8fa15e",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 84.64823376544531,
+    "dice_std": 19.140812074073125,
+    "iou": 76.62916842458651,
+    "sensitivity": 85.18931974080758,
+    "pred_gt_ratio": 0.9857261327369136,
+    "dice_lt_50": 69,
+    "n_patients": 70,
+    "units": {
+     "patch": {
+      "mean": 84.64823376544531,
+      "std": 19.140812074073125,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 84.64823376544531,
+      "std": 17.41658474334415,
+      "n": 120
+     },
+     "patient": {
+      "mean": 85.80780332939526,
+      "std": 12.054602799276,
+      "n": 70
+     }
+    }
+   },
+   "bcbic_rand": {
+    "run": "pcam_dice_s42__bcbic-rand",
+    "commit": "c8fa15e",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 95.13972245958888,
+    "dice_std": 5.572252534066445,
+    "iou": 91.16073741500307,
+    "sensitivity": 94.96248648521383,
+    "pred_gt_ratio": 0.991187713154341,
+    "dice_lt_50": 5,
+    "n_patients": 453,
+    "units": {
+     "patch": {
+      "mean": 95.13972245958888,
+      "std": 5.572252534066445,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 95.28989357730637,
+      "std": 5.15187343800829,
+      "n": 765
+     },
+     "patient": {
+      "mean": 95.3091415556298,
+      "std": 3.8068965609307956,
+      "n": 453
+     }
+    }
+   },
+   "gap_paper": {
+    "patient": -4.856320886390478,
+    "slice": 0.17184247703021072,
+    "bcbic_pat": -1.3117662345546819,
+    "bcbic_rand": 9.179722459588888
+   },
+   "leak": {
+    "delta": {
+     "patch": 10.49148869414357,
+     "slice": 10.64165981186106,
+     "patient": 9.501338226234537
+    },
+    "common_test": {
+     "n_patches": 112,
+     "slice": {
+      "metric": "dice",
+      "unit": "%",
+      "n_used": 71,
+      "mean_a": 94.88260794175535,
+      "std_a": 3.950634712965301,
+      "mean_b": 88.3072842073351,
+      "std_b": 8.646597353877405,
+      "mean_diff": 6.575323734420259,
+      "std_diff": 8.047461335800376,
+      "t": 6.884737966601986,
+      "p": 2.0247919222421176e-09,
+      "wilcoxon_stat": 77.0,
+      "wilcoxon_p": 5.921191892017422e-12,
+      "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+      "unit_of_analysis": "slice",
+      "diff_ci95": [
+       4.919720002566558,
+       8.639099601179874
+      ],
+      "n_a_better": 67,
+      "n_b_better": 4,
+      "n_ties": 0,
+      "primary": "wilcoxon_p",
+      "n_units": 71,
+      "wilcoxon_p_holm": 1.1842383784034845e-11,
+      "holm_family_size": 4
+     },
+     "patient": {
+      "metric": "dice",
+      "unit": "%",
+      "n_used": 51,
+      "mean_a": 94.78401134048111,
+      "std_a": 3.868821485278211,
+      "mean_b": 88.14740803939316,
+      "std_b": 8.696726288042568,
+      "mean_diff": 6.636603301087965,
+      "std_diff": 8.219149147666235,
+      "t": 5.766390976955117,
+      "p": 5.038093612053996e-07,
+      "wilcoxon_stat": 45.0,
+      "wilcoxon_p": 6.922148239971302e-09,
+      "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+      "unit_of_analysis": "patient",
+      "diff_ci95": [
+       4.725341323372996,
+       9.155425999318366
+      ],
+      "n_a_better": 48,
+      "n_b_better": 3,
+      "n_ties": 0,
+      "primary": "wilcoxon_p",
+      "n_units": 51,
+      "wilcoxon_p_holm": 1.3844296479942604e-08,
+      "holm_family_size": 4
+     }
+    }
+   }
+  },
+  {
+   "config": "pcam_sobel",
+   "label": "PCAM + Sobel",
+   "paper_dice": 87.46,
+   "patient": {
+    "run": "pcam_sobel_s42",
+    "commit": "93ea34b",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 81.4586242500309,
+    "dice_std": 19.001363794592695,
+    "iou": 72.0444774447299,
+    "sensitivity": 84.07804956372634,
+    "pred_gt_ratio": 0.9620839160839161,
+    "dice_lt_50": 87,
+    "n_patients": 94
+   },
+   "slice": {
+    "run": "pcam_sobel_s42__s1-slice",
+    "commit": "d371089",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 86.4087639386974,
+    "dice_std": 12.637153156803572,
+    "iou": 77.8354042248063,
+    "sensitivity": 87.55942792528555,
+    "pred_gt_ratio": 0.9789111662303064,
+    "dice_lt_50": 28,
+    "n_patients": 461
+   },
+   "bcbic_pat": null,
+   "bcbic_rand": {
+    "run": "pcam_sobel_s42__bcbic-rand",
+    "commit": "eaeb5c0",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 94.93504420747904,
+    "dice_std": 6.803437816154648,
+    "iou": 90.94002580480823,
+    "sensitivity": 94.72226628827416,
+    "pred_gt_ratio": 0.9914623818352446,
+    "dice_lt_50": 6,
+    "n_patients": 453,
+    "units": {
+     "patch": {
+      "mean": 94.93504420747904,
+      "std": 6.803437816154648,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 94.89404185644597,
+      "std": 7.197748392169529,
+      "n": 765
+     },
+     "patient": {
+      "mean": 95.10007258880415,
+      "std": 4.694601493426659,
+      "n": 453
+     }
+    }
+   },
+   "gap_paper": {
+    "patient": -6.0013757499691,
+    "slice": -1.051236061302589,
+    "bcbic_pat": null,
+    "bcbic_rand": 7.475044207479044
+   },
+   "leak": null
+  },
+  {
+   "config": "pcam_laplacian",
+   "label": "PCAM + Laplacian",
+   "paper_dice": 84.14,
+   "patient": {
+    "run": "pcam_laplacian_s42",
+    "commit": "93ea34b",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 80.90930576875353,
+    "dice_std": 19.683841162390447,
+    "iou": 71.46728967932164,
+    "sensitivity": 83.66783569243931,
+    "pred_gt_ratio": 0.958916083916084,
+    "dice_lt_50": 98,
+    "n_patients": 94
+   },
+   "slice": {
+    "run": "pcam_laplacian_s42__s1-slice",
+    "commit": "d371089",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 86.14036542735369,
+    "dice_std": 12.718748234055157,
+    "iou": 77.42785497559312,
+    "sensitivity": 87.14710582538703,
+    "pred_gt_ratio": 0.9780269624730146,
+    "dice_lt_50": 29,
+    "n_patients": 461
+   },
+   "bcbic_pat": null,
+   "bcbic_rand": {
+    "run": "pcam_laplacian_s42__bcbic-rand",
+    "commit": "eaeb5c0",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 94.93421962216331,
+    "dice_std": 7.082614449151083,
+    "iou": 90.98171965212727,
+    "sensitivity": 94.93946289181602,
+    "pred_gt_ratio": 0.9923836663691089,
+    "dice_lt_50": 7,
+    "n_patients": 453,
+    "units": {
+     "patch": {
+      "mean": 94.93421962216331,
+      "std": 7.082614449151083,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 94.93301070079157,
+      "std": 7.217885065785795,
+      "n": 765
+     },
+     "patient": {
+      "mean": 95.11985223450931,
+      "std": 4.727187019333746,
+      "n": 453
+     }
+    }
+   },
+   "gap_paper": {
+    "patient": -3.230694231246474,
+    "slice": 2.0003654273536853,
+    "bcbic_pat": null,
+    "bcbic_rand": 10.794219622163311
+   },
+   "leak": null
+  },
+  {
+   "config": "pcam_hausdorff",
+   "label": "PCAM + Hausdorff",
+   "paper_dice": 88.4,
+   "patient": {
+    "run": "pcam_hausdorff_s42",
+    "commit": "93ea34b",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 81.42858781172356,
+    "dice_std": 19.05498954069512,
+    "iou": 72.01568605597654,
+    "sensitivity": 81.39520042191684,
+    "pred_gt_ratio": 0.8991258741258741,
+    "dice_lt_50": 85,
+    "n_patients": 94
+   },
+   "slice": {
+    "run": "pcam_hausdorff_s42__s1-slice",
+    "commit": "d371089",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 84.73326596148972,
+    "dice_std": 13.633440663377328,
+    "iou": 75.48489531467163,
+    "sensitivity": 83.0883107615597,
+    "pred_gt_ratio": 0.9053098158100225,
+    "dice_lt_50": 37,
+    "n_patients": 461
+   },
+   "bcbic_pat": null,
+   "bcbic_rand": {
+    "run": "pcam_hausdorff_s42__bcbic-rand",
+    "commit": "eaeb5c0",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 91.09646524647479,
+    "dice_std": 7.94218102339499,
+    "iou": 84.42286988137407,
+    "sensitivity": 88.74406047740236,
+    "pred_gt_ratio": 0.9164434983634324,
+    "dice_lt_50": 10,
+    "n_patients": 453,
+    "units": {
+     "patch": {
+      "mean": 91.09646524647479,
+      "std": 7.94218102339499,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 91.16658470123747,
+      "std": 7.292456708031137,
+      "n": 765
+     },
+     "patient": {
+      "mean": 91.22360798986794,
+      "std": 5.278981129427412,
+      "n": 453
+     }
+    }
+   },
+   "gap_paper": {
+    "patient": -6.971412188276446,
+    "slice": -3.6667340385102847,
+    "bcbic_pat": null,
+    "bcbic_rand": 2.696465246474787
+   },
+   "leak": null
+  },
+  {
+   "config": "caaf_dice",
+   "label": "CAAF + Dice",
+   "paper_dice": null,
+   "patient": {
+    "run": "caaf_dice_s42",
+    "commit": "93ea34b",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 81.47302411659683,
+    "dice_std": 18.890278002157864,
+    "iou": 72.04198893867535,
+    "sensitivity": 84.14261952094293,
+    "pred_gt_ratio": 0.9611678321678322,
+    "dice_lt_50": 91,
+    "n_patients": 94
+   },
+   "slice": {
+    "run": "caaf_dice_s42__s1-slice",
+    "commit": "d371089",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 85.93038005150008,
+    "dice_std": 13.252427091133836,
+    "iou": 77.22627451104282,
+    "sensitivity": 87.267404990482,
+    "pred_gt_ratio": 0.9815810022507004,
+    "dice_lt_50": 35,
+    "n_patients": 461
+   },
+   "bcbic_pat": {
+    "run": "caaf_dice_s42__bcbic-pat",
+    "commit": "c8fa15e",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 85.13828255700842,
+    "dice_std": 17.759835467310754,
+    "iou": 77.02881881687172,
+    "sensitivity": 85.35132055121018,
+    "pred_gt_ratio": 0.9752469027215842,
+    "dice_lt_50": 64,
+    "n_patients": 70,
+    "units": {
+     "patch": {
+      "mean": 85.13828255700842,
+      "std": 17.759835467310754,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 85.13828255700842,
+      "std": 15.258826251154568,
+      "n": 120
+     },
+     "patient": {
+      "mean": 86.22264900773804,
+      "std": 11.765106262993633,
+      "n": 70
+     }
+    }
+   },
+   "bcbic_rand": {
+    "run": "caaf_dice_s42__bcbic-rand",
+    "commit": "c8fa15e",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 95.01035266494742,
+    "dice_std": 6.007802366561659,
+    "iou": 90.97051058214022,
+    "sensitivity": 94.68348042719421,
+    "pred_gt_ratio": 0.9890361418205956,
+    "dice_lt_50": 5,
+    "n_patients": 453,
+    "units": {
+     "patch": {
+      "mean": 95.01035266494742,
+      "std": 6.007802366561659,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 95.02889177702038,
+      "std": 6.126547486827042,
+      "n": 765
+     },
+     "patient": {
+      "mean": 95.14928710370724,
+      "std": 4.0093233443224685,
+      "n": 453
+     }
+    }
+   },
+   "gap_paper": {
+    "patient": null,
+    "slice": null,
+    "bcbic_pat": null,
+    "bcbic_rand": null
+   },
+   "leak": {
+    "delta": {
+     "patch": 9.872070107938995,
+     "slice": 9.890609220011953,
+     "patient": 8.926638095969196
+    },
+    "common_test": {
+     "n_patches": 112,
+     "slice": {
+      "metric": "dice",
+      "unit": "%",
+      "n_used": 71,
+      "mean_a": 94.86539760899375,
+      "std_a": 3.862875409075365,
+      "mean_b": 87.01245537375807,
+      "std_b": 14.156755352046362,
+      "mean_diff": 7.852942235235669,
+      "std_diff": 13.774672827090525,
+      "t": 4.803748754312481,
+      "p": 8.571718547059499e-06,
+      "wilcoxon_stat": 46.0,
+      "wilcoxon_p": 2.5208827557160968e-12,
+      "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+      "unit_of_analysis": "slice",
+      "diff_ci95": [
+       5.2044740372955465,
+       11.513533347166689
+      ],
+      "n_a_better": 66,
+      "n_b_better": 4,
+      "n_ties": 1,
+      "primary": "wilcoxon_p",
+      "n_units": 71,
+      "wilcoxon_p_holm": 7.56264826714829e-12,
+      "holm_family_size": 4
+     },
+     "patient": {
+      "metric": "dice",
+      "unit": "%",
+      "n_used": 51,
+      "mean_a": 94.71595388608402,
+      "std_a": 3.8838035544400773,
+      "mean_b": 87.9081001125163,
+      "std_b": 8.787869983212786,
+      "mean_diff": 6.807853773567732,
+      "std_diff": 7.441052696879067,
+      "t": 6.533726134786097,
+      "p": 3.219681046828417e-08,
+      "wilcoxon_stat": 27.0,
+      "wilcoxon_p": 2.498947854068916e-09,
+      "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+      "unit_of_analysis": "patient",
+      "diff_ci95": [
+       4.9159402485839605,
+       8.948848192397925
+      ],
+      "n_a_better": 49,
+      "n_b_better": 2,
+      "n_ties": 0,
+      "primary": "wilcoxon_p",
+      "n_units": 51,
+      "wilcoxon_p_holm": 7.496843562206747e-09,
+      "holm_family_size": 4
+     }
+    }
+   }
+  },
+  {
+   "config": "caaf_sobel",
+   "label": "CAAF + Sobel",
+   "paper_dice": 88.97,
+   "patient": {
+    "run": "caaf_sobel_s42",
+    "commit": "93ea34b",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 81.03411547901383,
+    "dice_std": 19.529366737115257,
+    "iou": 71.57332829585673,
+    "sensitivity": 83.60051593840444,
+    "pred_gt_ratio": 0.9472867132867133,
+    "dice_lt_50": 91,
+    "n_patients": 94
+   },
+   "slice": {
+    "run": "caaf_sobel_s42__s1-slice",
+    "commit": "d371089",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 86.0904017273693,
+    "dice_std": 13.505722177102278,
+    "iou": 77.50058968580001,
+    "sensitivity": 86.63010383119232,
+    "pred_gt_ratio": 0.9625017224748519,
+    "dice_lt_50": 35,
+    "n_patients": 461
+   },
+   "bcbic_pat": null,
+   "bcbic_rand": {
+    "run": "caaf_sobel_s42__bcbic-rand",
+    "commit": "eaeb5c0",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 95.01262116551084,
+    "dice_std": 6.214982880967734,
+    "iou": 91.00429442708473,
+    "sensitivity": 94.78885972431672,
+    "pred_gt_ratio": 0.9839490489596924,
+    "dice_lt_50": 7,
+    "n_patients": 453,
+    "units": {
+     "patch": {
+      "mean": 95.01262116551084,
+      "std": 6.214982880967734,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 95.12200712587786,
+      "std": 6.090107809762844,
+      "n": 765
+     },
+     "patient": {
+      "mean": 95.29108276396181,
+      "std": 3.8378532082686716,
+      "n": 453
+     }
+    }
+   },
+   "gap_paper": {
+    "patient": -7.935884520986164,
+    "slice": -2.8795982726307017,
+    "bcbic_pat": null,
+    "bcbic_rand": 6.0426211655108375
+   },
+   "leak": null
+  },
+  {
+   "config": "caaf_laplacian",
+   "label": "CAAF + Laplacian",
+   "paper_dice": 85.37,
+   "patient": {
+    "run": "caaf_laplacian_s42",
+    "commit": "93ea34b",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 81.19093983549156,
+    "dice_std": 19.002768909371245,
+    "iou": 71.64001274342766,
+    "sensitivity": 83.5143549291601,
+    "pred_gt_ratio": 0.9500699300699301,
+    "dice_lt_50": 86,
+    "n_patients": 94
+   },
+   "slice": {
+    "run": "caaf_laplacian_s42__s1-slice",
+    "commit": "d371089",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 85.88935394748579,
+    "dice_std": 13.248955445385967,
+    "iou": 77.1678174747457,
+    "sensitivity": 86.94276701248816,
+    "pred_gt_ratio": 0.9786011207569703,
+    "dice_lt_50": 36,
+    "n_patients": 461
+   },
+   "bcbic_pat": null,
+   "bcbic_rand": {
+    "run": "caaf_laplacian_s42__bcbic-rand",
+    "commit": "eaeb5c0",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 94.99407184235768,
+    "dice_std": 5.865788574258313,
+    "iou": 90.93282640600901,
+    "sensitivity": 94.83877619957235,
+    "pred_gt_ratio": 0.9895110897479915,
+    "dice_lt_50": 4,
+    "n_patients": 453,
+    "units": {
+     "patch": {
+      "mean": 94.99407184235768,
+      "std": 5.865788574258313,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 95.01450983500776,
+      "std": 5.827514882951583,
+      "n": 765
+     },
+     "patient": {
+      "mean": 95.1690723311978,
+      "std": 3.9143281382933464,
+      "n": 453
+     }
+    }
+   },
+   "gap_paper": {
+    "patient": -4.179060164508442,
+    "slice": 0.5193539474857829,
+    "bcbic_pat": null,
+    "bcbic_rand": 9.62407184235768
+   },
+   "leak": null
+  },
+  {
+   "config": "caaf_hausdorff",
+   "label": "CAAF + Hausdorff",
+   "paper_dice": 90.88,
+   "patient": {
+    "run": "caaf_hausdorff_s42",
+    "commit": "b609fe5",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 80.99425028634715,
+    "dice_std": 19.390773088383924,
+    "iou": 71.49375337908728,
+    "sensitivity": 80.39680550849681,
+    "pred_gt_ratio": 0.8748671328671329,
+    "dice_lt_50": 90,
+    "n_patients": 94
+   },
+   "slice": {
+    "run": "caaf_hausdorff_s42__s1-slice",
+    "commit": "93ea34b",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 84.10790284945345,
+    "dice_std": 14.979589402138965,
+    "iou": 74.82793971091422,
+    "sensitivity": 82.55891584830538,
+    "pred_gt_ratio": 0.9045174773781636,
+    "dice_lt_50": 46,
+    "n_patients": 461
+   },
+   "bcbic_pat": {
+    "run": "caaf_hausdorff_s42__bcbic-pat",
+    "commit": "c8fa15e",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 85.66171044057194,
+    "dice_std": 18.15877070879572,
+    "iou": 77.87788611455807,
+    "sensitivity": 84.94769185293607,
+    "pred_gt_ratio": 0.9564621918427865,
+    "dice_lt_50": 58,
+    "n_patients": 70,
+    "units": {
+     "patch": {
+      "mean": 85.66171044057194,
+      "std": 18.15877070879572,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 85.66171044057195,
+      "std": 14.835941630028392,
+      "n": 120
+     },
+     "patient": {
+      "mean": 87.1150302769069,
+      "std": 9.825102468085568,
+      "n": 70
+     }
+    }
+   },
+   "bcbic_rand": {
+    "run": "caaf_hausdorff_s42__bcbic-rand",
+    "commit": "c8fa15e",
+    "epoch": 100,
+    "n": 1200,
+    "dice": 90.91050385196921,
+    "dice_std": 8.661443713952924,
+    "iou": 84.22203051976955,
+    "sensitivity": 88.51660975056758,
+    "pred_gt_ratio": 0.9145265398612923,
+    "dice_lt_50": 9,
+    "n_patients": 453,
+    "units": {
+     "patch": {
+      "mean": 90.91050385196921,
+      "std": 8.661443713952924,
+      "n": 1200
+     },
+     "slice": {
+      "mean": 90.90985531715332,
+      "std": 8.246033680293529,
+      "n": 765
+     },
+     "patient": {
+      "mean": 91.12514140376,
+      "std": 5.716055889931779,
+      "n": 453
+     }
+    }
+   },
+   "gap_paper": {
+    "patient": -9.885749713652842,
+    "slice": -6.772097150546543,
+    "bcbic_pat": -5.218289559428058,
+    "bcbic_rand": 0.03050385196921468
+   },
+   "leak": {
+    "delta": {
+     "patch": 5.248793411397273,
+     "slice": 5.248144876581364,
+     "patient": 4.010111126853104
+    },
+    "common_test": {
+     "n_patches": 112,
+     "slice": {
+      "metric": "dice",
+      "unit": "%",
+      "n_used": 71,
+      "mean_a": 91.88391734468593,
+      "std_a": 5.1975651974337795,
+      "mean_b": 87.42591362752336,
+      "std_b": 13.46116825635474,
+      "mean_diff": 4.458003717162578,
+      "std_diff": 13.436349361391308,
+      "t": 2.79568549461259,
+      "p": 0.006679356120181205,
+      "wilcoxon_stat": 466.0,
+      "wilcoxon_p": 5.513909762901988e-06,
+      "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+      "unit_of_analysis": "slice",
+      "diff_ci95": [
+       1.943043024884854,
+       8.032229931267969
+      ],
+      "n_a_better": 50,
+      "n_b_better": 20,
+      "n_ties": 1,
+      "primary": "wilcoxon_p",
+      "n_units": 71,
+      "wilcoxon_p_holm": 5.513909762901988e-06,
+      "holm_family_size": 4
+     },
+     "patient": {
+      "metric": "dice",
+      "unit": "%",
+      "n_used": 51,
+      "mean_a": 91.98693541595081,
+      "std_a": 4.753856451046409,
+      "mean_b": 88.24141945924468,
+      "std_b": 9.064025288269786,
+      "mean_diff": 3.74551595670615,
+      "std_diff": 8.112550515009541,
+      "t": 3.297154709026883,
+      "p": 0.001802399995522437,
+      "wilcoxon_stat": 154.0,
+      "wilcoxon_p": 1.8322742210916492e-06,
+      "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+      "unit_of_analysis": "patient",
+      "diff_ci95": [
+       1.9165911881220452,
+       6.227222632993944
+      ],
+      "n_a_better": 40,
+      "n_b_better": 11,
+      "n_ties": 0,
+      "primary": "wilcoxon_p",
+      "n_units": 51,
+      "wilcoxon_p_holm": 1.8322742210916492e-06,
+      "holm_family_size": 4
+     }
+    }
+   }
+  }
+ ],
+ "aac_vs_pcam_bcbic_rand": {
+  "slice": [
+   {
+    "a": "caaf_dice",
+    "b": "pcam_dice",
+    "metric": "dice",
+    "unit": "%",
+    "n_used": 765,
+    "mean_a": 95.02889177702038,
+    "std_a": 6.126547486827042,
+    "mean_b": 95.28989357730637,
+    "std_b": 5.15187343800829,
+    "mean_diff": -0.2610018002860145,
+    "std_diff": 4.704826237800843,
+    "t": -1.534371885089107,
+    "p": 0.1253521781474006,
+    "wilcoxon_stat": 116400.0,
+    "wilcoxon_p": 0.08332245352633386,
+    "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+    "unit_of_analysis": "slice",
+    "diff_ci95": [
+     -0.6082567519664809,
+     0.05812443613082074
+    ],
+    "n_a_better": 322,
+    "n_b_better": 387,
+    "n_ties": 56,
+    "primary": "wilcoxon_p",
+    "n_units": 765,
+    "wilcoxon_p_holm": 0.24996736057900157,
+    "holm_family_size": 4
+   },
+   {
+    "a": "caaf_sobel",
+    "b": "pcam_sobel",
+    "metric": "dice",
+    "unit": "%",
+    "n_used": 765,
+    "mean_a": 95.12200712587786,
+    "std_a": 6.090107809762844,
+    "mean_b": 94.89404185644597,
+    "std_b": 7.197748392169529,
+    "mean_diff": 0.2279652694318841,
+    "std_diff": 5.553250873793343,
+    "t": 1.1354084214875433,
+    "p": 0.25656029507882455,
+    "wilcoxon_stat": 129083.5,
+    "wilcoxon_p": 0.7036415395043571,
+    "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+    "unit_of_analysis": "slice",
+    "diff_ci95": [
+     -0.1441020416593758,
+     0.647583878138481
+    ],
+    "n_a_better": 350,
+    "n_b_better": 374,
+    "n_ties": 41,
+    "primary": "wilcoxon_p",
+    "n_units": 765,
+    "wilcoxon_p_holm": 0.7036415395043571,
+    "holm_family_size": 4
+   },
+   {
+    "a": "caaf_laplacian",
+    "b": "pcam_laplacian",
+    "metric": "dice",
+    "unit": "%",
+    "n_used": 765,
+    "mean_a": 95.01450983500776,
+    "std_a": 5.827514882951583,
+    "mean_b": 94.93301070079157,
+    "std_b": 7.217885065785795,
+    "mean_diff": 0.0814991342161737,
+    "std_diff": 5.05755298145538,
+    "t": 0.44570065438286643,
+    "p": 0.6559397623391864,
+    "wilcoxon_stat": 113712.0,
+    "wilcoxon_p": 0.041080836086334664,
+    "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+    "unit_of_analysis": "slice",
+    "diff_ci95": [
+     -0.2377553775321855,
+     0.4680700441849986
+    ],
+    "n_a_better": 332,
+    "n_b_better": 374,
+    "n_ties": 59,
+    "primary": "wilcoxon_p",
+    "n_units": 765,
+    "wilcoxon_p_holm": 0.16432334434533866,
+    "holm_family_size": 4
+   },
+   {
+    "a": "caaf_hausdorff",
+    "b": "pcam_hausdorff",
+    "metric": "dice",
+    "unit": "%",
+    "n_used": 765,
+    "mean_a": 90.90985531715332,
+    "std_a": 8.246033680293529,
+    "mean_b": 91.16658470123747,
+    "std_b": 7.292456708031137,
+    "mean_diff": -0.25672938408415125,
+    "std_diff": 6.255912808641982,
+    "t": -1.1350516107517779,
+    "p": 0.2567096631409818,
+    "wilcoxon_stat": 121442.5,
+    "wilcoxon_p": 0.2894627977567482,
+    "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+    "unit_of_analysis": "slice",
+    "diff_ci95": [
+     -0.707911144387213,
+     0.167793385344349
+    ],
+    "n_a_better": 362,
+    "n_b_better": 351,
+    "n_ties": 52,
+    "primary": "wilcoxon_p",
+    "n_units": 765,
+    "wilcoxon_p_holm": 0.5789255955134964,
+    "holm_family_size": 4
+   }
+  ],
+  "patient": [
+   {
+    "a": "caaf_dice",
+    "b": "pcam_dice",
+    "metric": "dice",
+    "unit": "%",
+    "n_used": 453,
+    "mean_a": 95.14928710370724,
+    "std_a": 4.0093233443224685,
+    "mean_b": 95.3091415556298,
+    "std_b": 3.8068965609307956,
+    "mean_diff": -0.15985445192255499,
+    "std_diff": 3.4529548960893752,
+    "t": -0.9853327805632266,
+    "p": 0.3249877721692122,
+    "wilcoxon_stat": 43927.0,
+    "wilcoxon_p": 0.118014611515818,
+    "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+    "unit_of_analysis": "patient",
+    "diff_ci95": [
+     -0.4817710149527965,
+     0.15531214239262645
+    ],
+    "n_a_better": 201,
+    "n_b_better": 237,
+    "n_ties": 15,
+    "primary": "wilcoxon_p",
+    "n_units": 453,
+    "wilcoxon_p_holm": 0.472058446063272,
+    "holm_family_size": 4
+   },
+   {
+    "a": "caaf_sobel",
+    "b": "pcam_sobel",
+    "metric": "dice",
+    "unit": "%",
+    "n_used": 453,
+    "mean_a": 95.29108276396181,
+    "std_a": 3.8378532082686716,
+    "mean_b": 95.10007258880415,
+    "std_b": 4.694601493426659,
+    "mean_diff": 0.1910101751576715,
+    "std_diff": 3.6899707365346286,
+    "t": 1.1017490427794523,
+    "p": 0.271157109311421,
+    "wilcoxon_stat": 47605.0,
+    "wilcoxon_p": 0.6742797767455377,
+    "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+    "unit_of_analysis": "patient",
+    "diff_ci95": [
+     -0.12852425906309695,
+     0.5590842467033336
+    ],
+    "n_a_better": 211,
+    "n_b_better": 230,
+    "n_ties": 12,
+    "primary": "wilcoxon_p",
+    "n_units": 453,
+    "wilcoxon_p_holm": 0.6742797767455377,
+    "holm_family_size": 4
+   },
+   {
+    "a": "caaf_laplacian",
+    "b": "pcam_laplacian",
+    "metric": "dice",
+    "unit": "%",
+    "n_used": 453,
+    "mean_a": 95.1690723311978,
+    "std_a": 3.9143281382933464,
+    "mean_b": 95.11985223450931,
+    "std_b": 4.727187019333746,
+    "mean_diff": 0.04922009668845384,
+    "std_diff": 3.6303707077958514,
+    "t": 0.2885629632663893,
+    "p": 0.7730481256745442,
+    "wilcoxon_stat": 43775.0,
+    "wilcoxon_p": 0.12279169285264042,
+    "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+    "unit_of_analysis": "patient",
+    "diff_ci95": [
+     -0.2591901786582249,
+     0.4023994259282544
+    ],
+    "n_a_better": 206,
+    "n_b_better": 231,
+    "n_ties": 16,
+    "primary": "wilcoxon_p",
+    "n_units": 453,
+    "wilcoxon_p_holm": 0.472058446063272,
+    "holm_family_size": 4
+   },
+   {
+    "a": "caaf_hausdorff",
+    "b": "pcam_hausdorff",
+    "metric": "dice",
+    "unit": "%",
+    "n_used": 453,
+    "mean_a": 91.12514140376,
+    "std_a": 5.716055889931779,
+    "mean_b": 91.22360798986794,
+    "std_b": 5.278981129427412,
+    "mean_diff": -0.09846658610796573,
+    "std_diff": 4.127410179431607,
+    "t": -0.5077621813211031,
+    "p": 0.6118678120193429,
+    "wilcoxon_stat": 43501.0,
+    "wilcoxon_p": 0.13573456650020163,
+    "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+    "unit_of_analysis": "patient",
+    "diff_ci95": [
+     -0.4822373214372589,
+     0.2663144639506557
+    ],
+    "n_a_better": 229,
+    "n_b_better": 206,
+    "n_ties": 18,
+    "primary": "wilcoxon_p",
+    "n_units": 453,
+    "wilcoxon_p_holm": 0.472058446063272,
+    "holm_family_size": 4
+   }
+  ]
+ },
+ "summary": {
+  "n_configs": {
+   "patient": 11,
+   "slice": 11,
+   "bcbic_pat": 4,
+   "bcbic_rand": 11
+  },
+  "gap_paper": {
+   "patient": {
+    "n": 10,
+    "mean": -5.038553537767821,
+    "min": -9.885749713652842,
+    "max": -1.4432386458236408
+   },
+   "slice": {
+    "n": 10,
+    "mean": -0.490368218072993,
+    "min": -6.772097150546543,
+    "max": 3.0328061055952986
+   },
+   "bcbic_pat": {
+    "n": 3,
+    "mean": -2.045822934304809,
+    "min": -5.218289559428058,
+    "max": 0.3925869910683133
+   },
+   "bcbic_rand": {
+    "n": 10,
+    "mean": 8.02528151373352,
+    "min": 0.03050385196921468,
+    "max": 12.559099449204766
+   }
+  },
+  "delta_leak": {
+   "patch": {
+    "n": 4,
+    "mean": 9.111816188716691,
+    "min": 5.248793411397273,
+    "max": 10.834912541386927
+   },
+   "slice": {
+    "n": 4,
+    "mean": 9.140604075422441,
+    "min": 5.248144876581364,
+    "max": 10.782002393235388
+   },
+   "patient": {
+    "n": 4,
+    "mean": 8.128773086461873,
+    "min": 4.010111126853104,
+    "max": 10.077004896790655
+   }
+  },
+  "pat_minus_patient": {
+   "n": 4,
+   "mean": 3.703850302399303,
+   "min": 2.9381279631250408,
+   "max": 4.667460154224784
+  },
+  "closer_to_paper": {
+   "bcbic_pat": 2,
+   "bcbic_rand": 1
+  },
+  "rank_bcbic_rand": [
+   "pa_resunet",
+   "pcam_dice",
+   "baseline_resunetpp",
+   "ca_resunet",
+   "caaf_sobel",
+   "caaf_dice",
+   "caaf_laplacian",
+   "pcam_sobel",
+   "pcam_laplacian",
+   "pcam_hausdorff",
+   "caaf_hausdorff"
+  ]
+ }
+}

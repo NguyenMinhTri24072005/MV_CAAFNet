@@ -51,6 +51,7 @@
   2. Table 2 của [12]: ResUnet++ `83,89` / PAM `82,79` / CAM `84,44` / PCAM `85,96` — xác nhận trùng khít 4 dòng đầu Table 7 bài CAAF (đánh giá trên test 2.000 mẫu với giao thức khác dòng CAAF-ResUNet trên 1.200 mẫu).
   3. Dấu vân tay đo trên 1.182 nốt đã ghép của dự án × 10: nhóm `< 5 / 5–<10 / ≥ 10 mm` = `2.700 / 6.320 / 2.800` so với Table 1 của [12] `2.700 / 6.330 / 2.817` → [12] dùng đúng tập nốt `annotations.csv` × 10 bản cắt; LUNA16 `9.800 / 1.200` của bài CAAF nhiều khả năng đi từ cùng quy trình này (suy luận, bài CAAF không mô tả).
   4. Giả thuyết "resample trục z" (ước lượng ≈ 10.200 mẫu) bị hạ ưu tiên vì [12] chỉ dùng 1 lát/nốt. Phương án N1-A (cắt dịch tâm) được mở lại **dưới dạng thí nghiệm độ nhạy Phase 18B** (`SPECS.md` §18B, giả định `W1–W7` ở Mục I6) — không thay tập chuẩn N1-C.
+  5. *Kết quả Phase 18B (2026-12-23, `reports/compare_bcbic.md`)*: chia ngẫu nhiên theo mẫu cho Dice trung bình cao hơn bài báo +8,03 điểm %, chia theo bệnh nhân trên cùng bộ mẫu chênh -2,05 điểm %. Giao thức dữ liệu đủ sức tạo ra khoảng cách, nhưng số của bài báo nằm gần B-pat hơn ở 2/3 cấu hình nên không kết luận được bài báo đã chia thế nào.
 
 ---
 

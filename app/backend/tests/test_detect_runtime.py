@@ -91,6 +91,21 @@ def test_detect_finds_sphere_center_lps(det_bundle):
     assert res.lung_box_version == 2 and res.timings["infer_s"] >= 0
 
 
+def test_detect_accepts_shared_preprocessing(det_bundle):
+    """`pre` tính sẵn cho cùng kết quả với tự tiền xử lý, dùng lại được nhiều lần; khác phiên bản hộp phổi thì từ chối."""
+    from caafseg.detect import detect, preprocess
+
+    vol = make_volume(chest_phantom(centers_mm=((40.0, 64.0, 70.0),)), origin_xyz=(-50.0, -80.0, -120.0))
+    want, pre = detect(vol, det_bundle), preprocess(vol, det_bundle)
+    for _ in range(2):
+        got = detect(vol, det_bundle, pre=pre)
+        assert [c.to_dict() for c in got.candidates] == [c.to_dict() for c in want.candidates]
+        assert got.crop_zyx == want.crop_zyx and got.n_windows == want.n_windows
+    pre.lung_box_version = 1
+    with pytest.raises(ValueError, match="hộp phổi v1"):
+        detect(vol, det_bundle, pre=pre)
+
+
 def test_detect_anisotropic_two_spheres_sorted_and_filtered(det_bundle):
     from caafseg.detect import detect
 

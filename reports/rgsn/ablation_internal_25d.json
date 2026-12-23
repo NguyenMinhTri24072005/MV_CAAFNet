@@ -1,0 +1,2089 @@
+{
+ "created": "2026-12-23T10:41:40",
+ "ckpt": "best",
+ "runs": {
+  "A1": "luna16/a1_fast_25d_s42",
+  "A2": "luna16/a2_scale_norm_s42",
+  "A3": "luna16/a3_gauss_prior_s42",
+  "A3-SE": "luna16/a3_se_only_s42",
+  "A4": "luna16/a4_spatial_gate_s42",
+  "A5": "luna16/a5_soft_rater_s42"
+ },
+ "seeds": {
+  "42": "luna16/a3_gauss_prior_s42",
+  "7": "luna16/a3_gauss_prior_s7",
+  "123": "luna16/a3_gauss_prior_s123"
+ },
+ "lidc_run": "lidc/a3_gauss_prior_s42",
+ "locked_delta": 0.5,
+ "baseline_3d": {
+  "luna16_val": {
+   "A0": {
+    "n_patients": 50,
+    "n_nodules": 111,
+    "dice_3d": {
+     "mean": 0.7390636202259244,
+     "ci95": [
+      0.6949284026802983,
+      0.7778044463360537
+     ],
+     "n": 50
+    },
+    "abs_rel_volume_err": {
+     "mean": 0.9241558531390355,
+     "ci95": [
+      0.4398715299213685,
+      1.5690997331867982
+     ],
+     "n": 50
+    },
+    "vs_A0": null
+   },
+   "A0+stop (click)": {
+    "n_patients": 50,
+    "n_nodules": 111,
+    "dice_3d": {
+     "mean": 0.7973097415774122,
+     "ci95": [
+      0.7698607902847878,
+      0.8225127087393849
+     ],
+     "n": 50
+    },
+    "abs_rel_volume_err": {
+     "mean": 0.3831743078872828,
+     "ci95": [
+      0.208848141807554,
+      0.6697254043517343
+     ],
+     "n": 50
+    },
+    "vs_A0": {
+     "metric": "dice",
+     "unit": "%",
+     "n_used": 50,
+     "mean_a": 79.73097415774122,
+     "std_a": 9.57473353421431,
+     "mean_b": 73.90636202259245,
+     "std_b": 15.046641984794942,
+     "mean_diff": 5.8246121351487705,
+     "std_diff": 12.027136426898617,
+     "t": 3.424441689489675,
+     "p": 0.0012541187428921881,
+     "wilcoxon_stat": 71.0,
+     "wilcoxon_p": 8.52152246999448e-06,
+     "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+     "unit_of_analysis": "patient",
+     "n_patients": 50,
+     "diff_ci95": [
+      2.885850044200747,
+      9.3786596854881
+     ],
+     "n_a_better": 35,
+     "n_b_better": 4,
+     "n_ties": 11,
+     "primary": "wilcoxon_p"
+    }
+   },
+   "A0+stop (bán kính)": {
+    "n_patients": 50,
+    "n_nodules": 111,
+    "dice_3d": {
+     "mean": 0.7942998674827199,
+     "ci95": [
+      0.7694578221913447,
+      0.8184641597259457
+     ],
+     "n": 50
+    },
+    "abs_rel_volume_err": {
+     "mean": 0.3602613533768287,
+     "ci95": [
+      0.213888984413736,
+      0.6007903481961576
+     ],
+     "n": 50
+    },
+    "vs_A0": {
+     "metric": "dice",
+     "unit": "%",
+     "n_used": 50,
+     "mean_a": 79.429986748272,
+     "std_a": 8.91307027718531,
+     "mean_b": 73.90636202259245,
+     "std_b": 15.046641984794942,
+     "mean_diff": 5.523624725679538,
+     "std_diff": 11.990571261309501,
+     "t": 3.2573865040614667,
+     "p": 0.002044984598937096,
+     "wilcoxon_stat": 142.0,
+     "wilcoxon_p": 3.795669585019851e-05,
+     "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+     "unit_of_analysis": "patient",
+     "n_patients": 50,
+     "diff_ci95": [
+      2.501288481326214,
+      9.126391654297692
+     ],
+     "n_a_better": 38,
+     "n_b_better": 6,
+     "n_ties": 6,
+     "primary": "wilcoxon_p"
+    }
+   }
+  },
+  "luna16_test": {
+   "A0": {
+    "n_patients": 93,
+    "n_nodules": 165,
+    "dice_3d": {
+     "mean": 0.7828436938251887,
+     "ci95": [
+      0.757132117967955,
+      0.8061370643371215
+     ],
+     "n": 93
+    },
+    "abs_rel_volume_err": {
+     "mean": 0.4693017351590256,
+     "ci95": [
+      0.3284288723584632,
+      0.6512299728512749
+     ],
+     "n": 93
+    },
+    "vs_A0": null
+   },
+   "A0+stop (click)": {
+    "n_patients": 93,
+    "n_nodules": 165,
+    "dice_3d": {
+     "mean": 0.8181821472148445,
+     "ci95": [
+      0.7961628109149387,
+      0.8378083693494719
+     ],
+     "n": 93
+    },
+    "abs_rel_volume_err": {
+     "mean": 0.2523324897944458,
+     "ci95": [
+      0.20606276921680547,
+      0.30444432052501347
+     ],
+     "n": 93
+    },
+    "vs_A0": {
+     "metric": "dice",
+     "unit": "%",
+     "n_used": 93,
+     "mean_a": 81.81821472148444,
+     "std_a": 10.287823670225915,
+     "mean_b": 78.28436938251886,
+     "std_b": 12.07047965564075,
+     "mean_diff": 3.5338453389655715,
+     "std_diff": 10.47676990505448,
+     "t": 3.2528317984635096,
+     "p": 0.001598359275332808,
+     "wilcoxon_stat": 390.0,
+     "wilcoxon_p": 1.3808893978104081e-05,
+     "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+     "unit_of_analysis": "patient",
+     "n_patients": 93,
+     "diff_ci95": [
+      1.4674540578485624,
+      5.726093708438235
+     ],
+     "n_a_better": 52,
+     "n_b_better": 12,
+     "n_ties": 29,
+     "primary": "wilcoxon_p"
+    }
+   },
+   "A0+stop (bán kính)": {
+    "n_patients": 93,
+    "n_nodules": 165,
+    "dice_3d": {
+     "mean": 0.8205214889753482,
+     "ci95": [
+      0.8005016620164549,
+      0.8386483206404995
+     ],
+     "n": 93
+    },
+    "abs_rel_volume_err": {
+     "mean": 0.2468702980302346,
+     "ci95": [
+      0.20150949651679306,
+      0.29616486565019323
+     ],
+     "n": 93
+    },
+    "vs_A0": {
+     "metric": "dice",
+     "unit": "%",
+     "n_used": 93,
+     "mean_a": 82.05214889753479,
+     "std_a": 9.345569974380368,
+     "mean_b": 78.28436938251886,
+     "std_b": 12.07047965564075,
+     "mean_diff": 3.767779515015939,
+     "std_diff": 9.496589475857576,
+     "t": 3.826126198211378,
+     "p": 0.00023700825200849242,
+     "wilcoxon_stat": 530.0,
+     "wilcoxon_p": 1.3590138135877505e-06,
+     "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+     "unit_of_analysis": "patient",
+     "n_patients": 93,
+     "diff_ci95": [
+      1.9388908467480432,
+      5.775287150882745
+     ],
+     "n_a_better": 61,
+     "n_b_better": 16,
+     "n_ties": 16,
+     "primary": "wilcoxon_p"
+    }
+   }
+  },
+  "lidc_test": {
+   "A0": {
+    "n_patients": 83,
+    "n_nodules": 230,
+    "dice_3d": {
+     "mean": 0.7230275134458096,
+     "ci95": [
+      0.6865047303356804,
+      0.7571000602748668
+     ],
+     "n": 83
+    },
+    "abs_rel_volume_err": {
+     "mean": 0.8446602282848137,
+     "ci95": [
+      0.529495988806139,
+      1.2280547789839182
+     ],
+     "n": 83
+    },
+    "vs_A0": null
+   },
+   "A0+stop (click)": {
+    "n_patients": 83,
+    "n_nodules": 230,
+    "dice_3d": {
+     "mean": 0.7631166262291579,
+     "ci95": [
+      0.73260264929139,
+      0.7915880578809631
+     ],
+     "n": 83
+    },
+    "abs_rel_volume_err": {
+     "mean": 0.3292683982497462,
+     "ci95": [
+      0.2679390172173883,
+      0.400515793502179
+     ],
+     "n": 83
+    },
+    "vs_A0": {
+     "metric": "dice",
+     "unit": "%",
+     "n_used": 83,
+     "mean_a": 76.31166262291579,
+     "std_a": 13.69128230388108,
+     "mean_b": 72.30275134458095,
+     "std_b": 16.446670477563526,
+     "mean_diff": 4.008911278334814,
+     "std_diff": 11.789123019543432,
+     "t": 3.0980183908002212,
+     "p": 0.002667961175653886,
+     "wilcoxon_stat": 537.0,
+     "wilcoxon_p": 0.0002816430645383332,
+     "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+     "unit_of_analysis": "patient",
+     "n_patients": 83,
+     "diff_ci95": [
+      1.6506590753135455,
+      6.67294442168988
+     ],
+     "n_a_better": 50,
+     "n_b_better": 16,
+     "n_ties": 17,
+     "primary": "wilcoxon_p"
+    }
+   },
+   "A0+stop (bán kính)": {
+    "n_patients": 83,
+    "n_nodules": 230,
+    "dice_3d": {
+     "mean": 0.7622809687041997,
+     "ci95": [
+      0.7333204146261633,
+      0.7888445405784372
+     ],
+     "n": 83
+    },
+    "abs_rel_volume_err": {
+     "mean": 0.32099119500473117,
+     "ci95": [
+      0.26067393174573034,
+      0.38988782947705364
+     ],
+     "n": 83
+    },
+    "vs_A0": {
+     "metric": "dice",
+     "unit": "%",
+     "n_used": 83,
+     "mean_a": 76.22809687041998,
+     "std_a": 12.915461293776744,
+     "mean_b": 72.30275134458095,
+     "std_b": 16.446670477563526,
+     "mean_diff": 3.9253455258390004,
+     "std_diff": 10.61720137719234,
+     "t": 3.368269887502541,
+     "p": 0.0011542818097551005,
+     "wilcoxon_stat": 567.0,
+     "wilcoxon_p": 0.0001283915269019618,
+     "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+     "unit_of_analysis": "patient",
+     "n_patients": 83,
+     "diff_ci95": [
+      1.7796259254226825,
+      6.313526810962534
+     ],
+     "n_a_better": 51,
+     "n_b_better": 18,
+     "n_ties": 14,
+     "primary": "wilcoxon_p"
+    }
+   }
+  },
+  "lidc_test_unseen": {
+   "A0": {
+    "n_patients": 36,
+    "n_nodules": 112,
+    "dice_3d": {
+     "mean": 0.6679646349388981,
+     "ci95": [
+      0.6095621241030934,
+      0.7217668926912204
+     ],
+     "n": 36
+    },
+    "abs_rel_volume_err": {
+     "mean": 1.04386636480502,
+     "ci95": [
+      0.5185917787436766,
+      1.7545964056361283
+     ],
+     "n": 36
+    },
+    "vs_A0": null
+   },
+   "A0+stop (click)": {
+    "n_patients": 36,
+    "n_nodules": 112,
+    "dice_3d": {
+     "mean": 0.7053376467329345,
+     "ci95": [
+      0.6539590979713682,
+      0.7530356466266018
+     ],
+     "n": 36
+    },
+    "abs_rel_volume_err": {
+     "mean": 0.3846877136229574,
+     "ci95": [
+      0.3023439640085501,
+      0.4741092095192349
+     ],
+     "n": 36
+    },
+    "vs_A0": {
+     "metric": "dice",
+     "unit": "%",
+     "n_used": 36,
+     "mean_a": 70.53376467329346,
+     "std_a": 15.338271061673066,
+     "mean_b": 66.79646349388982,
+     "std_b": 17.58987445260776,
+     "mean_diff": 3.7373011794036475,
+     "std_diff": 11.236840206047594,
+     "t": 1.9955616227730586,
+     "p": 0.053811041090730004,
+     "wilcoxon_stat": 146.0,
+     "wilcoxon_p": 0.027350766036667994,
+     "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+     "unit_of_analysis": "patient",
+     "n_patients": 36,
+     "diff_ci95": [
+      0.3148536227626006,
+      7.306266452189862
+     ],
+     "n_a_better": 24,
+     "n_b_better": 8,
+     "n_ties": 4,
+     "primary": "wilcoxon_p"
+    }
+   },
+   "A0+stop (bán kính)": {
+    "n_patients": 36,
+    "n_nodules": 112,
+    "dice_3d": {
+     "mean": 0.7113907207115546,
+     "ci95": [
+      0.6629950363007878,
+      0.7561131659059225
+     ],
+     "n": 36
+    },
+    "abs_rel_volume_err": {
+     "mean": 0.3371684775438426,
+     "ci95": [
+      0.27655129015550806,
+      0.4021346720379433
+     ],
+     "n": 36
+    },
+    "vs_A0": {
+     "metric": "dice",
+     "unit": "%",
+     "n_used": 36,
+     "mean_a": 71.13907207115547,
+     "std_a": 14.522306833009925,
+     "mean_b": 66.79646349388982,
+     "std_b": 17.58987445260776,
+     "mean_diff": 4.342608577265646,
+     "std_diff": 10.715780839533334,
+     "t": 2.431521496545331,
+     "p": 0.020293954005471935,
+     "wilcoxon_stat": 103.0,
+     "wilcoxon_p": 0.0026079277845575447,
+     "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+     "unit_of_analysis": "patient",
+     "n_patients": 36,
+     "diff_ci95": [
+      0.997882198543455,
+      7.73314311307627
+     ],
+     "n_a_better": 26,
+     "n_b_better": 6,
+     "n_ties": 4,
+     "primary": "wilcoxon_p"
+    }
+   }
+  }
+ },
+ "ladder": {
+  "A1": {
+   "val_click": {
+    "epoch": 60,
+    "native": {
+     "dice_patch_mean": 82.47880637367344,
+     "dice_nodule_mean": 85.51143951104343,
+     "n_nodules": 111,
+     "dice_patient_mean": 85.21696530971636,
+     "n_patients": 50,
+     "dice_global": 87.08700611842788,
+     "pred_gt_ratio": 1.018546428870468,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 54,
+       "dice_nodule_mean": 84.70777373532007
+      },
+      "6-10": {
+       "n_nodules": 38,
+       "dice_nodule_mean": 85.1713847810586
+      },
+      "10-20": {
+       "n_nodules": 16,
+       "dice_nodule_mean": 88.2898152772937
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 89.46677930053731
+      }
+     }
+    }
+   },
+   "test_click": {
+    "epoch": 60,
+    "native": {
+     "dice_patch_mean": 83.48114867847846,
+     "dice_nodule_mean": 86.61687096340773,
+     "n_nodules": 165,
+     "dice_patient_mean": 86.72160108466672,
+     "n_patients": 93,
+     "dice_global": 87.2406779661017,
+     "pred_gt_ratio": 0.975537005799011,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 68,
+       "dice_nodule_mean": 85.27795219323929
+      },
+      "6-10": {
+       "n_nodules": 62,
+       "dice_nodule_mean": 87.21587091525353
+      },
+      "10-20": {
+       "n_nodules": 32,
+       "dice_nodule_mean": 87.65769838584652
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 93.4842049097321
+      }
+     }
+    }
+   }
+  },
+  "A2": {
+   "val_guided": {
+    "epoch": 86,
+    "native": {
+     "dice_patch_mean": 83.20605561705025,
+     "dice_nodule_mean": 86.19908860399558,
+     "n_nodules": 111,
+     "dice_patient_mean": 85.75886994969045,
+     "n_patients": 50,
+     "dice_global": 87.62460415269176,
+     "pred_gt_ratio": 1.0127794523988947,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 54,
+       "dice_nodule_mean": 84.87213979462119
+      },
+      "6-10": {
+       "n_nodules": 38,
+       "dice_nodule_mean": 86.83418867594476
+      },
+      "10-20": {
+       "n_nodules": 16,
+       "dice_nodule_mean": 88.38777117157058
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 90.36659256764507
+      }
+     }
+    }
+   },
+   "val_click": {
+    "epoch": 86,
+    "native": {
+     "dice_patch_mean": 82.33021695940053,
+     "dice_nodule_mean": 85.11026695679757,
+     "n_nodules": 111,
+     "dice_patient_mean": 85.18598854624446,
+     "n_patients": 50,
+     "dice_global": 87.16755147963728,
+     "pred_gt_ratio": 1.0326027798710542,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 54,
+       "dice_nodule_mean": 83.5629024354835
+      },
+      "6-10": {
+       "n_nodules": 38,
+       "dice_nodule_mean": 85.93372907001016
+      },
+      "10-20": {
+       "n_nodules": 16,
+       "dice_nodule_mean": 87.46927562136673
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 89.95092869538797
+      }
+     }
+    }
+   },
+   "test_guided": {
+    "epoch": 86,
+    "native": {
+     "dice_patch_mean": 84.42041439590918,
+     "dice_nodule_mean": 87.32977755961656,
+     "n_nodules": 165,
+     "dice_patient_mean": 87.42174742007388,
+     "n_patients": 93,
+     "dice_global": 88.1146794616874,
+     "pred_gt_ratio": 0.9479392153597775,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 68,
+       "dice_nodule_mean": 85.72387771166954
+      },
+      "6-10": {
+       "n_nodules": 62,
+       "dice_nodule_mean": 88.20777227179285
+      },
+      "10-20": {
+       "n_nodules": 32,
+       "dice_nodule_mean": 88.41510673071637
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 94.00810556970713
+      }
+     }
+    }
+   },
+   "test_click": {
+    "epoch": 86,
+    "native": {
+     "dice_patch_mean": 83.2992168227082,
+     "dice_nodule_mean": 86.27981752654689,
+     "n_nodules": 165,
+     "dice_patient_mean": 86.15956615873286,
+     "n_patients": 93,
+     "dice_global": 87.18763961280715,
+     "pred_gt_ratio": 0.9445872276962506,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 68,
+       "dice_nodule_mean": 84.8280310175074
+      },
+      "6-10": {
+       "n_nodules": 62,
+       "dice_nodule_mean": 86.89681695189654
+      },
+      "10-20": {
+       "n_nodules": 32,
+       "dice_nodule_mean": 87.38359806279364
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 94.66199788758382
+      }
+     }
+    }
+   }
+  },
+  "A3": {
+   "val_guided": {
+    "epoch": 83,
+    "native": {
+     "dice_patch_mean": 83.32325814752483,
+     "dice_nodule_mean": 86.38589057108368,
+     "n_nodules": 111,
+     "dice_patient_mean": 86.09489158579642,
+     "n_patients": 50,
+     "dice_global": 87.53433263586378,
+     "pred_gt_ratio": 1.0158356359373693,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 54,
+       "dice_nodule_mean": 85.60022007360365
+      },
+      "6-10": {
+       "n_nodules": 38,
+       "dice_nodule_mean": 86.45868159121427
+      },
+      "10-20": {
+       "n_nodules": 16,
+       "dice_nodule_mean": 88.14209819369312
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 90.23949928348614
+      }
+     }
+    }
+   },
+   "val_click": {
+    "epoch": 83,
+    "native": {
+     "dice_patch_mean": 82.20240850035184,
+     "dice_nodule_mean": 85.14764487544684,
+     "n_nodules": 111,
+     "dice_patient_mean": 85.03859307281738,
+     "n_patients": 50,
+     "dice_global": 86.9394301528398,
+     "pred_gt_ratio": 0.9968600854056769,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 54,
+       "dice_nodule_mean": 83.8368682813811
+      },
+      "6-10": {
+       "n_nodules": 38,
+       "dice_nodule_mean": 85.67576249799309
+      },
+      "10-20": {
+       "n_nodules": 16,
+       "dice_nodule_mean": 87.54668819070078
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 89.2572360016898
+      }
+     }
+    }
+   },
+   "test_guided": {
+    "epoch": 83,
+    "native": {
+     "dice_patch_mean": 85.25419464598707,
+     "dice_nodule_mean": 88.00465624108955,
+     "n_nodules": 165,
+     "dice_patient_mean": 88.19540551983684,
+     "n_patients": 93,
+     "dice_global": 88.99769269304042,
+     "pred_gt_ratio": 0.979909793161366,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 68,
+       "dice_nodule_mean": 86.63684250248454
+      },
+      "6-10": {
+       "n_nodules": 62,
+       "dice_nodule_mean": 88.43585200666807
+      },
+      "10-20": {
+       "n_nodules": 32,
+       "dice_nodule_mean": 89.52317849312394
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 93.8994844724785
+      }
+     }
+    }
+   },
+   "test_click": {
+    "epoch": 83,
+    "native": {
+     "dice_patch_mean": 83.19153014708066,
+     "dice_nodule_mean": 86.61342804896812,
+     "n_nodules": 165,
+     "dice_patient_mean": 86.58609499514836,
+     "n_patients": 93,
+     "dice_global": 87.35934389740181,
+     "pred_gt_ratio": 0.938527586930868,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 68,
+       "dice_nodule_mean": 84.93054321993822
+      },
+      "6-10": {
+       "n_nodules": 62,
+       "dice_nodule_mean": 87.58338208061055
+      },
+      "10-20": {
+       "n_nodules": 32,
+       "dice_nodule_mean": 87.57449708560343
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 94.46169779559204
+      }
+     }
+    }
+   }
+  },
+  "A3-SE": {
+   "val_guided": {
+    "epoch": 91,
+    "native": {
+     "dice_patch_mean": 83.08292625562595,
+     "dice_nodule_mean": 86.42729345131622,
+     "n_nodules": 111,
+     "dice_patient_mean": 86.09139985938224,
+     "n_patients": 50,
+     "dice_global": 87.50590506706102,
+     "pred_gt_ratio": 1.038306958050741,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 54,
+       "dice_nodule_mean": 85.55657411923933
+      },
+      "6-10": {
+       "n_nodules": 38,
+       "dice_nodule_mean": 86.68077915687252
+      },
+      "10-20": {
+       "n_nodules": 16,
+       "dice_nodule_mean": 88.1092080722474
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 89.91921118002057
+      }
+     }
+    }
+   },
+   "val_click": {
+    "epoch": 91,
+    "native": {
+     "dice_patch_mean": 81.6977149773716,
+     "dice_nodule_mean": 85.0841874724585,
+     "n_nodules": 111,
+     "dice_patient_mean": 84.74538943942424,
+     "n_patients": 50,
+     "dice_global": 86.43057594447528,
+     "pred_gt_ratio": 1.0176986519300009,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 54,
+       "dice_nodule_mean": 84.02680272163161
+      },
+      "6-10": {
+       "n_nodules": 38,
+       "dice_nodule_mean": 85.5828934335278
+      },
+      "10-20": {
+       "n_nodules": 16,
+       "dice_nodule_mean": 86.78988717465677
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 88.70310573540591
+      }
+     }
+    }
+   },
+   "test_guided": {
+    "epoch": 91,
+    "native": {
+     "dice_patch_mean": 85.4744915691203,
+     "dice_nodule_mean": 87.98851678067705,
+     "n_nodules": 165,
+     "dice_patient_mean": 88.1620706266909,
+     "n_patients": 93,
+     "dice_global": 89.10280305522056,
+     "pred_gt_ratio": 0.9810029900019547,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 68,
+       "dice_nodule_mean": 86.47872145910075
+      },
+      "6-10": {
+       "n_nodules": 62,
+       "dice_nodule_mean": 88.52446377999615
+      },
+      "10-20": {
+       "n_nodules": 32,
+       "dice_nodule_mean": 89.63586365569678
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 93.56260608360012
+      }
+     }
+    }
+   },
+   "test_click": {
+    "epoch": 91,
+    "native": {
+     "dice_patch_mean": 83.32838977036975,
+     "dice_nodule_mean": 86.64160933293815,
+     "n_nodules": 165,
+     "dice_patient_mean": 86.48138662568047,
+     "n_patients": 93,
+     "dice_global": 87.16832727394264,
+     "pred_gt_ratio": 0.9495029936218118,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 68,
+       "dice_nodule_mean": 85.32245180603468
+      },
+      "6-10": {
+       "n_nodules": 62,
+       "dice_nodule_mean": 87.42411192646335
+      },
+      "10-20": {
+       "n_nodules": 32,
+       "dice_nodule_mean": 87.22606346316768
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 94.13661562078168
+      }
+     }
+    }
+   }
+  },
+  "A4": {
+   "val_guided": {
+    "epoch": 88,
+    "native": {
+     "dice_patch_mean": 82.85706890241778,
+     "dice_nodule_mean": 86.28592083598713,
+     "n_nodules": 111,
+     "dice_patient_mean": 86.04451443833483,
+     "n_patients": 50,
+     "dice_global": 87.4395081728872,
+     "pred_gt_ratio": 1.0156995729716152,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 54,
+       "dice_nodule_mean": 85.21800057030649
+      },
+      "6-10": {
+       "n_nodules": 38,
+       "dice_nodule_mean": 86.83287540356913
+      },
+      "10-20": {
+       "n_nodules": 16,
+       "dice_nodule_mean": 87.88823755174353
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 90.03470527816586
+      }
+     }
+    }
+   },
+   "val_click": {
+    "epoch": 88,
+    "native": {
+     "dice_patch_mean": 80.96771765878977,
+     "dice_nodule_mean": 84.5591727651293,
+     "n_nodules": 111,
+     "dice_patient_mean": 84.54230148940334,
+     "n_patients": 50,
+     "dice_global": 85.91907831284027,
+     "pred_gt_ratio": 0.9858808507075274,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 54,
+       "dice_nodule_mean": 83.06463638272986
+      },
+      "6-10": {
+       "n_nodules": 38,
+       "dice_nodule_mean": 85.28708093387495
+      },
+      "10-20": {
+       "n_nodules": 16,
+       "dice_nodule_mean": 87.33052713008361
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 87.46010089778461
+      }
+     }
+    }
+   },
+   "test_guided": {
+    "epoch": 88,
+    "native": {
+     "dice_patch_mean": 85.11399257371538,
+     "dice_nodule_mean": 87.75093070883693,
+     "n_nodules": 165,
+     "dice_patient_mean": 87.78084618115993,
+     "n_patients": 93,
+     "dice_global": 88.48810128803693,
+     "pred_gt_ratio": 0.9801849023000572,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 68,
+       "dice_nodule_mean": 86.27544014901281
+      },
+      "6-10": {
+       "n_nodules": 62,
+       "dice_nodule_mean": 88.33355289848545
+      },
+      "10-20": {
+       "n_nodules": 32,
+       "dice_nodule_mean": 89.28913942013494
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 92.74696522493596
+      }
+     }
+    }
+   },
+   "test_click": {
+    "epoch": 88,
+    "native": {
+     "dice_patch_mean": 82.74580707716707,
+     "dice_nodule_mean": 86.01383946419612,
+     "n_nodules": 165,
+     "dice_patient_mean": 85.87122502236949,
+     "n_patients": 93,
+     "dice_global": 86.75121223424097,
+     "pred_gt_ratio": 0.9409673706082083,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 68,
+       "dice_nodule_mean": 84.12216335241524
+      },
+      "6-10": {
+       "n_nodules": 62,
+       "dice_nodule_mean": 87.1834035939756
+      },
+      "10-20": {
+       "n_nodules": 32,
+       "dice_nodule_mean": 87.0362451734353
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 93.81517841723556
+      }
+     }
+    }
+   }
+  },
+  "A5": {
+   "val_guided": {
+    "epoch": 65,
+    "native": {
+     "dice_patch_mean": 83.38102017780177,
+     "dice_nodule_mean": 86.44779798212025,
+     "n_nodules": 111,
+     "dice_patient_mean": 86.23633961570148,
+     "n_patients": 50,
+     "dice_global": 87.52836122948212,
+     "pred_gt_ratio": 1.0066461525579837,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 54,
+       "dice_nodule_mean": 85.51404210974677
+      },
+      "6-10": {
+       "n_nodules": 38,
+       "dice_nodule_mean": 86.72677811263323
+      },
+      "10-20": {
+       "n_nodules": 16,
+       "dice_nodule_mean": 88.24166721348261
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 90.15435279774536
+      }
+     }
+    }
+   },
+   "val_click": {
+    "epoch": 65,
+    "native": {
+     "dice_patch_mean": 82.24136861856026,
+     "dice_nodule_mean": 84.81245115564285,
+     "n_nodules": 111,
+     "dice_patient_mean": 85.0217882686399,
+     "n_patients": 50,
+     "dice_global": 86.70261120341056,
+     "pred_gt_ratio": 1.0033283094699825,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 54,
+       "dice_nodule_mean": 82.90982350389761
+      },
+      "6-10": {
+       "n_nodules": 38,
+       "dice_nodule_mean": 85.95572759292376
+      },
+      "10-20": {
+       "n_nodules": 16,
+       "dice_nodule_mean": 87.71483351115482
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 89.09887478543533
+      }
+     }
+    }
+   },
+   "test_guided": {
+    "epoch": 65,
+    "native": {
+     "dice_patch_mean": 85.21535597033517,
+     "dice_nodule_mean": 87.798640329094,
+     "n_nodules": 165,
+     "dice_patient_mean": 87.9678592539578,
+     "n_patients": 93,
+     "dice_global": 89.30922435314027,
+     "pred_gt_ratio": 0.9807206411490874,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 68,
+       "dice_nodule_mean": 86.22115924652914
+      },
+      "6-10": {
+       "n_nodules": 62,
+       "dice_nodule_mean": 88.15579059691642
+      },
+      "10-20": {
+       "n_nodules": 32,
+       "dice_nodule_mean": 89.8751089083647
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 94.02477448668104
+      }
+     }
+    }
+   },
+   "test_click": {
+    "epoch": 65,
+    "native": {
+     "dice_patch_mean": 82.76587468353942,
+     "dice_nodule_mean": 86.00618911761853,
+     "n_nodules": 165,
+     "dice_patient_mean": 85.8192004044201,
+     "n_patients": 93,
+     "dice_global": 87.0234926599417,
+     "pred_gt_ratio": 0.9420822865913254,
+     "per_diameter_mm": {
+      "0-6": {
+       "n_nodules": 68,
+       "dice_nodule_mean": 83.90710520821824
+      },
+      "6-10": {
+       "n_nodules": 62,
+       "dice_nodule_mean": 87.28277476813933
+      },
+      "10-20": {
+       "n_nodules": 32,
+       "dice_nodule_mean": 87.21533766342888
+      },
+      "20-inf": {
+       "n_nodules": 3,
+       "dice_nodule_mean": 94.30506979795061
+      }
+     }
+    }
+   }
+  }
+ },
+ "a3_seeds": {
+  "val_guided": {
+   "per_seed": {
+    "42": 86.38589057108368,
+    "7": 86.60605699193393,
+    "123": 86.59472422995013
+   },
+   "mean": 86.52889059765592,
+   "std": 0.12397122074614733,
+   "n": 3
+  },
+  "val_click": {
+   "per_seed": {
+    "42": 85.14764487544684,
+    "7": 84.98053823731071,
+    "123": 84.85724414831923
+   },
+   "mean": 84.99514242035893,
+   "std": 0.1457501533479184,
+   "n": 3
+  },
+  "test_guided": {
+   "per_seed": {
+    "42": 88.00465624108955,
+    "7": 87.86470482215121,
+    "123": 87.87965254925109
+   },
+   "mean": 87.91633787083062,
+   "std": 0.07685024092518179,
+   "n": 3
+  },
+  "test_click": {
+   "per_seed": {
+    "42": 86.61342804896812,
+    "7": 85.86006745655924,
+    "123": 85.87744317158939
+   },
+   "mean": 86.11697955903891,
+   "std": 0.4300247739758043,
+   "n": 3
+  }
+ },
+ "lidc_a3": {
+  "val_guided": {
+   "epoch": 65,
+   "native": {
+    "dice_patch_mean": 81.54672433592313,
+    "dice_nodule_mean": 84.20031309555978,
+    "n_nodules": 258,
+    "dice_patient_mean": 84.38266616778569,
+    "n_patients": 79,
+    "dice_global": 86.96392302022072,
+    "pred_gt_ratio": 0.9480369216783144,
+    "per_diameter_mm": {
+     "0-6": {
+      "n_nodules": 136,
+      "dice_nodule_mean": 81.95185408997429
+     },
+     "6-10": {
+      "n_nodules": 83,
+      "dice_nodule_mean": 86.84140890629133
+     },
+     "10-20": {
+      "n_nodules": 30,
+      "dice_nodule_mean": 86.20448674291457
+     },
+     "20-inf": {
+      "n_nodules": 9,
+      "dice_nodule_mean": 87.13967565647785
+     }
+    }
+   }
+  },
+  "val_click": {
+   "epoch": 65,
+   "native": {
+    "dice_patch_mean": 79.72329369144823,
+    "dice_nodule_mean": 81.35304974746802,
+    "n_nodules": 258,
+    "dice_patient_mean": 81.49224878582703,
+    "n_patients": 79,
+    "dice_global": 84.9479796821581,
+    "pred_gt_ratio": 0.959571072164629,
+    "per_diameter_mm": {
+     "0-6": {
+      "n_nodules": 136,
+      "dice_nodule_mean": 79.47253934724958
+     },
+     "6-10": {
+      "n_nodules": 83,
+      "dice_nodule_mean": 83.14703542551332
+     },
+     "10-20": {
+      "n_nodules": 30,
+      "dice_nodule_mean": 83.82687981939135
+     },
+     "20-inf": {
+      "n_nodules": 9,
+      "dice_nodule_mean": 84.97901652460641
+     }
+    }
+   }
+  },
+  "test_guided": {
+   "epoch": 65,
+   "native": {
+    "dice_patch_mean": 82.22878754188342,
+    "dice_nodule_mean": 84.47197193363863,
+    "n_nodules": 230,
+    "dice_patient_mean": 85.44676728404464,
+    "n_patients": 83,
+    "dice_global": 85.79590964916964,
+    "pred_gt_ratio": 0.9751875436722963,
+    "per_diameter_mm": {
+     "0-6": {
+      "n_nodules": 115,
+      "dice_nodule_mean": 82.53482954987592
+     },
+     "6-10": {
+      "n_nodules": 76,
+      "dice_nodule_mean": 85.50412102165143
+     },
+     "10-20": {
+      "n_nodules": 32,
+      "dice_nodule_mean": 87.49200467036415
+     },
+     "20-inf": {
+      "n_nodules": 7,
+      "dice_nodule_mean": 91.28439991485567
+     }
+    }
+   }
+  },
+  "test_click": {
+   "epoch": 65,
+   "native": {
+    "dice_patch_mean": 79.76009295485113,
+    "dice_nodule_mean": 82.33328633261314,
+    "n_nodules": 230,
+    "dice_patient_mean": 83.64038122324622,
+    "n_patients": 83,
+    "dice_global": 82.87871700634814,
+    "pred_gt_ratio": 0.972998984825113,
+    "per_diameter_mm": {
+     "0-6": {
+      "n_nodules": 115,
+      "dice_nodule_mean": 80.84106199251704
+     },
+     "6-10": {
+      "n_nodules": 76,
+      "dice_nodule_mean": 82.37438672103796
+     },
+     "10-20": {
+      "n_nodules": 32,
+      "dice_nodule_mean": 85.81415796987706
+     },
+     "20-inf": {
+      "n_nodules": 7,
+      "dice_nodule_mean": 90.48961164665849
+     }
+    }
+   }
+  }
+ },
+ "tests": [
+  {
+   "split": "val",
+   "mode": "guided",
+   "a": "A2",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 111,
+   "mean_a": 86.19908860399556,
+   "std_a": 6.246465813246579,
+   "mean_b": 85.51143951104345,
+   "std_b": 7.4521615013460485,
+   "mean_diff": 0.6876490929521368,
+   "std_diff": 4.218121371440003,
+   "t": 1.7175496171969291,
+   "p": 0.08869278636242181,
+   "wilcoxon_stat": 2771.0,
+   "wilcoxon_p": 0.3214193514432382,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "nodule",
+   "diff_ci95": [
+    -0.028089939173950692,
+    1.5323772087624772
+   ],
+   "n_a_better": 61,
+   "n_b_better": 50,
+   "n_ties": 0,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.3214193514432382,
+   "holm_family_size": 3,
+   "n_units": 111
+  },
+  {
+   "split": "val",
+   "mode": "guided",
+   "a": "A3",
+   "b": "A2",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 111,
+   "mean_a": 86.38589057108368,
+   "std_a": 6.137080641109248,
+   "mean_b": 86.19908860399556,
+   "std_b": 6.246465813246579,
+   "mean_diff": 0.1868019670880844,
+   "std_diff": 2.732820353072439,
+   "t": 0.720164735080075,
+   "p": 0.4729510838223031,
+   "wilcoxon_stat": 2511.0,
+   "wilcoxon_p": 0.14134228511387517,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "nodule",
+   "diff_ci95": [
+    -0.3287118037494122,
+    0.6863414363755704
+   ],
+   "n_a_better": 63,
+   "n_b_better": 46,
+   "n_ties": 2,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.28268457022775034,
+   "holm_family_size": 3,
+   "n_units": 111
+  },
+  {
+   "split": "val",
+   "mode": "guided",
+   "a": "A3",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 111,
+   "mean_a": 86.38589057108368,
+   "std_a": 6.137080641109248,
+   "mean_b": 85.51143951104345,
+   "std_b": 7.4521615013460485,
+   "mean_diff": 0.8744510600402212,
+   "std_diff": 3.3111844555604826,
+   "t": 2.782361936052079,
+   "p": 0.0063523577322040885,
+   "wilcoxon_stat": 2217.0,
+   "wilcoxon_p": 0.01271285346368459,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "nodule",
+   "diff_ci95": [
+    0.29336699143395745,
+    1.5043244310997472
+   ],
+   "n_a_better": 65,
+   "n_b_better": 45,
+   "n_ties": 1,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.038138560391053775,
+   "holm_family_size": 3,
+   "n_units": 111
+  },
+  {
+   "split": "val",
+   "mode": "guided",
+   "a": "A2",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 50,
+   "mean_a": 85.75886994969046,
+   "std_a": 5.920184068357641,
+   "mean_b": 85.21696530971636,
+   "std_b": 6.272369341788555,
+   "mean_diff": 0.5419046399740841,
+   "std_diff": 2.382374984666553,
+   "t": 1.6084136550643036,
+   "p": 0.11416966211628803,
+   "wilcoxon_stat": 453.0,
+   "wilcoxon_p": 0.07556206690378708,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "patient",
+   "diff_ci95": [
+    -0.10425121841974351,
+    1.2066641836297973
+   ],
+   "n_a_better": 31,
+   "n_b_better": 19,
+   "n_ties": 0,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.15112413380757417,
+   "holm_family_size": 3,
+   "n_units": 50
+  },
+  {
+   "split": "val",
+   "mode": "guided",
+   "a": "A3",
+   "b": "A2",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 50,
+   "mean_a": 86.09489158579643,
+   "std_a": 5.645480666073061,
+   "mean_b": 85.75886994969046,
+   "std_b": 5.920184068357641,
+   "mean_diff": 0.33602163610596675,
+   "std_diff": 1.9889513680765565,
+   "t": 1.1946153200603644,
+   "p": 0.23798795547879895,
+   "wilcoxon_stat": 597.0,
+   "wilcoxon_p": 0.7018365959451138,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "patient",
+   "diff_ci95": [
+    -0.16452398069221208,
+    0.9234663377891499
+   ],
+   "n_a_better": 24,
+   "n_b_better": 26,
+   "n_ties": 0,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.7018365959451138,
+   "holm_family_size": 3,
+   "n_units": 50
+  },
+  {
+   "split": "val",
+   "mode": "guided",
+   "a": "A3",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 50,
+   "mean_a": 86.09489158579643,
+   "std_a": 5.645480666073061,
+   "mean_b": 85.21696530971636,
+   "std_b": 6.272369341788555,
+   "mean_diff": 0.8779262760800509,
+   "std_diff": 2.3032816114636523,
+   "t": 2.695231100306353,
+   "p": 0.009610177158574453,
+   "wilcoxon_stat": 368.0,
+   "wilcoxon_p": 0.008587735636506721,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "patient",
+   "diff_ci95": [
+    0.2706559370177946,
+    1.543107197283164
+   ],
+   "n_a_better": 34,
+   "n_b_better": 16,
+   "n_ties": 0,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.025763206909520164,
+   "holm_family_size": 3,
+   "n_units": 50
+  },
+  {
+   "split": "val",
+   "mode": "click",
+   "a": "A2",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 111,
+   "mean_a": 85.11026695679755,
+   "std_a": 8.13666627609891,
+   "mean_b": 85.51143951104345,
+   "std_b": 7.4521615013460485,
+   "mean_diff": -0.4011725542458909,
+   "std_diff": 4.090621855237279,
+   "t": -1.0332451339325943,
+   "p": 0.3037555132869737,
+   "wilcoxon_stat": 2833.0,
+   "wilcoxon_p": 0.5127154465549215,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "nodule",
+   "diff_ci95": [
+    -1.2228741498305191,
+    0.2884927353495745
+   ],
+   "n_a_better": 49,
+   "n_b_better": 61,
+   "n_ties": 1,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.7371304975523154,
+   "holm_family_size": 3,
+   "n_units": 111
+  },
+  {
+   "split": "val",
+   "mode": "click",
+   "a": "A3",
+   "b": "A2",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 111,
+   "mean_a": 85.14764487544683,
+   "std_a": 7.431280977364796,
+   "mean_b": 85.11026695679755,
+   "std_b": 8.13666627609891,
+   "mean_diff": 0.037377918649278724,
+   "std_diff": 2.739001671255975,
+   "t": 0.14377530799772006,
+   "p": 0.8859409662436578,
+   "wilcoxon_stat": 2751.0,
+   "wilcoxon_p": 0.3685652487761577,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "nodule",
+   "diff_ci95": [
+    -0.41701215789629975,
+    0.5898833916068973
+   ],
+   "n_a_better": 52,
+   "n_b_better": 58,
+   "n_ties": 1,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.7371304975523154,
+   "holm_family_size": 3,
+   "n_units": 111
+  },
+  {
+   "split": "val",
+   "mode": "click",
+   "a": "A3",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 111,
+   "mean_a": 85.14764487544683,
+   "std_a": 7.431280977364796,
+   "mean_b": 85.51143951104345,
+   "std_b": 7.4521615013460485,
+   "mean_diff": -0.3637946355966122,
+   "std_diff": 3.3507202845931046,
+   "t": -1.1438777314282982,
+   "p": 0.25515750131271087,
+   "wilcoxon_stat": 2602.0,
+   "wilcoxon_p": 0.17910134053265447,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "nodule",
+   "diff_ci95": [
+    -1.0051372403192804,
+    0.23452183983790936
+   ],
+   "n_a_better": 49,
+   "n_b_better": 61,
+   "n_ties": 1,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.5373040215979634,
+   "holm_family_size": 3,
+   "n_units": 111
+  },
+  {
+   "split": "val",
+   "mode": "click",
+   "a": "A2",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 50,
+   "mean_a": 85.18598854624445,
+   "std_a": 6.025665497173578,
+   "mean_b": 85.21696530971636,
+   "std_b": 6.272369341788555,
+   "mean_diff": -0.03097676347189747,
+   "std_diff": 2.4455533769387516,
+   "t": -0.08956614775510999,
+   "p": 0.9289970870778742,
+   "wilcoxon_stat": 559.0,
+   "wilcoxon_p": 0.5946011517764428,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "patient",
+   "diff_ci95": [
+    -0.6894645176481323,
+    0.6638892582981707
+   ],
+   "n_a_better": 25,
+   "n_b_better": 24,
+   "n_ties": 1,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 1.0,
+   "holm_family_size": 3,
+   "n_units": 50
+  },
+  {
+   "split": "val",
+   "mode": "click",
+   "a": "A3",
+   "b": "A2",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 50,
+   "mean_a": 85.0385930728174,
+   "std_a": 6.012646511256153,
+   "mean_b": 85.18598854624445,
+   "std_b": 6.025665497173578,
+   "mean_diff": -0.1473954734270785,
+   "std_diff": 1.660123204736956,
+   "t": -0.6278108665615754,
+   "p": 0.5330429555742264,
+   "wilcoxon_stat": 565.0,
+   "wilcoxon_p": 0.49032624846387485,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "patient",
+   "diff_ci95": [
+    -0.5996448462130541,
+    0.310143089781101
+   ],
+   "n_a_better": 25,
+   "n_b_better": 25,
+   "n_ties": 0,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 1.0,
+   "holm_family_size": 3,
+   "n_units": 50
+  },
+  {
+   "split": "val",
+   "mode": "click",
+   "a": "A3",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 50,
+   "mean_a": 85.0385930728174,
+   "std_a": 6.012646511256153,
+   "mean_b": 85.21696530971636,
+   "std_b": 6.272369341788555,
+   "mean_diff": -0.178372236898976,
+   "std_diff": 2.0896650736434887,
+   "t": -0.6035810229950639,
+   "p": 0.5489063233060414,
+   "wilcoxon_stat": 564.0,
+   "wilcoxon_p": 0.4843032319103049,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "patient",
+   "diff_ci95": [
+    -0.7345026421659159,
+    0.4095766265573441
+   ],
+   "n_a_better": 26,
+   "n_b_better": 24,
+   "n_ties": 0,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 1.0,
+   "holm_family_size": 3,
+   "n_units": 50
+  },
+  {
+   "split": "test",
+   "mode": "guided",
+   "a": "A2",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 165,
+   "mean_a": 87.32977755961655,
+   "std_a": 7.185225718566081,
+   "mean_b": 86.61687096340773,
+   "std_b": 8.074325122401062,
+   "mean_diff": 0.7129065962088253,
+   "std_diff": 4.022127057146946,
+   "t": 2.276768213698006,
+   "p": 0.02409275897903049,
+   "wilcoxon_stat": 6031.0,
+   "wilcoxon_p": 0.22814676017026003,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "nodule",
+   "diff_ci95": [
+    0.1408273638399958,
+    1.3581253052479458
+   ],
+   "n_a_better": 90,
+   "n_b_better": 74,
+   "n_ties": 1,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.22814676017026003,
+   "holm_family_size": 3,
+   "n_units": 165
+  },
+  {
+   "split": "test",
+   "mode": "guided",
+   "a": "A3",
+   "b": "A2",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 165,
+   "mean_a": 88.00465624108952,
+   "std_a": 6.081230163054345,
+   "mean_b": 87.32977755961655,
+   "std_b": 7.185225718566081,
+   "mean_diff": 0.6748786814729718,
+   "std_diff": 3.0576385970572963,
+   "t": 2.8351858307408517,
+   "p": 0.00515654955684553,
+   "wilcoxon_stat": 5209.0,
+   "wilcoxon_p": 0.010625518194085337,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "nodule",
+   "diff_ci95": [
+    0.2406442010642639,
+    1.1738690881381295
+   ],
+   "n_a_better": 92,
+   "n_b_better": 72,
+   "n_ties": 1,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.021251036388170674,
+   "holm_family_size": 3,
+   "n_units": 165
+  },
+  {
+   "split": "test",
+   "mode": "guided",
+   "a": "A3",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 165,
+   "mean_a": 88.00465624108952,
+   "std_a": 6.081230163054345,
+   "mean_b": 86.61687096340773,
+   "std_b": 8.074325122401062,
+   "mean_diff": 1.3877852776817972,
+   "std_diff": 4.2958271014460685,
+   "t": 4.149707201919112,
+   "p": 5.334787257685262e-05,
+   "wilcoxon_stat": 4194.0,
+   "wilcoxon_p": 3.720071622441663e-05,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "nodule",
+   "diff_ci95": [
+    0.7803686662919875,
+    2.0703299642204898
+   ],
+   "n_a_better": 105,
+   "n_b_better": 58,
+   "n_ties": 2,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.00011160214867324989,
+   "holm_family_size": 3,
+   "n_units": 165
+  },
+  {
+   "split": "test",
+   "mode": "guided",
+   "a": "A2",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 93,
+   "mean_a": 87.4217474200739,
+   "std_a": 6.57106902892204,
+   "mean_b": 86.7216010846667,
+   "std_b": 7.580245402789889,
+   "mean_diff": 0.7001463354071623,
+   "std_diff": 3.120771208057552,
+   "t": 2.1635571114033403,
+   "p": 0.03308950248353426,
+   "wilcoxon_stat": 1937.0,
+   "wilcoxon_p": 0.4315353662265978,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "patient",
+   "diff_ci95": [
+    0.10592645278977668,
+    1.3581882195309698
+   ],
+   "n_a_better": 44,
+   "n_b_better": 48,
+   "n_ties": 1,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.4315353662265978,
+   "holm_family_size": 3,
+   "n_units": 93
+  },
+  {
+   "split": "test",
+   "mode": "guided",
+   "a": "A3",
+   "b": "A2",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 93,
+   "mean_a": 88.19540551983684,
+   "std_a": 5.3118114216269685,
+   "mean_b": 87.4217474200739,
+   "std_b": 6.57106902892204,
+   "mean_diff": 0.7736580997629394,
+   "std_diff": 3.060641131712687,
+   "t": 2.4376881187479293,
+   "p": 0.016703608512568722,
+   "wilcoxon_stat": 1376.0,
+   "wilcoxon_p": 0.0019242918788533842,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "patient",
+   "diff_ci95": [
+    0.22370245260450425,
+    1.475689801403695
+   ],
+   "n_a_better": 59,
+   "n_b_better": 34,
+   "n_ties": 0,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.0038485837577067685,
+   "holm_family_size": 3,
+   "n_units": 93
+  },
+  {
+   "split": "test",
+   "mode": "guided",
+   "a": "A3",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 93,
+   "mean_a": 88.19540551983684,
+   "std_a": 5.3118114216269685,
+   "mean_b": 86.7216010846667,
+   "std_b": 7.580245402789889,
+   "mean_diff": 1.4738044351701018,
+   "std_diff": 3.857663141530062,
+   "t": 3.684317355181435,
+   "p": 0.0003870490827932918,
+   "wilcoxon_stat": 1181.0,
+   "wilcoxon_p": 0.00019121202496342205,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "patient",
+   "diff_ci95": [
+    0.7600980805345658,
+    2.323893903442349
+   ],
+   "n_a_better": 59,
+   "n_b_better": 33,
+   "n_ties": 1,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.0005736360748902662,
+   "holm_family_size": 3,
+   "n_units": 93
+  },
+  {
+   "split": "test",
+   "mode": "click",
+   "a": "A2",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 165,
+   "mean_a": 86.27981752654688,
+   "std_a": 9.447860861193291,
+   "mean_b": 86.61687096340773,
+   "std_b": 8.074325122401062,
+   "mean_diff": -0.3370534368608407,
+   "std_diff": 3.882351083579195,
+   "t": -1.1151824486528574,
+   "p": 0.2664037173001162,
+   "wilcoxon_stat": 5823.0,
+   "wilcoxon_p": 0.12194540396035321,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "nodule",
+   "diff_ci95": [
+    -0.9461665085790287,
+    0.24645774939641898
+   ],
+   "n_a_better": 75,
+   "n_b_better": 89,
+   "n_ties": 1,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.36583621188105964,
+   "holm_family_size": 3,
+   "n_units": 165
+  },
+  {
+   "split": "test",
+   "mode": "click",
+   "a": "A3",
+   "b": "A2",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 165,
+   "mean_a": 86.61342804896812,
+   "std_a": 8.76709399219106,
+   "mean_b": 86.27981752654688,
+   "std_b": 9.447860861193291,
+   "mean_diff": 0.33361052242121797,
+   "std_diff": 2.49632978151285,
+   "t": 1.7166420810769243,
+   "p": 0.0879326101470313,
+   "wilcoxon_stat": 5648.0,
+   "wilcoxon_p": 0.17724370269603829,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "nodule",
+   "diff_ci95": [
+    -0.030300854618212143,
+    0.7248713652778034
+   ],
+   "n_a_better": 90,
+   "n_b_better": 70,
+   "n_ties": 5,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.36583621188105964,
+   "holm_family_size": 3,
+   "n_units": 165
+  },
+  {
+   "split": "test",
+   "mode": "click",
+   "a": "A3",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 165,
+   "mean_a": 86.61342804896812,
+   "std_a": 8.76709399219106,
+   "mean_b": 86.61687096340773,
+   "std_b": 8.074325122401062,
+   "mean_diff": -0.0034429144396227684,
+   "std_diff": 3.6169162619742283,
+   "t": -0.012227276918282742,
+   "p": 0.9902591491883594,
+   "wilcoxon_stat": 6274.0,
+   "wilcoxon_p": 0.49796010490122555,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "nodule",
+   "diff_ci95": [
+    -0.5552347166489568,
+    0.563596244326486
+   ],
+   "n_a_better": 79,
+   "n_b_better": 84,
+   "n_ties": 2,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.49796010490122555,
+   "holm_family_size": 3,
+   "n_units": 165
+  },
+  {
+   "split": "test",
+   "mode": "click",
+   "a": "A2",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 93,
+   "mean_a": 86.15956615873284,
+   "std_a": 9.307522294138638,
+   "mean_b": 86.7216010846667,
+   "std_b": 7.580245402789889,
+   "mean_diff": -0.5620349259338762,
+   "std_diff": 3.219956324747361,
+   "t": -1.6832739312425629,
+   "p": 0.09571267807145954,
+   "wilcoxon_stat": 1739.0,
+   "wilcoxon_p": 0.08711684793056344,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "patient",
+   "diff_ci95": [
+    -1.2700714858320123,
+    0.03591777753960202
+   ],
+   "n_a_better": 38,
+   "n_b_better": 55,
+   "n_ties": 0,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.2613505437916903,
+   "holm_family_size": 3,
+   "n_units": 93
+  },
+  {
+   "split": "test",
+   "mode": "click",
+   "a": "A3",
+   "b": "A2",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 93,
+   "mean_a": 86.58609499514834,
+   "std_a": 8.868035646822607,
+   "mean_b": 86.15956615873284,
+   "std_b": 9.307522294138638,
+   "mean_diff": 0.4265288364154943,
+   "std_diff": 1.953834143418451,
+   "t": 2.105242736052842,
+   "p": 0.037995309674761064,
+   "wilcoxon_stat": 1631.0,
+   "wilcoxon_p": 0.09376436854267359,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "patient",
+   "diff_ci95": [
+    0.053739074793493206,
+    0.8329353239575662
+   ],
+   "n_a_better": 53,
+   "n_b_better": 37,
+   "n_ties": 3,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.2613505437916903,
+   "holm_family_size": 3,
+   "n_units": 93
+  },
+  {
+   "split": "test",
+   "mode": "click",
+   "a": "A3",
+   "b": "A1",
+   "metric": "dice",
+   "unit": "%",
+   "n_used": 93,
+   "mean_a": 86.58609499514834,
+   "std_a": 8.868035646822607,
+   "mean_b": 86.7216010846667,
+   "std_b": 7.580245402789889,
+   "mean_diff": -0.13550608951838194,
+   "std_diff": 3.1660335541566553,
+   "t": -0.41274780603240074,
+   "p": 0.6807517174471982,
+   "wilcoxon_stat": 2082.0,
+   "wilcoxon_p": 0.6916846401276973,
+   "direction": "d_i = a_i - b_i; t > 0 nghĩa là A tốt hơn B",
+   "unit_of_analysis": "patient",
+   "diff_ci95": [
+    -0.8494009083914462,
+    0.45001449133116644
+   ],
+   "n_a_better": 45,
+   "n_b_better": 48,
+   "n_ties": 0,
+   "primary": "wilcoxon_p",
+   "wilcoxon_p_holm": 0.6916846401276973,
+   "holm_family_size": 3,
+   "n_units": 93
+  }
+ ]
+}

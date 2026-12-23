@@ -199,7 +199,7 @@ Ba nhãn nguồn gốc (nhúng trực tiếp trong chú thích của mọi confi
 
 | Mã | Điểm mù | Quyết định / Kết quả thực đo |
 |---|---|---|
-| **`N1`** | **Số mẫu LUNA16 (11.000 ở Table 4) vs 1.186 nốt chuẩn; ablation Table 7 bị lẫn biến.** Bốn số baseline của Table 7 (`83,89 / 82,79 / 84,44 / 85,96`) trùng khít với bài tiền nhiệm *PCAM-ResUNet* của cùng nhóm tác giả (dùng nhân bản patch bằng cắt dịch tâm trên tập test 2.000 mẫu); dòng `CAAF` bật **đồng thời** AAC và Hausdorff nên không tách được đóng góp. | Giữ chuẩn **1 lát = 1 patch + patient-level**; tự huấn luyện lại mọi baseline trên đúng tập này; **thêm config thứ 11 `caaf_dice`** để khép chuỗi ablation. Thực đo: khớp `annotations.csv` = **7.938** lát (1.182 nốt) so với 13.343 lát (2.281 nốt) nếu lấy mọi cụm SEG trên 888 scan. |
+| **`N1`** | **Số mẫu LUNA16 (11.000 ở Table 4) vs 1.186 nốt chuẩn; ablation Table 7 bị lẫn biến.** Bốn số baseline của Table 7 (`83,89 / 82,79 / 84,44 / 85,96`) trùng khít với bài tiền nhiệm *PCAM-ResUNet* của cùng nhóm tác giả (dùng nhân bản patch bằng cắt dịch tâm trên tập test 2.000 mẫu); dòng `CAAF` bật **đồng thời** AAC và Hausdorff nên không tách được đóng góp. | Giữ chuẩn **1 lát = 1 patch + patient-level**; tự huấn luyện lại mọi baseline trên đúng tập này; **thêm config thứ 11 `caaf_dice`** để khép chuỗi ablation. Thực đo: khớp `annotations.csv` = **7.938** lát (1.182 nốt) so với 13.343 lát (2.281 nốt) nếu lấy mọi cụm SEG trên 888 scan. Tái hiện giao thức cắt dịch tâm của [12] ở Mục 4.12: chia ngẫu nhiên theo mẫu cho Dice 90,91–95,35 %. |
 | **`N2`** | **Đứt đạo hàm chiều False Negative** của `soft_pg_detach_gp`: số hạng `d_GP` không phụ thuộc `P` nên Hausdorff chỉ phạt FP, mù trước FN — mâu thuẫn với lập luận "giảm Miss Rate" của bài báo. | Mặc định `bidir_soft` (`G·(1−P)·D_P`, trùng Eq. 33 trên mask nhị phân, có đạo hàm âm kéo FN); giữ `soft_pg_detach_gp` và `karimi_sq` làm đối chứng `S3`. |
 | **`N3`** | Mô tả `StepLR(30, 0,1)` không khớp bậc thang quan sát trên Figure 2 gốc (gãy ở epoch 6, 11, 22, 40→41). | Giữ `StepLR` làm `[P]`; thêm `plateau`/`cosine` để đối chứng. Run cải tiến dùng `cosine`. |
 | **`N4`** | Shortcut `Conv1×1` (ResUNet++) vs `Conv3×3`. | Mặc định `shortcut_kernel: 3` (chống răng cưa khi `stride = 2`), có khóa chuyển `1`. |
@@ -526,7 +526,7 @@ Báo cáo đầy đủ (giao thức, mức rò rỉ, chỉ số phụ, thứ h�
 1. **Rò rỉ lát làm Dice phồng đều ở cả 11 cấu hình**, trung bình **+4,54** điểm % (từ +3,11 đến +5,23). Đo ghép cặp trên đúng các patch chung, mức phồng vẫn **+2,21 đến +4,81** điểm % theo nốt, có ý nghĩa ở cả 11 cấu hình (`p ≤ 0,0066`). Mô hình đã thấy lát kề của cùng nốt khi train thì chấm cao hơn rõ rệt trên lát đó.
 2. **Theo lát, phần lớn khoảng chênh với bài báo biến mất**: lệch trung bình còn **-0,49** điểm % (theo bệnh nhân: -5,04); **6/10** cấu hình cao hơn bài báo (theo bệnh nhân: 0/10). Khoảng chênh còn lại lớn nhất ở **boundary loss Hausdorff** (`PCAM` -3,67, `CAAF` -6,77), phù hợp với cơ chế co mặt nạ của `bidir_soft` ở Mục 4.7 (theo lát, `Pred/GT` của 2 cấu hình Hausdorff = 0,905, các cấu hình khác 0,963–0,984); kế đến là **Sobel** (`PCAM` -1,05, `CAAF` -2,88).
 3. **Thứ hạng cấu hình không bền**: Spearman `ρ = -0,091` (`p = 0,79`) giữa hai cách chia. Theo bệnh nhân, 11 cấu hình chỉ cách nhau **0,56** điểm %, cùng cỡ với dao động giữa 3 seed của một cấu hình (`caaf_hausdorff`: 81,39 ± 0,45, biên độ 0,89). Vậy khác biệt giữa các cấu hình ở chế độ này nằm trong nhiễu. Ở cả hai chế độ, `CAAF + Hausdorff` đứng gần cuối (hạng 11/11 theo lát, 10/11 theo bệnh nhân), trong khi bài báo xếp nó đầu.
-4. **Giới hạn diễn giải.** Kết quả này **phù hợp** với giả thuyết rằng bài báo chia theo lát (`N1`), nhưng **không chứng minh** điều đó: bài báo còn khác về số mẫu (9.800 patch train, giao thức cắt dịch tâm của tài liệu [12] — đang tái hiện ở Phase 18B) và chi tiết huấn luyện.
+4. **Giới hạn diễn giải.** Kết quả này **phù hợp** với giả thuyết rằng bài báo chia theo lát (`N1`), nhưng **không chứng minh** điều đó: bài báo còn khác về số mẫu (9.800 patch train, giao thức cắt dịch tâm của tài liệu [12], xem Mục 4.12) và chi tiết huấn luyện.
 
 **LIDC-IDRI** (Phase 18.3, 8/8 cấu hình, checkpoint `last`, Dice %; 5 run ở commit `1e59e3f`, 3 run ở `c8fa15e`, tệp đóng băng không đổi dòng nào so với `93ea34b`):
 
@@ -544,6 +544,32 @@ Báo cáo đầy đủ (giao thức, mức rò rỉ, chỉ số phụ, thứ h�
 *Δ ghép cặp*: cùng 101 patch test chung (73 nốt) của hai cách chia.
 
 **Nhận xét (LIDC-IDRI).** Chia theo lát làm Dice tăng trung bình **+6,24** điểm % (từ +4,81 đến +7,02). Trên các patch chung, mức tăng theo nốt từ +0,43 đến +5,23 điểm %, có `p < 0,05` ở 5/8 cấu hình (chưa hiệu chỉnh nhiều phép so). Khoảng chênh với bài báo thu hẹp từ **-9,78** xuống **-3,67** điểm % nhưng không cấu hình nào vượt bài báo. `CAAF + Sobel` cao nhất khi chia theo lát (82,88), `CAAF + Hausdorff` thấp nhất ở cả hai cách chia.
+
+### 4.12. Giao thức cắt dịch tâm BCBIC của bài tiền nhiệm [12] trên LUNA16 (Phase 18B)
+
+Thí nghiệm độ nhạy, **không thay** các bảng Mục 4.1–4.10. Dữ liệu dựng lại theo mô tả của [12]: 1.182 nốt × 1 lát chứa tâm annotation × 10 bản cắt dịch tâm = 11.820 mẫu, test 1.200 mẫu. Cùng bộ mẫu này được chia hai cách: ngẫu nhiên theo mẫu (**B-rand**, 11/11 cấu hình) và theo bệnh nhân (**B-pat**, 4 cấu hình). Bài [12] không công bố mã nên bảy giả định `W1–W7` được khóa trước khi dựng dữ liệu. Báo cáo đầy đủ: [`reports/compare_bcbic.md`](reports/compare_bcbic.md); số liệu: [`reports/stats/bcbic_summary.json`](reports/stats/bcbic_summary.json). Checkpoint `last`, Dice (%):
+
+| Cấu hình | Theo bệnh nhân | Theo lát | B-pat | B-rand | Bài báo gốc | B-rand − bài báo | Δ_leak (B-rand − B-pat) |
+|---|---|---|---|---|---|---|---|
+| ResUNet++ (SE) | 81,34 | 86,10 | 84,28 ± 19,63 | 95,12 ± 7,23 | 83,89 | +11,23 | +10,83 |
+| Position (PA) | 81,35 | 85,82 | — | 95,35 ± 5,19 | 82,79 | +12,56 | — |
+| Channel (CA) | 81,10 | 85,97 | — | 95,06 ± 7,02 | 84,44 | +10,62 | — |
+| PCAM + Dice | 81,10 | 86,13 | 84,65 ± 19,14 | 95,14 ± 5,57 | 85,96 | +9,18 | +10,49 |
+| PCAM + Sobel | 81,46 | 86,41 | — | 94,94 ± 6,80 | 87,46 | +7,48 | — |
+| PCAM + Laplacian | 80,91 | 86,14 | — | 94,93 ± 7,08 | 84,14 | +10,79 | — |
+| PCAM + Hausdorff | 81,43 | 84,73 | — | 91,10 ± 7,94 | 88,40 | +2,70 | — |
+| CAAF + Dice | 81,47 | 85,93 | 85,14 ± 17,76 | 95,01 ± 6,01 | — | — | +9,87 |
+| CAAF + Sobel | 81,03 | 86,09 | — | 95,01 ± 6,21 | 88,97 | +6,04 | — |
+| CAAF + Laplacian | 81,19 | 85,89 | — | 94,99 ± 5,87 | 85,37 | +9,62 | — |
+| CAAF + Hausdorff | 80,99 | 84,11 | 85,66 ± 18,16 | 90,91 ± 8,66 | 90,88 | +0,03 | +5,25 |
+
+1. **Cách chia tạo ra chênh lệch lớn.** Trên cùng bộ mẫu, B-rand cao hơn B-pat trung bình **+9,11** điểm % (từ +5,25 đến +10,83, 4 cấu hình). Trên đúng các mẫu có mặt trong cả hai tập test, chênh lệch theo lát gốc và theo bệnh nhân đều có ý nghĩa sau hiệu chỉnh Holm.
+2. **B-rand vượt bài báo** trung bình +8,03 điểm %, còn B-pat chênh -2,05 điểm %. Theo khung kết luận đã khóa, khoảng cách với bài báo chủ yếu do giao thức dữ liệu.
+3. **Không chứng minh bài báo đã chia ngẫu nhiên theo mẫu.** Trong 3 cấu hình có đủ hai cách chia và có số của bài báo, số của bài báo nằm gần B-pat hơn ở 2 cấu hình. Bản tái hiện cũng không trùng hoàn toàn giao thức gốc.
+4. **B-pat cao hơn kết quả chính +3,70 điểm %** vì test BCBIC chỉ gồm lát chứa tâm annotation, có thiết diện lớn và dễ hơn, không phải do cách chia.
+5. **CAAF thích nghi không hơn PCAM tĩnh** trên B-rand: cả 4 cặp cùng loss đều có p Holm > 0,05 ở mức lát gốc và bệnh nhân.
+
+Checkpoint `*__bcbic-*` không vào `app/models/registry.yaml`. Hai bản xuất ONNX nằm ở `models_bench/` (không theo dõi bằng git), chỉ để đối chứng ngoại viện ở PLAN 20.2b.
 
 ---
 
@@ -638,6 +664,14 @@ Báo cáo đối chứng hai chế độ chia tập (Mục 4.11) cũng sinh lạ
 
 ```powershell
 uv run python -X utf8 tools/compare_slice_vs_patient.py --exp-root experiments --data-root data --out-dir reports --ckpt last
+```
+
+Báo cáo giao thức BCBIC (Mục 4.12), bảng Detector `D0..D4` và bảng nội bộ RGSN-CAAFNet-2.5D:
+
+```powershell
+uv run python -X utf8 tools/report_bcbic.py
+uv run python -X utf8 tools/report_detect_ablation.py
+uv run python -X utf8 tools/report_rgsn_internal.py
 ```
 
 ### 5.5. Kiểm thử

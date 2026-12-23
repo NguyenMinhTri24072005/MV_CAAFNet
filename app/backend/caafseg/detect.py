@@ -410,12 +410,14 @@ def preprocess(volume: Volume, bundle: DetectorBundle):
 
 
 def detect(volume: Volume, bundle: DetectorBundle, min_score: float | None = None,
-           max_candidates: int | None = None, sw_stride: int | None = None) -> DetectResult:
+           max_candidates: int | None = None, sw_stride: int | None = None, pre: Any = None) -> DetectResult:
     """Phát hiện nốt trên toàn khối → Top-`max_candidates` ứng viên `score ≥ min_score` (mặc định
     `default_score_thresh` của bundle), ánh xạ về voxel nguyên của `volume`.
 
     Giải mã thẳng ở ngưỡng `max(min_score, 0.05)`: Sphere NMS sắp giảm theo score và một ứng viên chỉ bị loại bởi ứng
-    viên điểm cao hơn, nên tập còn lại `≥ min_score` trùng hệt với giải mã ở 0,05 rồi lọc (cách của `eval_det`)."""
+    viên điểm cao hơn, nên tập còn lại `≥ min_score` trùng hệt với giải mã ở 0,05 rồi lọc (cách của `eval_det`).
+
+    `pre` = kết quả `preprocess(volume, bundle)` tính sẵn, để nhiều Detector cùng phiên bản hộp phổi dùng chung khi chấm hàng loạt."""
     t0 = time.perf_counter()
     thr = bundle.default_score_thresh if min_score is None else float(min_score)
     if not 0.0 <= thr <= 1.0:
@@ -426,7 +428,10 @@ def detect(volume: Volume, bundle: DetectorBundle, min_score: float | None = Non
     post = bundle.postprocessing
     sess = bundle.session
     flags = domain_flags(volume, bundle.domain)
-    pre = preprocess(volume, bundle)
+    if pre is None:
+        pre = preprocess(volume, bundle)
+    elif int(pre.lung_box_version) != bundle.lung_box_version:
+        raise ValueError(f"pre dùng hộp phổi v{pre.lung_box_version}, bundle cần v{bundle.lung_box_version}")
     t_pre = time.perf_counter() - t0
     geom = pre.geometry
     if pre.lung_box.fallback:

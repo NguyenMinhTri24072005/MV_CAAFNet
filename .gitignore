@@ -26,3 +26,10 @@ __pycache__/
 
 # Notebook/tài liệu tạm của chủ dự án (không push)
 /docs/TEMPS/
+
+
+# Thư mục chứa các file tạm tải về trung gian
+/_TAI_VE/
+
+# Bundle ONNX đối chứng BCBIC cho đánh giá ngoại viện 20.2b (không đưa vào registry.yaml)
+/models_bench/
