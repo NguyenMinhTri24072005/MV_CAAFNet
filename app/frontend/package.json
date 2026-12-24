@@ -1,6 +1,6 @@
 {
   "name": "caafseg-frontend",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Giao diện web caafseg: trình xem lát CT, phân đoạn AI bằng click và chỉnh sửa mặt nạ. Công cụ nghiên cứu, không dùng cho chẩn đoán.",
   "packageManager": "pnpm@12.28.0",

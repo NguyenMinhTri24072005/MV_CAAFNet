@@ -1958,7 +1958,7 @@
   "info": {
     "description": "Phân đoạn & chỉnh sửa mặt nạ nốt phổi trên CT (CAAF-ResUNet, ONNX Runtime CPU). **Công cụ nghiên cứu, không phải thiết bị y tế, không dùng cho chẩn đoán.** Số đo là số đo hình học tái lập được từ mặt nạ, không phải phép đo đã kiểm định lâm sàng.",
     "title": "caafseg API",
-    "version": "0.2.0"
+    "version": "0.2.1"
   },
   "openapi": "3.1.0",
   "paths": {
