@@ -50,6 +50,8 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \
     PORT=3000
+# CVE-2026-124747 (busybox): image nền node chưa kèm bản vá; bỏ dòng này khi image nền đã có busybox >= 1.38.0-r12
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
 # Image chạy chỉ cần `node server.js`: bỏ npm / npx / corepack / yarn đi kèm image node (giảm bề mặt tấn công và các
 # lỗ hổng Trivy trong node_modules của npm toàn cục, SPECS §13.5 phần B)
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn* \
