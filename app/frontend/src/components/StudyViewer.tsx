@@ -7,6 +7,7 @@ import { describeError, useI18n } from "@/lib/i18n";
 import { useStudy } from "@/lib/study";
 import { DEFAULT_CLAMP, type BrushRadius, type HuClamp } from "@/lib/viewer/brush";
 import { LruCache } from "@/lib/viewer/lru";
+import { SlicePreloader } from "@/lib/viewer/preload";
 import { presetWindow, windowQuery, type WindowSetting } from "@/lib/viewer/window";
 import { DetectPanel } from "./DetectPanel";
 import { SegPanel } from "./SegPanel";
@@ -20,6 +21,10 @@ const TOOLS: Array<{ id: Tool; key: "tool.click" | "tool.brush" | "tool.eraser" 
   { id: "lasso", key: "tool.lasso", hot: "L" },
   { id: "pan", key: "tool.pan", hot: "H" },
 ];
+
+/** Chờ trước khi tải nền cả khối / tải HU của lát vừa dừng (ms). */
+const BACKGROUND_DELAY_MS = 400;
+const HU_DELAY_MS = 150;
 
 function isTyping(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (/^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === "INPUT" && (t as HTMLInputElement).type !== "range" && (t as HTMLInputElement).type !== "checkbox" && (t as HTMLInputElement).type !== "radio"));
@@ -50,6 +55,8 @@ export function StudyViewer() {
   const canvasHandle = useRef<SliceCanvasHandle>(null);
   const bitmapCache = useRef(new LruCache<string, ImageBitmap>(40));
   const huCache = useRef(new LruCache<number, Int16Array>(12));
+  const loaders = useRef(new LruCache<string, SlicePreloader>(3));      // PNG đã tải của tối đa 3 cửa sổ hiển thị gần nhất
+  const [preload, setPreload] = useState<{ key: string; n: number } | null>(null);
   const nz = info?.shape_zyx[0] ?? 0;
   const spacing = info?.spacing_zyx_mm ?? [1, 1, 1];
 
@@ -64,45 +71,84 @@ export function StudyViewer() {
 
   const wq = windowQuery(win);
 
-  // ---- nạp ảnh lát + HU (có bộ đệm, nạp trước các lát lân cận)
+  // ---- nạp ảnh lát: tải nền cả khối theo cửa sổ hiện tại, lát đang xem đi trước (`SlicePreloader`)
   const sliceKey = `${z}|${wq}`;
+  const loaderKey = `${studyId}|${wq}`;
   useEffect(() => {
-    if (!info || !geom) return;
-    const ac = new AbortController();
-    const load = async (zz: number) => {
+    if (!info || nz === 0) return;
+    let loader = loaders.current.get(loaderKey);
+    if (!loader) {
+      const step = Math.max(1, Math.ceil(nz / 20));
+      loader = new SlicePreloader(nz, (zz, signal) => api.slicePng(studyId, zz, wq, signal), (n) => {
+        if (n % step === 0 || n === nz) setPreload({ key: loaderKey, n });
+      });
+      loaders.current.set(loaderKey, loader);
+    }
+    const current = loader;
+    current.resume();
+    // đợi một nhịp để không tải nền từng giá trị trung gian khi đang gõ WL / WW
+    const timer = setTimeout(() => current.startBackground(), BACKGROUND_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      current.pause();
+    };
+  }, [info, studyId, wq, nz, loaderKey]);
+
+  useEffect(() => {
+    const loader = loaders.current.get(loaderKey);
+    if (!info || !loader) return;
+    let alive = true;
+    const decode = async (zz: number, png: Promise<Blob>) => {
       const key = `${zz}|${wq}`;
-      let bm = bitmapCache.current.get(key);
-      if (!bm) {
-        bm = await api.sliceBitmap(studyId, zz, wq, ac.signal);
-        bitmapCache.current.set(key, bm);
-      }
+      const cached = bitmapCache.current.get(key);
+      if (cached) return cached;
+      // không chuyển đổi không gian màu / nội suy: 1 pixel PNG = 1 voxel
+      const bm = await createImageBitmap(await png, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+      bitmapCache.current.set(key, bm);
       return bm;
     };
     const key = `${z}|${wq}`;
-    load(z).then(
+    decode(z, loader.load(z)).then(
       (bm) => {
-        if (!ac.signal.aborted) setBitmapState({ key, bm });
+        if (!alive) return;
+        setBitmapState({ key, bm });
+        // giải mã sẵn các lát kề đã tải để bước kế tiếp hiện ngay
+        for (const n of [z + 1, z - 1, z + 2, z - 2]) {
+          const png = loader.peek(n);
+          if (png) decode(n, Promise.resolve(png)).catch(() => undefined);
+        }
       },
       (e) => {
         // chỉ bỏ qua lỗi do hủy; lỗi giải mã ảnh (`createImageBitmap` ném DOMException InvalidStateError) phải hiện ra
-        if (!ac.signal.aborted && !(e instanceof DOMException && e.name === "AbortError")) setErrState({ key, msg: describeError(lang, e) });
+        if (alive && !(e instanceof DOMException && e.name === "AbortError")) setErrState({ key, msg: describeError(lang, e) });
       },
     );
-    const getHu = async () => huCache.current.get(z) ?? (await api.sliceHu(studyId, z, geom.nx * geom.ny, ac.signal));
-    getHu().then(
-      (data) => {
-        huCache.current.set(z, data);
-        if (!ac.signal.aborted) setHuState({ z, data });
+    return () => {
+      alive = false;
+    };
+  }, [info, loaderKey, z, wq, lang]);
+
+  // ---- HU của lát (0,5 MB, chỉ để đọc giá trị và chặn cọ theo HU): chỉ tải khi đã dừng ở lát đó
+  useEffect(() => {
+    if (!info || !geom) return;
+    const ac = new AbortController();
+    const show = (data: Int16Array) => {
+      huCache.current.set(z, data);
+      if (!ac.signal.aborted) setHuState({ z, data });
+    };
+    const cached = huCache.current.get(z);
+    const timer = setTimeout(
+      () => {
+        if (cached) show(cached);
+        else api.sliceHu(studyId, z, geom.nx * geom.ny, ac.signal).then(show, () => undefined);
       },
-      () => undefined,
+      cached ? 0 : HU_DELAY_MS,
     );
-    // nạp trước lát kế tiếp (không chặn, bỏ qua lỗi)
-    for (const dz of [1, -1]) {
-      const n = z + dz;
-      if (n >= 0 && n < nz && !bitmapCache.current.has(`${n}|${wq}`)) load(n).catch(() => undefined);
-    }
-    return () => ac.abort();
-  }, [info, geom, studyId, z, wq, nz, lang]);
+    return () => {
+      clearTimeout(timer);
+      ac.abort();
+    };
+  }, [info, geom, studyId, z]);
   const bitmap = bitmapState?.key === sliceKey ? bitmapState.bm : null;
   const hu = huState?.z === z ? huState.data : null;
   const sliceError = errState?.key === sliceKey ? errState.msg : null;
@@ -408,6 +454,9 @@ export function StudyViewer() {
             aria-valuetext={t("viewer.sliceOf", { z, n: total - 1 })}
           />
           <output data-testid="slice-index">{t("viewer.sliceOf", { z, n: total - 1 })}</output>
+          {preload?.key === loaderKey && preload.n < total && (
+            <span className="muted small" data-testid="preload">{t("viewer.preload", { p: Math.floor((100 * preload.n) / total) })}</span>
+          )}
         </div>
       </section>
 

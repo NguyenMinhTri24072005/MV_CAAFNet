@@ -161,6 +161,18 @@ def test_detect_logs_json_without_phi(det_client, tmp_path, log_lines):
         assert secret not in text, secret
 
 
+def test_detect_progress_in_log(det_client, phantom_ct, log_lines):
+    """Notebook 21 hiện phần trăm quét từ các dòng này: bắt đầu → 0% → … → 100% → xong, không quá 11 dòng tiến độ."""
+    st = _study(det_client, phantom_ct)
+    log_lines.truncate(0), log_lines.seek(0)
+    n = det_client.post(f"{API}/studies/{st}/detect", json={}).json()["n_windows"]
+    recs = [json.loads(line) for line in log_lines.getvalue().splitlines() if line.strip()]
+    rows = [r for r in recs if str(r.get("event", "")).startswith("detect")]
+    assert [rows[0]["event"], rows[-1]["event"]] == ["detect_started", "detect"]
+    prog = [(r["done"], r["total"]) for r in rows[1:-1]]
+    assert prog[0] == (0, n) and prog[-1] == (n, n) and prog == sorted(prog) and len(prog) <= 11
+
+
 def test_detect_metrics(det_client, phantom_ct):
     st = _study(det_client, phantom_ct)
     det_client.post(f"{API}/studies/{st}/detect")

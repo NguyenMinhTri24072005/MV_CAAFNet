@@ -414,6 +414,12 @@ def test_notebook_21_demo_server_contract():
     assert start.index('["auth_enabled"]') < min(start.index("ngrok.connect"), start.index('"tunnel", "--no-autoupdate"'))
     assert '"--host", "127.0.0.1"' in start
     assert '["cuda", "cuda"]' in code and "bundle_digest(dst)" in code
+    # luôn in được lệnh cho laptop dù có tài khoản ngrok hay không; mọi sự kiện mà cell theo dõi đọc đều do backend ghi
+    assert 'secret("NGROK_DOMAIN")' in start and "start_lan.bat {PUBLIC_URL}" in start and "compose.colab.yaml" in start
+    api = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "app" / "backend" / "caafseg_api").rglob("*.py"))
+    watch = next(c for c in codes if "def describe" in c)
+    for event in re.findall(r'^        "(\w+)": lambda', watch, re.M) + re.findall(r'kind == "(\w+)"', watch):
+        assert f'"event": "{event}"' in api, event
 
 
 def test_backend_has_no_torch_imports():

@@ -146,10 +146,8 @@ export const api = {
     json<SegmentationDetail>(`/api/v1/studies/${id}/segmentations/${sid}`, jsonInit("PATCH", body)),
   deleteSegmentation: async (id: string, sid: string) =>
     void (await raw(`/api/v1/studies/${id}/segmentations/${sid}`, { method: "DELETE" })),
-  async sliceBitmap(id: string, z: number, windowQuery: string, signal?: AbortSignal): Promise<ImageBitmap> {
-    const res = await raw(`/api/v1/studies/${id}/slices/${z}?${windowQuery}`, { signal });
-    // không chuyển đổi không gian màu / nội suy: 1 pixel PNG = 1 voxel
-    return createImageBitmap(await res.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+  async slicePng(id: string, z: number, windowQuery: string, signal?: AbortSignal): Promise<Blob> {
+    return (await raw(`/api/v1/studies/${id}/slices/${z}?${windowQuery}`, { signal })).blob();
   },
   async sliceHu(id: string, z: number, size: number, signal?: AbortSignal): Promise<Int16Array> {
     const res = await raw(`/api/v1/studies/${id}/slices/${z}/hu`, { signal });

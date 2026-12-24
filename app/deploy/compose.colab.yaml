@@ -1,0 +1,22 @@
+# Option 2 trong Docker (SPECS §21.3): giao diện + proxy chạy trên laptop, mô hình chạy trên Colab (notebook 21).
+# Dịch vụ `backend` được thay bằng một bộ chuyển tiếp nhỏ tới link đường hầm; phần còn lại giữ nguyên compose.yaml.
+#   Link cố định (ngrok): ghi một lần vào app/deploy/.env dòng COLAB_URL=https://<tên miền>
+#   Link tạm (cloudflared): $env:COLAB_URL = "https://<link do notebook 21 in ra>"
+#   docker compose -f app/deploy/compose.yaml -f app/deploy/compose.colab.yaml up -d --wait
+# Bật laptop hay Colab trước đều được. Quay về mô hình trên laptop: docker compose -f app/deploy/compose.yaml up -d --wait
+# Cần docker compose >= 2.24 (`!reset`).
+services:
+  backend:
+    build: !reset null
+    image: caddy:${CADDY_VERSION:-2.10-alpine}
+    user: "65534:65534"
+    # header ngrok-skip-browser-warning: bỏ trang cảnh báo của ngrok miễn phí, kể cả khi bấm link tải tệp
+    command: ["caddy", "reverse-proxy", "--from", ":8000", "--to", "${COLAB_URL:?đặt COLAB_URL = link do notebook 21 in ra}", "--change-host-header", "--header-up", "ngrok-skip-browser-warning: 1"]
+    environment: !reset {}
+    volumes: !reset []
+    healthcheck:
+      # chỉ kiểm bộ chuyển tiếp đang nghe: Colab tắt thì giao diện vẫn lên và tự nối lại khi Colab bật
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8000"]
+      interval: 5s
+      timeout: 3s
+      retries: 6

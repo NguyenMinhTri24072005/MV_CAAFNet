@@ -45,6 +45,7 @@ def create_ai(request: Request, response: Response, study_id: str, body: Segment
         raise ApiError(400, "click_out_of_bounds", f"điểm click {(c.z, c.y, c.x)} nằm ngoài khối {(nz, ny, nx)}")
     m = metrics_of(request)
     radius = study.detected_radius((c.z, c.y, c.x), body.detector_model) if body.seed_source == "auto_detect" else None
+    get_logger().info("bắt đầu phân đoạn", extra={"event": "segment_started", "study": study.id[:8], "model": bundle.label})
     try:
         res = segment(study.volume(), (c.z, c.y, c.x), bundle, SegmentOptions(z_range=body.z_range, radius_mm=radius))
     except SegmentError as exc:

@@ -144,6 +144,7 @@ export const en: Record<MessageKey, string> = {
   "viewer.showOutline": "Outline",
   "viewer.canvasLabel": "CT slice. Scroll to change slice, Ctrl + scroll to zoom, middle-drag or Space to pan.",
   "viewer.loadingSlice": "Loading slice…",
+  "viewer.preload": "Preloading slices {p}%",
   "viewer.sliceError": "Could not load the slice",
   "viewer.hint": "Scroll: change slice · Ctrl + scroll: zoom · Space + drag or middle button: pan",
 

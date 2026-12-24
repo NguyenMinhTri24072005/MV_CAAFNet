@@ -143,6 +143,7 @@ export const vi = {
   "viewer.showOutline": "Viền",
   "viewer.canvasLabel": "Lát CT. Cuộn chuột để đổi lát, Ctrl + cuộn để phóng to, kéo chuột giữa hoặc Space để di chuyển.",
   "viewer.loadingSlice": "Đang tải lát…",
+  "viewer.preload": "Đang tải sẵn ảnh {p}%",
   "viewer.sliceError": "Không tải được lát",
   "viewer.hint": "Cuộn chuột: đổi lát · Ctrl + cuộn: zoom · Space + kéo hoặc chuột giữa: di chuyển",
 

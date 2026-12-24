@@ -30,7 +30,7 @@ import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 import yaml
@@ -410,14 +410,16 @@ def preprocess(volume: Volume, bundle: DetectorBundle):
 
 
 def detect(volume: Volume, bundle: DetectorBundle, min_score: float | None = None,
-           max_candidates: int | None = None, sw_stride: int | None = None, pre: Any = None) -> DetectResult:
+           max_candidates: int | None = None, sw_stride: int | None = None, pre: Any = None,
+           on_progress: Callable[[int, int], None] | None = None) -> DetectResult:
     """Phát hiện nốt trên toàn khối → Top-`max_candidates` ứng viên `score ≥ min_score` (mặc định
     `default_score_thresh` của bundle), ánh xạ về voxel nguyên của `volume`.
 
     Giải mã thẳng ở ngưỡng `max(min_score, 0.05)`: Sphere NMS sắp giảm theo score và một ứng viên chỉ bị loại bởi ứng
     viên điểm cao hơn, nên tập còn lại `≥ min_score` trùng hệt với giải mã ở 0,05 rồi lọc (cách của `eval_det`).
 
-    `pre` = kết quả `preprocess(volume, bundle)` tính sẵn, để nhiều Detector cùng phiên bản hộp phổi dùng chung khi chấm hàng loạt."""
+    `pre` = kết quả `preprocess(volume, bundle)` tính sẵn, để nhiều Detector cùng phiên bản hộp phổi dùng chung khi chấm hàng loạt.
+    `on_progress(đã_xong, tổng)` được gọi sau tiền xử lý (0) và sau mỗi lô cửa sổ; không ảnh hưởng kết quả."""
     t0 = time.perf_counter()
     thr = bundle.default_score_thresh if min_score is None else float(min_score)
     if not 0.0 <= thr <= 1.0:
@@ -437,10 +439,25 @@ def detect(volume: Volume, bundle: DetectorBundle, min_score: float | None = Non
     if pre.lung_box.fallback:
         flags.append("lung_crop_fallback")
     w0, s0 = sess.n_windows, sess.seconds
+    stride = int(sw_stride or bundle.sw_stride)
+    model_fn: Any = sess
+    if on_progress is not None:
+        total = len(coords_3d.sliding_window_grid(pre.vol_hu.shape, bundle.patch, stride))
+        done = 0
+
+        def counted(x: np.ndarray):
+            nonlocal done
+            out = sess(x)
+            done += len(x)
+            on_progress(done, total)
+            return out
+
+        model_fn = counted
+        on_progress(0, total)
     t1 = time.perf_counter()
     try:
-        cands = infer_volume(sess, pre.vol_hu, bundle.strides, patch=bundle.patch,
-                             sw_stride=int(sw_stride or bundle.sw_stride), coord=bundle.in_channels == 4,
+        cands = infer_volume(model_fn, pre.vol_hu, bundle.strides, patch=bundle.patch,
+                             sw_stride=stride, coord=bundle.in_channels == 4,
                              score_thresh=max(thr, DECODE_SCORE_FLOOR), edge_mm=float(post["edge_mm"]),
                              nms_siou=float(post["nms_siou_thresh"]), nms_min_dist_mm=float(post["nms_min_dist_mm"]),
                              max_candidates=int(post["max_candidates"]), batch=bundle.max_batch,

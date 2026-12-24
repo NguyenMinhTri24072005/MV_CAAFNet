@@ -674,6 +674,7 @@ Trường `origin` của phân đoạn là **nguồn gốc mặt nạ**; tọa �
 - **Một ô tải lên duy nhất** với 2 lựa chọn rõ ràng: "Tải ảnh CT mới" (DICOM `.zip` / NIfTI / MHD) hoặc "Mở lại gói kết quả `.zip` đã lưu"; backend tự nhận diện gói (`package.json` ở gốc) nên chọn nhầm vẫn chạy đúng.
 - **Trình xem lát** (canvas): thanh trượt lát, cuộn chuột, preset cửa sổ (phổi / trung thất), zoom/pan, hiển thị tọa độ & HU dưới con trỏ; **click để đặt điểm** → gọi segment; chồng mặt nạ (độ mờ chỉnh được, viền), danh sách nốt đã phân đoạn, bảng số đo, cờ cảnh báo, nút xuất.
 - Ảnh lát lấy từ backend dạng PNG (frontend không tự đọc DICOM) để hướng ảnh luôn đồng nhất với phía suy luận.
+- **Tải nền ảnh lát** (`lib/viewer/preload.ts`): mở ca xong, giao diện tải sẵn PNG của cả khối theo cửa sổ đang xem (lát hiện tại trước, rồi 15 lát theo hướng kéo, rồi hai phía; ≤ 3 kết nối nền). HU của lát chỉ tải khi dừng lại 150 ms. Đo trên ca 129 lát, mạng giả lập trễ 250 ms / 20 Mbps, kéo 80 ms mỗi lát: khung hình có ảnh 29% → 99% sau khi tải nền xong (khoảng 14 giây).
 - **Ánh xạ màn hình ↔ voxel** (`Y15`): 1 pixel PNG = 1 voxel; voxel `(y, x)` chiếm ô `[x, x+1) × [y, y+1)` trong hệ tọa độ ảnh; một hàm duy nhất `screenToVoxel` = nghịch đảo phép zoom/pan (kể cả hệ số co giãn khi spacing `y` ≠ `x`) rồi lấy `floor`; lớp mặt nạ vẽ với `imageSmoothingEnabled = false`. Mọi công cụ vẽ đi qua hàm này, có test vitest.
 - **Chỉnh sửa & vẽ tay mặt nạ** (chặng A):
   - **Cọ vẽ / Tẩy** (`Brush` / `Eraser`): bán kính theo px hoặc mm (mm quy đổi riêng theo spacing `y`, `x` → hình elip trên lưới voxel); tùy chọn **kẹp theo ngưỡng HU** dùng mảng `slices/{z}/hu`: cọ chỉ tô voxel có HU trong `[lo, hi]` (mặc định chỉ cận dưới −800 HU để không lem ra khí; người dùng hạ ngưỡng khi vẽ nốt kính mờ).
@@ -1352,10 +1353,10 @@ Option 2:  Máy trong mạng ──Wi-Fi/LAN──► Laptop [giao diện :3000]
 
 #### 21.3 Option 2 — `notebooks/21_colab_demo_server.ipynb`
 
-- **Đã viết** notebook và test hợp đồng (2026-12-24), **chưa chạy trên Colab**. Mặc định `TUNNEL = "cloudflared"` vì không cần tài khoản và không có trang cảnh báo; `ngrok` là phương án thay.
+- **Đã viết** notebook và test hợp đồng (2026-12-24), **chưa chạy trên Colab**. Mặc định `TUNNEL = "auto"`: có secret `NGROK_AUTHTOKEN` thì dùng `ngrok` (thêm `NGROK_DOMAIN` để link cố định), không có thì dùng `cloudflared` với link đổi mỗi lần chạy. Giao diện trong Docker nối tới link qua `app/deploy/compose.colab.yaml`.
 - [Điều khoản Colab](https://research.google.com/colaboratory/faq.html) cấm cung cấp dịch vụ web không liên quan tới tính toán tương tác, và gói miễn phí có thể ngắt phiên. Vì vậy Option 2 chỉ dùng cho buổi demo ngắn có người trông, không làm máy chủ thường trực.
 - Notebook lấy mã nguồn, chép hai gói `production` từ Drive (kiểm SHA-256 với `app/models/registry*.yaml`), cài phụ thuộc không có `torch`, đặt `ORT_PROVIDER=cuda`, bật backend rồi mở đường hầm. Phải kiểm `CUDAExecutionProvider` thật sự được dùng, vì mã hiện tại tự rơi về CPU khi thiếu GPU.
-- **Chọn đường hầm:** `TUNNEL = "ngrok" | "cloudflared"`. `NGROK_AUTHTOKEN` và mật khẩu của tài khoản quản trị chỉ đọc từ Colab Secrets; không in ra, không ghi vào notebook.
+- **Chọn đường hầm:** `TUNNEL = "auto" | "ngrok" | "cloudflared"`. `NGROK_AUTHTOKEN` và mật khẩu của tài khoản quản trị chỉ đọc từ Colab Secrets; không in ra, không ghi vào notebook.
 - **Nối với laptop:** giao diện trên laptop đọc `BACKEND_URL`. Giá trị này được **ghi cố định lúc build**, nên link đổi thì phải build lại; `start_lan.bat` phải phát hiện thay đổi và build lại. Ưu tiên link cố định nếu tài khoản đường hầm có.
 - **Phải thử trong lần chạy Colab đầu tiên** (`tools/check_server_case.py --mode option2`)**:**
   1. Trang cảnh báo của `ngrok` miễn phí có chen vào phản hồi `/api` do giao diện chuyển tiếp hay không. Nếu có và không gửi được header `ngrok-skip-browser-warning` thì dùng `cloudflared`.
@@ -1895,8 +1896,8 @@ ADAPTIVE_EXTENT = True                          # --adaptive-extent / --no-adapt
 REPO_URL = "https://github.com/NguyenMinhTri24072005/MV_CAAFNet.git"
 BRANCH = "main"
 DRIVE_ROOT = "/content/drive/MyDrive/COMPUTER SCIENCE/NAM4_HK1_(2026-2027)/CT208E/MV_CAAFNet"
-TUNNEL = "cloudflared"                                # "cloudflared" (không cần tài khoản) | "ngrok" (cần NGROK_AUTHTOKEN trong Colab Secrets)
-NGROK_DOMAIN = None                                   # tên miền cố định của tài khoản ngrok (nếu có) → laptop không phải build lại
+TUNNEL = "auto"                                       # "auto" = dùng ngrok nếu có secret NGROK_AUTHTOKEN, không thì cloudflared | "ngrok" | "cloudflared"
+NGROK_DOMAIN = None                                   # tên miền cố định, ví dụ "ten-cua-ban.ngrok-free.dev"; None = đọc Colab Secrets NGROK_DOMAIN (nếu có)
 PORT = 8000                                           # cổng backend trong máy ảo
 REQUIRE_GPU = True                                    # True = dừng nếu mô hình không thật sự chạy trên GPU
 DET_MAX_BATCH = 8                                     # số cửa sổ 96³ mỗi lô Detector

@@ -28,7 +28,7 @@ Mỗi lúc chỉ quét được một ca. Người thứ hai bấm quét khi má
 
 Chuẩn bị một lần:
 
-- Colab Secrets: `GH_TOKEN`, `ADMIN_PASSWORD` (ít nhất 10 ký tự), thêm `NGROK_AUTHTOKEN` nếu dùng `ngrok`.
+- Colab Secrets: `GH_TOKEN`, `ADMIN_PASSWORD` (ít nhất 10 ký tự), thêm `NGROK_AUTHTOKEN` và `NGROK_DOMAIN` nếu muốn link cố định qua `ngrok` (gói miễn phí: 1 GB và 20.000 yêu cầu mỗi tháng). Mở một ca 300 lát là tải sẵn khoảng 66 MB ảnh, nên khi tập dượt hãy dùng `cloudflared`.
 - Hai bundle `production` nằm trong thư mục `models/` của dự án trên Drive.
 - Mã mới nhất đã có trên GitHub, vì notebook lấy mã từ đó.
 
@@ -38,7 +38,13 @@ Mỗi buổi:
 2. Chép lệnh `.\app\start_lan.bat https://…` mà notebook in ra, chạy trên laptop. Link mới nên giao diện được build lại.
 3. Xong thì bấm Stop ở cell giữ máy chủ rồi chạy cell cuối để trả GPU.
 
-**Colab ngắt giữa chừng:** đóng cửa sổ `caafseg frontend`, chạy `.\app\start_lan.bat` không kèm link. Ca đang mở trên Colab sẽ mất, nên tải gói kết quả về trước. Tài khoản tạo trên Colab nằm ở `private/auth/auth.db` trên Drive, **tách khỏi** tài khoản trên laptop.
+**Giao diện chạy bằng Docker:** ghi `COLAB_URL=https://<link>` vào `app/deploy/.env` (link cố định thì chỉ ghi một lần), rồi chạy:
+
+```powershell
+docker compose -f app/deploy/compose.yaml -f app/deploy/compose.colab.yaml up -d --wait
+```
+
+**Colab ngắt giữa chừng:** nếu dùng Docker, chạy `docker compose -f app/deploy/compose.yaml up -d --wait` để về mô hình trên laptop. Nếu không, đóng cửa sổ `caafseg frontend`, chạy `.\app\start_lan.bat` không kèm link. Ca đang mở trên Colab sẽ mất, nên tải gói kết quả về trước. Tài khoản tạo trên Colab nằm ở `private/auth/auth.db` trên Drive, **tách khỏi** tài khoản trên laptop.
 
 Kiểm nhanh trước buổi demo (đặt mật khẩu vào biến môi trường `CAAFSEG_PASSWORD` trước):
 

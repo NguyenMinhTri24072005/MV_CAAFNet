@@ -137,3 +137,13 @@ def test_ci_has_trivy_sbom_and_prod_smoke_and_dependabot():
     eco = {(u["package-ecosystem"], u["directory"]) for u in dep["updates"]}
     assert {("uv", "/app/backend"), ("npm", "/app/frontend"), ("github-actions", "/")} <= eco
     assert not any(u["directory"] in ("/", "") and u["package-ecosystem"] == "pip" for u in dep["updates"])
+
+
+def test_colab_override_replaces_backend_with_a_relay():
+    """Option 2 trong Docker: backend thành bộ chuyển tiếp tới COLAB_URL; giao diện không phụ thuộc Colab đang bật."""
+    text = (DEPLOY / "compose.colab.yaml").read_text(encoding="utf-8")
+    svc = yaml.safe_load(text.replace("!reset ", ""))["services"]
+    assert set(svc) == {"backend"}
+    cmd = " ".join(svc["backend"]["command"])
+    assert "${COLAB_URL:?" in cmd and "--change-host-header" in cmd and "ngrok-skip-browser-warning: 1" in cmd
+    assert "readyz" not in " ".join(svc["backend"]["healthcheck"]["test"])

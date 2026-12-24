@@ -10,7 +10,7 @@ không dữ liệu ảnh / tag DICOM.
 """
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Callable
 
 from fastapi import APIRouter, Body, Request, Response
 
@@ -25,6 +25,20 @@ router = APIRouter(prefix=API_PREFIX, tags=["detect"])
 ERR: dict[int | str, dict[str, Any]] = {c: {"model": ErrorResponse} for c in (400, 404, 503)}
 
 
+def progress_logger(who: dict[str, Any]) -> Callable[[int, int], None]:
+    """Ghi tiến độ quét vào log, nhiều nhất một dòng cho mỗi 10%."""
+    last = -1
+
+    def report(done: int, total: int) -> None:
+        nonlocal last
+        step = 10 * done // max(total, 1)
+        if step > last:
+            last = step
+            get_logger().info("đang quét", extra={"event": "detect_progress", "done": done, "total": total, **who})
+
+    return report
+
+
 @router.post("/studies/{study_id}/detect", response_model=DetectResponse, responses=ERR,
              summary="Quét gợi ý nốt (Detector 3D, CPU) trên toàn khối — trả Top-K ứng viên (z, y, x) để bác sĩ duyệt")
 def run_detect(request: Request, response: Response, study_id: str,
@@ -34,9 +48,12 @@ def run_detect(request: Request, response: Response, study_id: str,
     svc = detector_of(request)
     bundle = svc.get(body.model)
     m = metrics_of(request)
+    who = {"study": study.id[:8], "model": bundle.label}
     with svc.running():
+        get_logger().info("bắt đầu quét", extra={"event": "detect_started", **who})
         try:
-            res = detect(study.volume(), bundle, min_score=body.min_score, max_candidates=body.max_candidates)
+            res = detect(study.volume(), bundle, min_score=body.min_score, max_candidates=body.max_candidates,
+                         on_progress=progress_logger(who))
         except ValueError as exc:
             m.detections.labels(bundle.id, bundle.version, "error").inc()
             raise ApiError(400, "invalid_request", str(exc)) from exc
