@@ -1,0 +1,40 @@
+{
+  "steps": [
+    {
+      "step": "cài 0.2.0",
+      "seconds": 13.7,
+      "image_tags": [
+        "0.2.0"
+      ],
+      "admin_login": 200,
+      "ready": {
+        "status": "ready",
+        "model": "caafseg-luna16-a3_gauss_prior@2.0.0"
+      }
+    },
+    {
+      "step": "nâng cấp 0.2.1",
+      "seconds": 13.8,
+      "image_tags": [
+        "0.2.1"
+      ],
+      "admin_login": 200,
+      "ready": {
+        "status": "ready",
+        "model": "caafseg-luna16-a3_gauss_prior@2.0.0"
+      }
+    },
+    {
+      "step": "quay lại 0.2.0",
+      "seconds": 13.8,
+      "image_tags": [
+        "0.2.0"
+      ],
+      "admin_login": 200,
+      "ready": {
+        "status": "ready",
+        "model": "caafseg-luna16-a3_gauss_prior@2.0.0"
+      }
+    }
+  ]
+}

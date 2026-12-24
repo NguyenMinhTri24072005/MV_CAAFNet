@@ -1,0 +1,46 @@
+{
+  "generated_at": "2026-12-24T08:19:15Z",
+  "app_tag": "0.2.1",
+  "app_version": "0.2.1",
+  "backend_image": "ghcr.io/nguyenminhtri24072005/mv-caafnet-backend:0.2.1 sha256:b0ab54b78c75a11957264aaa11b6ce951cdc0e902e4b60ff95d45361d42bbd5f",
+  "start_s": 15.0,
+  "steps": [
+    {
+      "step": "ban đầu",
+      "seg_model": "caafseg-luna16-a3_gauss_prior@2.0.0",
+      "det_model": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+      "model_in_result": "caafseg-luna16-a3_gauss_prior@2.0.0",
+      "reload_s": null
+    },
+    {
+      "step": "sau git pull, chưa nạp lại",
+      "seg_model": "caafseg-luna16-a3_gauss_prior@2.0.0",
+      "det_model": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+      "model_in_result": "caafseg-luna16-a3_gauss_prior@2.0.0",
+      "reload_s": null
+    },
+    {
+      "step": "nạp mô hình khác",
+      "seg_model": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+      "det_model": "caafdet-luna16-scpm_baseline@1.0.0",
+      "model_in_result": "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0",
+      "reload_s": 2.6
+    },
+    {
+      "step": "khôi phục",
+      "seg_model": "caafseg-luna16-a3_gauss_prior@2.0.0",
+      "det_model": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+      "model_in_result": "caafseg-luna16-a3_gauss_prior@2.0.0",
+      "reload_s": 5.4
+    }
+  ],
+  "checks": {
+    "chưa nạp lại thì vẫn dùng mô hình cũ": true,
+    "nạp lại đổi cả hai mô hình": true,
+    "khôi phục về đúng cặp ban đầu": true,
+    "kết quả phân đoạn ghi đúng mô hình ở mọi bước": true,
+    "container không bị tạo lại hay khởi động lại": true,
+    "ứng dụng báo đúng phiên bản": true
+  },
+  "passed": true
+}
