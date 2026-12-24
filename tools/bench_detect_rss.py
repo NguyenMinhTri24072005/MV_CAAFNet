@@ -6,7 +6,7 @@ Mô phỏng đúng đường của backend (`caafseg_api`, 1 tiến trình) bằ
    `ModelService` / `DetectorService` (kiểm SHA-256 + tự kiểm), như lúc khởi động;
 2. mỗi ca: đọc DICOM gốc bằng `caafseg.io.read_volume` (như `POST /studies`), ghi `hu.npy`, bỏ `Volume`; rồi mở lại
    `hu.npy` dạng mmap (như `Study.volume()`), `caafseg.detect.detect` (như `POST .../detect`), `caafseg.segment` tại
-   ứng viên Top-1 (như `POST .../segmentations`, `seed_source = auto_detect`).
+   ứng viên Top-1 kèm bán kính của ứng viên (như `POST .../segmentations`, `seed_source = auto_detect`).
 Một luồng nền lấy mẫu RSS mỗi 20 ms để có **đỉnh RSS theo từng chặng** (Windows `PeakWorkingSetSize` chỉ có đỉnh trọn
 đời); cuối cùng ghi cả đỉnh trọn đời + commit riêng đỉnh.
 
@@ -45,6 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cases", nargs="+", default=["R01-081", "R01-128"], help="Mã BN NSCLC (chạy nối tiếp)")
     p.add_argument("--raw-dir", default=str(REPO_ROOT / "data" / "NSCLC-Radiogenomics"))
     p.add_argument("--model-store", default=str(REPO_ROOT / "models"))
+    p.add_argument("--detector", default=None, metavar="ID@VERSION", help="Detector cần đo (mặc định production), để làm --ops của evaluate_bundle")
     p.add_argument("--threads", type=int, default=4, help="ORT_NUM_THREADS")
     p.add_argument("--out-json", default=None)
     return p
@@ -94,9 +95,11 @@ class RssSampler:
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     os.environ["ORT_NUM_THREADS"] = str(args.threads)
-    from caafseg.detect import detect
+    import yaml
+
+    from caafseg.detect import detect, load_detect_registry
     from caafseg.io import Volume, read_volume
-    from caafseg.segment import segment
+    from caafseg.segment import SegmentOptions, segment
     from caafseg_api.observability import setup_logging
     from caafseg_api.services.detector import DetectorService
     from caafseg_api.services.models import ModelService
@@ -108,13 +111,19 @@ def main(argv=None) -> int:
     seg_svc = ModelService(Path(args.model_store), REPO_ROOT / "app" / "models" / "registry.yaml")
     seg = seg_svc.load_default()
     smp.mark("load_caafseg")
-    det_svc = DetectorService(Path(args.model_store), REPO_ROOT / "app" / "models" / "registry_detect.yaml")
+    work = Path(tempfile.mkdtemp(prefix="rss_bench_"))
+    det_reg = REPO_ROOT / "app" / "models" / "registry_detect.yaml"
+    if args.detector:                                              # registry tạm có ứng viên ở vị trí production
+        entries = [{**e, "stage": "production" if f"{e['id']}@{e['version']}" == args.detector else "archived"} for e in load_detect_registry(det_reg)]
+        det_reg = work / "registry_detect.yaml"
+        det_reg.write_text(yaml.safe_dump({"bundles": entries}), encoding="utf-8")
+    det_svc = DetectorService(Path(args.model_store), det_reg)
     det = det_svc.load_default()
     if seg is None or det is None:
         print(f"không nạp được bundle: seg={seg_svc.error} det={det_svc.error}", file=sys.stderr)
+        shutil.rmtree(work, ignore_errors=True)
         return 2
     smp.mark("load_caafdet")
-    work = Path(tempfile.mkdtemp(prefix="rss_bench_"))
     runs = []
     try:
         for pid in args.cases:
@@ -135,7 +144,8 @@ def main(argv=None) -> int:
                 res = detect(study_vol, det)                       # POST .../detect
             smp.mark(f"{pid}:detect")
             top = res.candidates[0] if res.candidates else None
-            seg_res = segment(study_vol, top.zyx, seg) if top else None   # POST .../segmentations (auto_detect)
+            # POST .../segmentations (auto_detect); bundle interface_version 1 không dùng bán kính cho khung cắt
+            seg_res = segment(study_vol, top.zyx, seg, SegmentOptions(radius_mm=top.diameter_mm / 2)) if top else None
             smp.mark(f"{pid}:segment")
             runs.append({"case": pid, "orig_shape_zyx": list(meta["shape"]), "read_s": round(t_read, 2),
                          "detect_s": res.elapsed_s, "n_windows": res.n_windows, "crop_zyx": res.crop_zyx,
