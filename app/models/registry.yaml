@@ -11,5 +11,5 @@ bundles:
   - {id: caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos, version: "1.0.0", uri: "file://caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos/1.0.0", sha256: 716df9ed7b7bb67a92d5da11b16e6e4dbd89f6d66b3a3a3a55a5fdf3d5179e1f, stage: archived}
   # Phase 20.3: RGSN-CAAFNet-2.5D (interface_version 2). Khôi phục v1.0.0: đổi chỗ production <-> archived rồi gọi
   # POST /api/v1/admin/reload-registry (biên bản diễn tập: reports/app/hotswap_rehearsal_v2.0.0.md)
-  - {id: caafseg-luna16-a3_gauss_prior, version: "2.0.0", uri: "file://caafseg-luna16-a3_gauss_prior/2.0.0", sha256: 744bc24d2d27aedd32cb5cdb83cb07a79b4b7a6fb28b5869f5f75d192922c881, stage: production}
-  - {id: caafseg-lidc-a3_gauss_prior, version: "2.0.0", uri: "file://caafseg-lidc-a3_gauss_prior/2.0.0", sha256: 940e1317c3531fa55b25a6fe1d03b28bcaf90ef11ae9676dc92b5396461ca9db, stage: candidate}
+  - {id: caafseg-luna16-a3_gauss_prior, version: "2.0.0", uri: "file://caafseg-luna16-a3_gauss_prior/2.0.0", sha256: 744bc24d2d27aedd32cb5cdb83cb07a79b4b7a6fb28b5869f5f75d192922c881, stage: archived}
+  - {id: caafseg-lidc-a3_gauss_prior, version: "2.0.0", uri: "file://caafseg-lidc-a3_gauss_prior/2.0.0", sha256: 940e1317c3531fa55b25a6fe1d03b28bcaf90ef11ae9676dc92b5396461ca9db, stage: production}
