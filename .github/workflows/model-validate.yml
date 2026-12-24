@@ -1,0 +1,50 @@
+# Kiểm hồ sơ thăng hạng mô hình (SPECS §13.3, §14.1–14.2, PLAN 14.2). Chạy khi PR đụng tới registry, hồ sơ thăng hạng hoặc
+# chính bộ kiểm. Benchmark KHÔNG chạy ở đây (cần CT và MODEL_STORE): người nghiên cứu chạy evaluate_bundle ở Local / Colab.
+# Workflow không dùng bí mật nào; token chỉ đọc.
+name: model-validate
+
+on:
+  pull_request:
+    paths:
+      - app/models/**
+      - app/backend/caafseg/bundle.py
+      - app/backend/caafseg/eval/evaluate_bundle.py
+      - app/backend/caafseg/eval/validate_promotions.py
+      - .github/workflows/model-validate.yml
+  push:
+    branches: [main]
+    paths:
+      - app/models/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-validate-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12.10"
+  UV_VERSION: "0.13.12"
+  PYTHONUTF8: "1"
+
+jobs:
+  validate:
+    name: registry + hồ sơ thăng hạng G1–G6
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app/backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: app/backend/uv.lock
+      - name: uv sync (đúng uv.lock)
+        run: uv sync --frozen --python "$PYTHON_VERSION"
+      - name: Kiểm registry.yaml, registry_detect.yaml và promotion.json
+        run: uv run python -m caafseg.eval.validate_promotions

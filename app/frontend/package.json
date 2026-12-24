@@ -1,6 +1,6 @@
 {
   "name": "caafseg-frontend",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Giao diện web caafseg: trình xem lát CT, phân đoạn AI bằng click và chỉnh sửa mặt nạ. Công cụ nghiên cứu, không dùng cho chẩn đoán.",
   "packageManager": "pnpm@12.28.0",
@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "e2e:auth": "node scripts/e2e-auth.mjs",
     "gen:api": "node scripts/gen-api.mjs",
     "check:api": "node scripts/gen-api.mjs --check",
     "capture:cp12": "node scripts/capture_cp12_screenshots.mjs",

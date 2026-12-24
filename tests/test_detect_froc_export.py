@@ -491,7 +491,7 @@ def test_registry_detect_schema_and_single_production():
 
     entries = _registry_detect_entries()
     assert entries and validate_registry(entries) == []
-    assert validate_registry(entries, require_production=True) == []          # Baseline v1.0.0 đã lên production
+    assert validate_registry(entries, require_production=True) == []          # đúng một production (D3 v2.0.0 từ Phase 20.3)
     for e in entries:
         assert set(e) == {"id", "version", "uri", "sha256", "task", "stage"}, e
         assert e["task"] == "detect" and str(e["id"]).startswith("caafdet-") and ID_RE.match(e["id"])

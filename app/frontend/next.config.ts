@@ -8,6 +8,8 @@ const config: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
+  // backend ở sau ngrok (Option 2, SPECS §21.3): client gửi thêm header bỏ trang cảnh báo của ngrok
+  env: { NEXT_PUBLIC_VIA_NGROK: /ngrok/i.test(BACKEND_URL) ? "1" : "" },
   // e2e / dev mở bằng 127.0.0.1 (Next 16 chặn tài nguyên dev từ origin lạ)
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   // segment AI có thể mất tới ~15 s, tải/xuất gói lớn lâu hơn (SPECS §13.1: timeout ≥ 120 s / 300 s); quét gợi ý nốt

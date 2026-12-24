@@ -21,6 +21,7 @@ def _model_card(bundle) -> dict | None:
     keep = ("id", "version", "training", "metrics", "domain", "intended_use", "limitations")
     card = {k: m[k] for k in keep if k in m}
     card["threshold"] = bundle.threshold
+    card["interface_version"] = bundle.interface_version
     return card
 
 

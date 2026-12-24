@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 from caafseg.edit import NOTE_MAX_CHARS
 
@@ -252,6 +252,16 @@ class DetectResponse(BaseModel):
     n_windows: int = Field(description="Số cửa sổ 96³ đã chạy")
 
 
+class ReloadModelResponse(BaseModel):
+    """Trả về của `POST /admin/reload-registry` (endpoint nội bộ, không nằm trong `openapi.json`)."""
+
+    swapped: bool
+    model: str | None
+    previous_model: str | None
+    interface_version: int | None = None
+    error: str | None = None
+
+
 class ReloadDetectResponse(BaseModel):
     swapped: bool = Field(description="True = đã tráo sang bundle production mới; False = giữ bundle cũ")
     detector_model: str | None
@@ -271,3 +281,64 @@ class PatchRequest(_In):
                                           description="Lát thay toàn bộ (RLE) hoặc xóa (`null`); chỉ các lát đã đổi")
     note: str | None = Field(default=None, max_length=NOTE_MAX_CHARS,
                              description="Có trường này = đặt lại ghi chú (`null` = xóa); không có = giữ nguyên")
+
+
+# ---------------------------------------------------------------------------
+# Đăng nhập, tài khoản, nhật ký truy cập (SPECS §21.4)
+# ---------------------------------------------------------------------------
+Role = Literal["doctor", "admin"]
+
+
+class LoginRequest(_In):
+    username: str = Field(min_length=1, max_length=64)
+    password: SecretStr = Field(min_length=1, max_length=256)
+
+
+class PasswordChangeRequest(_In):
+    current_password: SecretStr = Field(min_length=1, max_length=256)
+    new_password: SecretStr = Field(min_length=1, max_length=256)
+
+
+class UserCreateRequest(_In):
+    username: str = Field(min_length=1, max_length=64)
+    password: SecretStr = Field(min_length=1, max_length=256)
+    role: Role = "doctor"
+
+
+class UserPatchRequest(_In):
+    active: bool | None = None
+    password: SecretStr | None = Field(default=None, min_length=1, max_length=256)
+
+
+class UserOut(BaseModel):
+    username: str
+    role: Role
+    active: bool
+    created_at: str
+    last_login_at: str | None
+
+
+class UserList(BaseModel):
+    users: list[UserOut]
+
+
+class MeResponse(BaseModel):
+    auth_enabled: bool = Field(description="False = máy chủ chạy không cần đăng nhập")
+    user: UserOut | None
+
+
+class AuditEntry(BaseModel):
+    id: int
+    ts: str
+    actor: str
+    action: str
+    study: str | None = Field(description="8 ký tự đầu của mã ca")
+    result: str = Field(description="ok | denied | error")
+    status: int | None
+    ip: str | None
+    request_id: str | None
+    detail: str | None
+
+
+class AuditList(BaseModel):
+    entries: list[AuditEntry]

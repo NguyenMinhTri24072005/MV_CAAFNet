@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { I18nProvider } from "@/lib/i18n";
+import { AuthProvider } from "@/lib/auth";
+import { AuthGate } from "@/components/AuthGate";
 import { ResearchBanner } from "@/components/ResearchBanner";
 import "./globals.css";
 
@@ -14,8 +16,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="vi">
       <body>
         <I18nProvider>
-          <ResearchBanner />
-          {children}
+          <AuthProvider>
+            <ResearchBanner />
+            <AuthGate>{children}</AuthGate>
+          </AuthProvider>
         </I18nProvider>
       </body>
     </html>

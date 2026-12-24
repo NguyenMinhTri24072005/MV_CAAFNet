@@ -23,11 +23,14 @@ export function translate(lang: Lang, key: MessageKey, params?: Record<string, s
 const STATUS_KEY: Record<number, MessageKey> = {
   0: "error.network_error",
   400: "error.bad_request",
+  401: "error.not_authenticated",
+  403: "error.forbidden",
   404: "error.not_found",
   409: "error.conflict",
   413: "error.payload_too_large",
   415: "error.unsupported_media",
   422: "error.unprocessable",
+  429: "error.too_many_attempts",
   503: "error.unavailable",
 };
 
@@ -41,6 +44,11 @@ const CODE_KEY: Record<string, MessageKey> = {
   invalid_zip: "error.code.invalid_zip",
   zip_bomb: "error.code.zip_bomb",
   unsupported_format: "error.code.unsupported_format",
+  bad_credentials: "error.code.bad_credentials",
+  weak_password: "error.code.weak_password",
+  invalid_username: "error.code.invalid_username",
+  user_exists: "error.code.user_exists",
+  last_admin: "error.code.last_admin",
 };
 
 /**

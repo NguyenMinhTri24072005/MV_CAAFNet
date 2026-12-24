@@ -2,6 +2,8 @@
 
 - Bundle phục vụ mặc định = `MODEL_OVERRIDE` (`id@version`) hoặc bundle `production` duy nhất trong `registry.yaml`;
   nạp + kiểm SHA-256 + **tự kiểm 1 patch** khi khởi động (`/readyz` chỉ `200` khi đạt).
+- `reload()` (`POST /api/v1/admin/reload-registry`, Phase 20.3): đọc lại registry, nạp bundle mặc định mới (kiểm SHA-256 +
+  tự kiểm) rồi mới tráo; lỗi → giữ nguyên bundle đang chạy. Request đang chạy dở giữ tham chiếu bundle cũ tới khi xong.
 - Request có thể chọn `model: "id@version"` — chỉ chấp nhận mục **có trong registry** (không nhận đường dẫn thư mục từ
   client); bundle nạp một lần rồi dùng lại (phiên ONNX dùng chung, một tiến trình).
 """
@@ -51,32 +53,40 @@ class ModelService:
         with self._lock:
             if label in self._cache:
                 return self._cache[label]
-        path = uri_to_path(str(entry["uri"]), self.store)
-        if not path.is_dir():
-            raise BundleError(f"không tìm thấy thư mục bundle {label} trong MODEL_STORE")
-        b = load_bundle(path, verify=True, expected_sha256=str(entry["sha256"]))
-        self_test(b)
+        b = self._load_checked(entry)
         with self._lock:
             self._cache[label] = b
         return b
+
+    def _load_checked(self, entry: dict[str, Any]) -> Bundle:
+        """Nạp mới (không qua cache): kiểm `SHA256SUMS` + mã băm registry + tự kiểm 1 patch."""
+        path = uri_to_path(str(entry["uri"]), self.store)
+        if not path.is_dir():
+            raise BundleError(f"không tìm thấy thư mục bundle {entry['id']}@{entry['version']} trong MODEL_STORE")
+        b = load_bundle(path, verify=True, expected_sha256=str(entry["sha256"]))
+        self_test(b)
+        return b
+
+    def _default_entry(self) -> dict[str, Any]:
+        """Mục registry của bundle mặc định: `MODEL_OVERRIDE` nếu đặt, ngược lại bản `production` duy nhất."""
+        if self.override:
+            m = SPEC_RE.match(self.override)
+            if not m:
+                raise BundleError("MODEL_OVERRIDE cần dạng id@version")
+            entry = self._entry(m["id"], m["version"])
+            if entry is None:
+                raise BundleError("MODEL_OVERRIDE không có trong registry")
+            return entry
+        prod = [e for e in self.entries() if e.get("stage") == "production"]
+        if len(prod) != 1:
+            raise BundleError(f"registry cần đúng một bundle production (có {len(prod)})")
+        return prod[0]
 
     def load_default(self) -> Bundle | None:
         """Nạp bundle mặc định; lỗi → ghi `self.error` (ứng dụng vẫn chạy, `/readyz` = 503)."""
         log = get_logger()
         try:
-            if self.override:
-                m = SPEC_RE.match(self.override)
-                if not m:
-                    raise BundleError("MODEL_OVERRIDE cần dạng id@version")
-                entry = self._entry(m["id"], m["version"])
-                if entry is None:
-                    raise BundleError("MODEL_OVERRIDE không có trong registry")
-            else:
-                prod = [e for e in self.entries() if e.get("stage") == "production"]
-                if len(prod) != 1:
-                    raise BundleError(f"registry cần đúng một bundle production (có {len(prod)})")
-                entry = prod[0]
-            self.default = self._load(entry)
+            self.default = self._load(self._default_entry())
             self.error = None
             log.info("đã nạp bundle", extra={"model": self.default.label, "event": "model_loaded"})
         except (BundleError, OSError, ValueError, RuntimeError) as exc:
@@ -85,6 +95,26 @@ class ModelService:
             log.error("không nạp được bundle mặc định", extra={"exc_type": type(exc).__name__,
                                                                 "event": "model_load_failed"})
         return self.default
+
+    def reload(self) -> dict[str, Any]:
+        """Đọc lại registry, nạp + tự kiểm bundle mặc định mới rồi tráo; lỗi → giữ bundle cũ."""
+        log = get_logger()
+        old = self.default
+        previous = old.label if old else None
+        try:
+            b = self._load_checked(self._default_entry())
+        except (BundleError, OSError, ValueError, RuntimeError) as exc:
+            log.error("tráo bundle phân đoạn thất bại — giữ bundle cũ",
+                      extra={"exc_type": type(exc).__name__, "model": previous, "event": "model_reload_failed"})
+            return {"swapped": False, "model": previous, "previous_model": previous,
+                    "interface_version": old.interface_version if old else None, "error": type(exc).__name__}
+        with self._lock:
+            self.default = b
+            self._cache = {b.label: b}
+            self.error = None
+        log.info("đã tráo bundle phân đoạn", extra={"model": b.label, "event": "model_reloaded"})
+        return {"swapped": True, "model": b.label, "previous_model": previous,
+                "interface_version": b.interface_version, "error": None}
 
     def get(self, spec: str | None) -> Bundle:
         if spec is None:

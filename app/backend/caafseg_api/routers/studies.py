@@ -45,7 +45,7 @@ def get_study_info(request: Request, response: Response, study_id: str) -> dict:
 @router.delete("/studies/{study_id}", status_code=204, responses=ERR, summary="Xóa ngay phiên và mọi dữ liệu")
 def delete_study(request: Request, study_id: str) -> Response:
     store = store_of(request)
-    store.get(study_id)
+    get_study(request, None, study_id)
     store.delete(study_id)
     metrics_of(request).sessions.set(store.count())
     get_logger().info("xóa ca", extra={"event": "study_deleted", "study": study_id[:8]})

@@ -14,7 +14,8 @@ Ba tầng kiểm, thiết kế cho CPU yếu (i3-1005G1 ~1,3 s / cửa sổ 96³
 3. **Full-scan** `caafseg.detect` (đủ lưới cửa sổ + Sphere NMS + ánh xạ ngược): mặc định 1 ca thật nhỏ nhất (LUNA16
    36 cửa sổ ≈ 50 s); `CAAFSEG_GOLDEN_DETECT_FULL=1` → cả 10 ca (~25 phút trên i3). Top-5 khớp PyTorch như tầng 2.
 
-Đường dẫn: bundle = mục `production` của `app/models/registry_detect.yaml` trong `CAAFSEG_MODEL_STORE` (mặc định
+Đường dẫn: bundle = `GOLDEN_SPEC` (`D0@1.0.0`, `archived` từ Phase 20.3; tham chiếu PyTorch ở dưới là của đúng run này) của
+`app/models/registry_detect.yaml` trong `CAAFSEG_MODEL_STORE` (mặc định
 `<repo>/models`); NSCLC = `data/NSCLC-Radiogenomics/CT`; LUNA16 = `CAAFSEG_LUNA16_RAW` hoặc `raw_dir` của
 `data/interim/luna16/preprocess_summary.json`; `data/detect_3d/{nsclc,luna16}/scans.csv`; tham chiếu PyTorch =
 `CAAFSEG_DETECT_REF_DIR` (mặc định thư mục run trên). `CAAFSEG_GOLDEN_REQUIRED=1` → thiếu dữ liệu là **lỗi** thay vì
@@ -37,6 +38,7 @@ import yaml
 from conftest import REPO_ROOT
 from golden_cases import luna16_raw_dir, model_store
 
+GOLDEN_SPEC = "caafdet-luna16-scpm_baseline@1.0.0"
 N_PER_DATASET = 5
 Z8_CASE = "R01-081"
 SCORE_TOL = 1e-3
@@ -125,10 +127,10 @@ def test_golden_data_present():
 # ---------------------------------------------------------------------------
 @lru_cache(maxsize=1)
 def _bundle():
-    from caafseg.detect import load_detect_registry, load_registry_entry, production_entry
+    from caafseg.detect import find_entry, load_detect_registry, load_registry_entry
 
     reg = REPO_ROOT / "app" / "models" / "registry_detect.yaml"
-    entry = production_entry(load_detect_registry(reg))
+    entry = find_entry(load_detect_registry(reg), GOLDEN_SPEC)
     if entry is None:
         return None
     try:
@@ -142,8 +144,8 @@ def det_bundle():
     b = _bundle()
     if b is None:
         if REQUIRED:
-            pytest.fail("CAAFSEG_GOLDEN_REQUIRED=1 nhưng không nạp được bundle Detector production")
-        pytest.skip("không có bundle Detector production trong MODEL_STORE")
+            pytest.fail(f"CAAFSEG_GOLDEN_REQUIRED=1 nhưng không nạp được bundle {GOLDEN_SPEC}")
+        pytest.skip(f"không có bundle {GOLDEN_SPEC} trong MODEL_STORE")
     return b
 
 
@@ -220,7 +222,7 @@ def test_z8_r01_081_reader_bit_exact_and_lung_box_versions(det_bundle):
     img = vol.to_sitk()
     boxes = {v: c3.preprocess_sitk_image(img, lung_box_version=v).geometry.crop_shape_zyx for v in (1, 2)}
     assert boxes == {1: (269, 202, 292), 2: (269, 246, 316)}
-    assert det_bundle.lung_box_version == 1                            # bundle production huấn luyện trên dữ liệu v1
+    assert det_bundle.lung_box_version == 1                            # bundle v1.0.0 huấn luyện trên dữ liệu v1
 
 
 # ---------------------------------------------------------------------------
@@ -317,7 +319,9 @@ def test_full_scan_top5_matches_pytorch(case_id, det_bundle):
     assert np.allclose([c.world_xyz for c in res.candidates], world, atol=CENTER_TOL_MM)
 
 
-def test_registry_detect_production_is_luna16_baseline():
+def test_registry_detect_production_is_d3_v2():
+    """Phase 20.3: `production` = `D3@2.0.0`; `D0@1.0.0` ở `archived` nên khôi phục được ngay."""
     reg = yaml.safe_load((REPO_ROOT / "app" / "models" / "registry_detect.yaml").read_text(encoding="utf-8"))
-    prod = [e for e in reg["bundles"] if e["stage"] == "production"]
-    assert [e["id"] for e in prod] == ["caafdet-luna16-scpm_baseline"]
+    stage = {f"{e['id']}@{e['version']}": e["stage"] for e in reg["bundles"]}
+    assert [k for k, s in stage.items() if s == "production"] == ["caafdet-luna16-scpm_full_aug3d_cos@2.0.0"]
+    assert stage[GOLDEN_SPEC] == "archived"

@@ -18,9 +18,34 @@ export type ManualRequest = Schemas["ManualRequest"];
 export type SegmentRequest = Schemas["SegmentRequest"];
 export type SeedSource = SegmentRequest["seed_source"];
 export type Origin = SegmentationSummary["origin"];
+export type UserOut = Schemas["UserOut"];
+export type MeResponse = Schemas["MeResponse"];
+export type AuditEntry = Schemas["AuditEntry"];
+/** `POST /admin/reload-registry` là đường vận hành, không nằm trong openapi.json nên khai kiểu ở đây. */
+export interface ReloadModelResponse {
+  swapped: boolean;
+  model: string | null;
+  error: string | null;
+}
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
 export const API = `${API_BASE}/api/v1`;
+
+/**
+ * Header gửi kèm mọi yêu cầu. `X-CAAFSEG-CSRF`: trang web khác không gửi được header tùy biến nên không mượn được phiên đăng
+ * nhập (SPECS §21.4). `ngrok-skip-browser-warning`: bỏ trang cảnh báo của ngrok miễn phí khi backend ở sau đường hầm.
+ */
+export const COMMON_HEADERS: Record<string, string> = {
+  "X-CAAFSEG-CSRF": "1",
+  ...(process.env.NEXT_PUBLIC_VIA_NGROK === "1" ? { "ngrok-skip-browser-warning": "1" } : {}),
+};
+
+const authListeners = new Set<() => void>();
+/** Gọi lại khi máy chủ báo chưa đăng nhập / phiên đăng nhập đã hết hạn. */
+export function onUnauthenticated(fn: () => void): () => void {
+  authListeners.add(fn);
+  return () => void authListeners.delete(fn);
+}
 
 export class ApiError extends Error {
   constructor(
@@ -42,7 +67,10 @@ function noteHeaders(h: Headers): void {
 async function errorFrom(status: number, bodyText: string): Promise<ApiError> {
   try {
     const j = JSON.parse(bodyText) as Partial<Schemas["ErrorResponse"]>;
-    if (j.error) return new ApiError(status, j.error.code, j.error.message, j.request_id ?? null);
+    if (j.error) {
+      if (status === 401 && j.error.code === "not_authenticated") authListeners.forEach((fn) => fn());
+      return new ApiError(status, j.error.code, j.error.message, j.request_id ?? null);
+    }
   } catch {
     /* không phải JSON (vd. lỗi proxy) */
   }
@@ -52,7 +80,7 @@ async function errorFrom(status: number, bodyText: string): Promise<ApiError> {
 async function raw(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, { cache: "no-store", ...init });
+    res = await fetch(`${API_BASE}${path}`, { cache: "no-store", ...init, headers: { ...COMMON_HEADERS, ...(init?.headers as Record<string, string> | undefined) } });
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") throw e;
     throw new ApiError(0, "network_error", "Không kết nối được máy chủ");
@@ -74,6 +102,27 @@ const jsonInit = (method: string, body: unknown): RequestInit => ({
 });
 
 export const api = {
+  me: () => json<MeResponse>("/api/v1/auth/me"),
+  login: (username: string, password: string) => json<MeResponse>("/api/v1/auth/login", jsonInit("POST", { username, password })),
+  logout: async () => void (await raw("/api/v1/auth/logout", { method: "POST" })),
+  changePassword: async (current: string, next: string) =>
+    void (await raw("/api/v1/auth/password", jsonInit("POST", { current_password: current, new_password: next }))),
+  users: () => json<Schemas["UserList"]>("/api/v1/admin/users"),
+  createUser: (username: string, password: string, role: UserOut["role"]) =>
+    json<UserOut>("/api/v1/admin/users", jsonInit("POST", { username, password, role })),
+  patchUser: (username: string, body: { active?: boolean; password?: string }) =>
+    json<UserOut>(`/api/v1/admin/users/${encodeURIComponent(username)}`, jsonInit("PATCH", body)),
+  audit: (q: { actor?: string; action?: string; beforeId?: number; limit: number }) => {
+    const p = new URLSearchParams({ limit: String(q.limit) });
+    if (q.actor?.trim()) p.set("actor", q.actor.trim().toLowerCase());
+    if (q.action) p.set("action", q.action);
+    if (q.beforeId) p.set("before_id", String(q.beforeId));
+    return json<Schemas["AuditList"]>(`/api/v1/admin/audit?${p}`);
+  },
+  auditExportUrl: () => `${API}/admin/audit/export`,
+  reloadModel: (kind: "seg" | "det") =>
+    json<ReloadModelResponse | Schemas["ReloadDetectResponse"]>(
+      `/api/v1/admin/${kind === "seg" ? "reload-registry" : "reload-detect-registry"}`, { method: "POST" }),
   info: () => json<InfoResponse>("/api/v1/info"),
   models: () => json<ModelsResponse>("/api/v1/models"),
   /** Đồng thời gia hạn phiên (TTL trượt). */
@@ -132,6 +181,7 @@ export function uploadStudy(files: File[], onProgress?: (p: Progress) => void, s
     for (const f of files) form.append("files", f, f.name);
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API}/studies`);
+    for (const [k, v] of Object.entries(COMMON_HEADERS)) xhr.setRequestHeader(k, v);
     xhr.responseType = "text";
     xhr.upload.onprogress = (e) => onProgress?.({ loaded: e.loaded, total: e.lengthComputable ? e.total : null });
     xhr.onerror = () => reject(new ApiError(0, "network_error", "Không kết nối được máy chủ"));

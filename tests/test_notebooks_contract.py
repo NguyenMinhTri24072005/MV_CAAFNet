@@ -1,6 +1,6 @@
 """Hợp đồng Notebook ↔ CLI ↔ SPECS Phụ lục A/B (không cần torch).
 
-- 11 notebook là JSON / nbformat hợp lệ, cell đầu tiên là code cell tham số, không còn chuỗi cũ.
+- 12 notebook là JSON / nbformat hợp lệ, cell đầu tiên là code cell tham số, không còn chuỗi cũ.
 - Mọi cờ `--...` notebook lắp vào lệnh `python -m src.<script>` đều có thật trong `build_parser()`.
 - Mỗi script ở Phụ lục A có đúng số lượng & tên tham số; 100% tham số được lộ ra ở cell 1 và truyền vào lệnh.
 - Không có token / secret hardcode trong notebook hay mã nguồn.
@@ -33,7 +33,7 @@ NOTEBOOKS = ["00_colab_data_survey.ipynb", "01_colab_preprocess.ipynb", "02_cola
              "10_colab_train.ipynb",
              "11_colab_evaluate.ipynb", "12_colab_stats_figures.ipynb", "13_colab_export_bundle.ipynb",
              "14_colab_train_detect.ipynb", "15_colab_e2e_eval.ipynb",
-             "16_colab_train_rgsn.ipynb", "20_user_inference.ipynb"]
+             "16_colab_train_rgsn.ipynb", "20_user_inference.ipynb", "21_colab_demo_server.ipynb"]
 SCRIPTS = {
     "src.data.build_index": "src/data/build_index.py",
     "src.data.preprocess_lidc": "src/data/preprocess_lidc.py",
@@ -59,6 +59,7 @@ SCRIPTS = {
     "src.detect.export_det_bundle": "src/detect/export_det_bundle.py",
     # Phase 17 — đánh giá ghép nối Detector → CAAF-ResUNet (app/backend, không torch; notebook 15 trên Colab GPU)
     "caafseg.eval.e2e_eval": "app/backend/caafseg/eval/e2e_eval.py",
+    "caafseg.eval.evaluate_bundle": "app/backend/caafseg/eval/evaluate_bundle.py",
     # Phase 20 — RGSN-CAAFNet-2.5D (notebook 16)
     "src.rgsn.train_25d": "src/rgsn/train_25d.py",
     "src.rgsn.eval_25d": "src/rgsn/eval_25d.py",
@@ -142,6 +143,8 @@ EXPOSURE = {
     "20_user_inference.ipynb": {"caafseg.eval.click_eval": {
         "--raw-dir": "RAW_DIR", "--selected": "SELECTED", "--model-store": "MODEL_STORE", "--model": "MODEL",
         "--jitter-px": "JITTER_PX", "--repeats": "REPEATS", "--seed": "SEED", "--n-boot": "N_BOOT", "--out-dir": "OUT_DIR"}},
+    # Phase 21.2 — máy chủ demo: chạy uvicorn trực tiếp, không gọi script CLI nào
+    "21_colab_demo_server.ipynb": {},
 }
 SPEC = (ROOT / "docs" / "PLANNING" / "SPECS.md").read_text(encoding="utf-8")
 HELPERS = {"src.train": ("train_args(",)}  # hàm trong notebook dựng danh sách tham số cho `python -m src.train`
@@ -234,6 +237,8 @@ def test_no_legacy_strings(name):
 def test_every_notebook_flag_exists_in_parser(name):
     for code in code_cells(load_nb(name))[1:]:
         used = flags_in("\n".join(ln for ln in code.splitlines() if "git" not in ln))  # bỏ cờ của lệnh git (setup)
+        if "--factory" in used:                                  # notebook 21: cờ của uvicorn / cloudflared, không phải của src
+            continue
         if not used:
             continue
         modules = [m for m in SCRIPTS if f'"{m}"' in code or any(h in code for h in HELPERS.get(m, ()))]
@@ -394,6 +399,21 @@ def test_notebook_14_independent_detect_data():
     assert 'needed.add("luna16")' not in code and "reused_from" not in code and "npz_rel_path" not in code
     assert "needed = {DATASET} | set(EVAL_DATASETS)" in code and "preproc_version" in code
     assert '"dataset={DATASET}"' in code
+
+
+def test_notebook_21_demo_server_contract():
+    """Phase 21.2: bí mật chỉ từ Colab Secrets và không bị in ra; luôn bật đăng nhập; đường hầm chỉ mở sau khi đã kiểm."""
+    codes = code_cells(load_nb("21_colab_demo_server.ipynb"))
+    code = "\n".join(codes[1:])
+    for name in ("ADMIN_PASSWORD", "NGROK_AUTHTOKEN"):
+        assert f'secret("{name}")' in code
+        assert not re.search(rf"^{name}\s*=", codes[0], re.M)
+    assert not re.search(r"print\([^)]*(\bpw\b|token|secret\()", code)
+    assert 'AUTH_ENABLED="true"' in code and "torch" not in re.sub(r"#.*", "", code)
+    start = next(c for c in codes if "--factory" in c)
+    assert start.index('["auth_enabled"]') < min(start.index("ngrok.connect"), start.index('"tunnel", "--no-autoupdate"'))
+    assert '"--host", "127.0.0.1"' in start
+    assert '["cuda", "cuda"]' in code and "bundle_digest(dst)" in code
 
 
 def test_backend_has_no_torch_imports():

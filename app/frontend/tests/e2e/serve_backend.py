@@ -116,6 +116,14 @@ def main(argv: list[str] | None = None) -> None:
     store = prepare(TMP)
     settings = Settings(model_store=store, session_dir=TMP / "sessions", session_ttl_min=60, purge_interval_s=3600,
                         log_level="WARNING")
+    if os.environ.get("E2E_AUTH") == "1":                     # `auth.spec.ts`: tài khoản thử chỉ tồn tại trong .tmp
+        from caafseg_api.services.auth import AuthService
+
+        settings.auth_enabled, settings.auth_dir = True, TMP / "auth"
+        auth = AuthService(settings.auth_dir).open()
+        for name, role in (("e2e.admin", "admin"), ("e2e.an", "doctor"), ("e2e.binh", "doctor")):
+            auth.create_user(name, f"mat-khau-thu-{name}", role)
+        auth.close()
     port = int(os.environ.get("E2E_BACKEND_PORT", "8765"))
     uvicorn.run(create_app(settings), host="127.0.0.1", port=port, log_level="warning")
 

@@ -1,7 +1,8 @@
 """Ứng dụng FastAPI (SPECS §12.1–12.2). `create_app(settings)` cho test; `app` cho uvicorn (`--workers 1`).
 
 Middleware (ngoài → trong): CORS (chỉ origin cấu hình) → giới hạn dung lượng thân request (`413` trước khi parse
-multipart: chặn theo `Content-Length` và đếm từng byte khi không có header) → `request_id` + log JSON + chỉ số Prometheus.
+multipart: chặn theo `Content-Length` và đếm từng byte khi không có header) → `request_id` + log JSON + chỉ số Prometheus
+→ cổng đăng nhập và nhật ký truy cập (`AuthGate`, chỉ khi `AUTH_ENABLED`, SPECS §21.4).
 Khi khởi động: xóa thư mục phiên còn sót, nạp + tự kiểm bundle mặc định, nạp Detector 3D `production` nếu có
 (`registry_detect.yaml`; không có → chế độ chỉ phân đoạn, `Z9`), chạy vòng dọn phiên hết hạn định kỳ.
 """
@@ -18,9 +19,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from caafseg_api import API_PREFIX, __version__
+from caafseg_api.auth_gate import AuthGate
 from caafseg_api.errors import error_body, install_handlers
 from caafseg_api.observability import Metrics, get_logger, request_id_var, setup_logging
-from caafseg_api.routers import admin, detect, health, meta, segmentations, studies
+from caafseg_api.routers import admin, auth as auth_router, detect, health, meta, segmentations, studies
+from caafseg_api.services.auth import SYSTEM_USER, AuthService
 from caafseg_api.services.detector import DetectorService
 from caafseg_api.services.models import ModelService
 from caafseg_api.services.sessions import SessionStore
@@ -129,9 +132,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     models = ModelService(settings.model_store, settings.registry_path, settings.model_override)
     detector = DetectorService(settings.model_store, settings.detect_registry_path)
 
+    auth: AuthService | None = None
+    if settings.auth_enabled:
+        auth = AuthService(settings.auth_dir, settings.auth_idle_min * 60, settings.auth_max_hours * 3600,
+                           retention_days=settings.audit_retention_days)
+
+    def log_expired(study) -> None:
+        assert auth is not None
+        owner = auth.get_user(study.owner) if study.owner is not None else None
+        try:
+            auth.record(SYSTEM_USER, "expire", study=study.id, detail=f"ca của {owner.username}" if owner else None)
+        except Exception as exc:                                    # vòng dọn phiên không được dừng vì nhật ký
+            get_logger().error("không ghi được nhật ký truy cập", extra={"event": "audit_failed",
+                                                                         "exc_type": type(exc).__name__})
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if auth is not None:
+            await asyncio.to_thread(auth.open)
+            if not auth.has_active_admin():
+                auth.close()
+                raise RuntimeError("AUTH_ENABLED bật nhưng chưa có tài khoản quản trị. "
+                                   "Chạy: uv run python -m caafseg_api.users ensure-admin")
+            store.on_expire = log_expired
         n = store.startup_cleanup()
+        if auth is not None:
+            auth.purge()
+            auth.record(SYSTEM_USER, "startup", detail=f"xóa {n} thư mục phiên còn sót")
         get_logger().info("khởi động", extra={"event": "startup", "n_segments": n})
         if settings.load_model_on_startup:
             b = await asyncio.to_thread(models.load_default)
@@ -146,6 +173,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             while True:
                 await asyncio.sleep(settings.purge_interval_s)
                 await asyncio.to_thread(store.purge_expired)
+                if auth is not None:
+                    await asyncio.to_thread(auth.purge)
                 metrics.sessions.set(store.count())
 
         task = asyncio.create_task(purge_loop())
@@ -153,6 +182,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             task.cancel()
+            if auth is not None:
+                auth.close()
 
     app = FastAPI(
         title="caafseg API",
@@ -164,10 +195,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings, app.state.store, app.state.models, app.state.metrics = settings, store, models, metrics
-    app.state.detector = detector
+    app.state.detector, app.state.auth = detector, auth
     install_handlers(app)
-    for r in (health.router, meta.router, studies.router, segmentations.router, detect.router, admin.router):
+    for r in (health.router, meta.router, studies.router, segmentations.router, detect.router, admin.router,
+              auth_router.router):
         app.include_router(r)
+    if auth is not None:
+        token = settings.admin_token.get_secret_value() if settings.admin_token else None
+        app.add_middleware(AuthGate, auth=auth, admin_token=token)
     app.add_middleware(RequestContext, metrics=metrics)
     app.add_middleware(BodySizeLimit, max_bytes=settings.max_upload_bytes + MULTIPART_OVERHEAD)
     if settings.cors_origin_list:

@@ -59,7 +59,7 @@ def test_openapi_contract(client):
     for p, methods in want.items():
         assert p in paths, p
         assert methods <= set(paths[p]), (p, set(paths[p]))
-    assert "/api/v1/admin/reload-registry" not in paths                # Phase 14.2
+    assert "/api/v1/admin/reload-registry" not in paths                # tác vụ vận hành, ẩn khỏi hợp đồng (20.3)
     for name in ("SegmentRequest", "PatchRequest", "ManualRequest", "SegmentationDetail", "StudyCreated",
                  "Measurements", "ErrorResponse"):
         assert name in spec["components"]["schemas"], name

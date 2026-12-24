@@ -1,6 +1,6 @@
 """Cấu hình qua biến môi trường (pydantic-settings, SPECS §13.1): `MODEL_STORE`, `REGISTRY_PATH`, `MODEL_OVERRIDE`,
 `MAX_UPLOAD_MB`, `SESSION_TTL_MIN`, `CORS_ORIGINS`, `ADMIN_TOKEN`, `LOG_LEVEL`, cộng `SESSION_DIR`, `MAX_SESSIONS`,
-`MAX_SLICES`, `MAX_INPLANE`, `MAX_EXTRACT_MB`, `DETECT_REGISTRY_PATH` (Phase 16, `Z9`). `ORT_NUM_THREADS` / `MAX_BATCH` do
+`MAX_SLICES`, `MAX_INPLANE`, `MAX_EXTRACT_MB`, `AUTH_*` / `AUDIT_RETENTION_DAYS` / `COOKIE_SECURE` (§21.4), `DETECT_REGISTRY_PATH` (Phase 16, `Z9`). `ORT_NUM_THREADS` / `MAX_BATCH` do
 `caafseg.runtime` đọc trực tiếp; `DET_MAX_BATCH` do `caafseg.detect` đọc."""
 from __future__ import annotations
 
@@ -38,6 +38,14 @@ class Settings(BaseSettings):
 
     cors_origins: str = Field(default="", description="Danh sách origin, phân tách bằng dấu phẩy")
     admin_token: SecretStr | None = None
+
+    # Đăng nhập (SPECS §21.4): mặc định tắt để chạy trên chính laptop như cũ; start_lan.bat và notebook 21 luôn bật
+    auth_enabled: bool = False
+    auth_dir: Path = Field(default=REPO_ROOT / "data" / "auth", description="Thư mục auth.db (tài khoản, nhật ký)")
+    auth_idle_min: float = Field(default=60, gt=0, description="Đăng xuất khi không dùng (phút)")
+    auth_max_hours: float = Field(default=12, gt=0, description="Tuổi tối đa của một phiên đăng nhập (giờ)")
+    audit_retention_days: float = Field(default=365, gt=0, description="Số ngày giữ nhật ký truy cập")
+    cookie_secure: bool = Field(default=False, description="Chỉ bật khi người dùng mở ứng dụng bằng HTTPS")
     log_level: str = "INFO"
 
     @field_validator("registry_path", "detect_registry_path", mode="before")

@@ -117,8 +117,8 @@ def apply_slices(mask_3d: np.ndarray, slices: Mapping[Any, Any]) -> np.ndarray:
 # ---------------------------------------------------------------------------
 def ai_vs_edited(ai_raw: np.ndarray, edited: np.ndarray) -> dict[str, float]:
     a, b = np.asarray(ai_raw) > 0, np.asarray(edited) > 0
-    na, nb = int(a.sum()), int(b.sum())
-    inter = int(np.logical_and(a, b).sum())
+    na, nb = int(np.count_nonzero(a)), int(np.count_nonzero(b))
+    inter = int(np.count_nonzero(a & b))
     dice = 1.0 if na + nb == 0 else 2.0 * inter / (na + nb)
     change = float("nan") if na == 0 else 100.0 * (nb - na) / na
     return {"dice_3d": round(dice, 6), "volume_change_pct": round(change, 4) if math.isfinite(change) else change}

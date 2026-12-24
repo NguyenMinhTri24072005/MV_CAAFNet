@@ -6,5 +6,5 @@ Chạy (một tiến trình, OPEN_ISSUES Y7):
 
 Công cụ nghiên cứu, không phải thiết bị y tế, không dùng cho chẩn đoán.
 """
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 API_PREFIX = "/api/v1"

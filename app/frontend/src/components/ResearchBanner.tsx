@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, type InfoResponse } from "@/lib/api/client";
+import { useAuth } from "@/lib/auth";
 import { useI18n, type Lang } from "@/lib/i18n";
+import { AccountMenu } from "./AccountMenu";
 
 const CARD_BASE = process.env.NEXT_PUBLIC_MODEL_CARD_BASE_URL ?? "/model-cards";
 
@@ -49,10 +51,12 @@ function LangSwitch() {
 /** Banner luôn hiển thị (SPECS §12.3) + tên ứng dụng, mô hình đang dùng và chuyển ngôn ngữ. */
 export function ResearchBanner() {
   const { t } = useI18n();
+  const { status } = useAuth();
+  const ready = status === "in" || status === "off"; // chưa đăng nhập thì /info trả 401
   const [info, setInfo] = useState<InfoResponse | null>(null);
   useEffect(() => {
-    api.info().then(setInfo, () => undefined);
-  }, []);
+    if (ready) api.info().then(setInfo, () => undefined);
+  }, [ready]);
   return (
     <header className="topbar">
       <div className="research-banner" role="note" data-testid="research-banner">
@@ -74,6 +78,7 @@ export function ResearchBanner() {
             <span className="warn-text">{t("banner.noModel")}</span>
           ) : null}
         </div>
+        <AccountMenu />
         <LangSwitch />
       </div>
     </header>

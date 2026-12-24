@@ -84,6 +84,7 @@ class Study:
     id: str
     dir: Path
     last_access: float
+    owner: int | None = None          # id tài khoản đã tải ca lên; None = chạy không đăng nhập
     lock: threading.RLock = field(default_factory=threading.RLock)
     _info: dict[str, Any] | None = None
     _hu: np.ndarray | None = None
@@ -218,6 +219,7 @@ class SessionStore:
         self.clock = clock
         self._studies: dict[str, Study] = {}
         self._lock = threading.Lock()
+        self.on_expire: Callable[[Study], None] | None = None      # nhật ký truy cập ghi lượt tự xóa (§21.4)
         self._graveyard: list[Path] = []     # thư mục chưa xóa được (tệp còn mở) — thử lại ở vòng dọn sau
 
     # ---- vòng đời -----------------------------------------------------------
@@ -251,6 +253,8 @@ class SessionStore:
             with s.lock:
                 if not _remove_tree(s):
                     self._graveyard.append(s.dir)
+            if self.on_expire is not None:
+                self.on_expire(s)
         for d in list(self._graveyard):
             shutil.rmtree(d, ignore_errors=True)
             if not d.exists():
@@ -269,7 +273,7 @@ class SessionStore:
                            f"đã đạt {self.max_sessions} phiên đồng thời (MAX_SESSIONS) — thử lại sau hoặc đóng một ca",
                            headers={"Retry-After": "60"})
 
-    def create(self, volume: Volume, kind: str, domain_warnings: list[str]) -> Study:
+    def create(self, volume: Volume, kind: str, domain_warnings: list[str], owner: int | None = None) -> Study:
         self.purge_expired()
         with self._lock:
             if len(self._studies) >= self.max_sessions:
@@ -277,7 +281,7 @@ class SessionStore:
                                f"đã đạt {self.max_sessions} phiên đồng thời (MAX_SESSIONS)",
                                headers={"Retry-After": "60"})
             sid = secrets.token_hex(16)
-            study = Study(id=sid, dir=self.root / sid, last_access=self.clock())
+            study = Study(id=sid, dir=self.root / sid, last_access=self.clock(), owner=owner)
             self._studies[sid] = study
         try:
             (study.dir / "segs").mkdir(parents=True)
@@ -296,13 +300,14 @@ class SessionStore:
             raise
         return study
 
-    def get(self, study_id: str) -> Study:
+    def get(self, study_id: str, owner: int | None = None) -> Study:
+        """`owner` = id người đang đăng nhập: ca của người khác trả đúng lỗi như ca không tồn tại và không được gia hạn."""
         if not STUDY_ID_RE.match(study_id or ""):
             raise ApiError(404, "study_not_found", "không có ca này (sai mã hoặc phiên đã hết hạn)")
         self.purge_expired()
         with self._lock:
             study = self._studies.get(study_id)
-            if study is None:
+            if study is None or (owner is not None and study.owner != owner):
                 raise ApiError(404, "study_not_found", "không có ca này (sai mã hoặc phiên đã hết hạn)")
             study.last_access = self.clock()          # TTL trượt
         return study

@@ -42,10 +42,18 @@ def detector_of(request: Request) -> DetectorService:
     return request.app.state.detector
 
 
+def current_user_id(request: Request) -> int | None:
+    """Id người đang đăng nhập; None khi đăng nhập tắt (`AuthGate` đã chặn yêu cầu chưa đăng nhập)."""
+    u = getattr(request.state, "user", None)
+    if u is None and request.app.state.auth is not None:
+        raise ApiError(401, "not_authenticated", "cần đăng nhập")
+    return u.id if u is not None else None
+
+
 def get_study(request: Request, response: Response | None, study_id: str) -> Study:
     """Lấy ca + gia hạn TTL (trượt) + đặt header hết hạn."""
     store = store_of(request)
-    study = store.get(study_id)
+    study = store.get(study_id, current_user_id(request))
     if response is not None:
         response.headers[EXPIRES_HEADER] = iso(store.expires_at(study))
     return study
@@ -89,6 +97,7 @@ def create_from_upload(request: Request, files: list[UploadFile], force_package:
     """Chép tệp → nhận diện (CT mới hay gói kết quả) → đọc → tạo ca. Tên tệp gốc không được dùng ở đâu cả."""
     settings, store, models = settings_of(request), store_of(request), models_of(request)
     log = get_logger()
+    owner = current_user_id(request)
     store.check_capacity()
     work = store.upload_dir()
     try:
@@ -104,7 +113,7 @@ def create_from_upload(request: Request, files: list[UploadFile], force_package:
                 vol = imp.volume
                 src = imp.manifest.get("ct", {}).get("source_format")
                 vol.meta["source_format"] = src
-                study = store.create(vol, "package", domain_warnings(models, vol))
+                study = store.create(vol, "package", domain_warnings(models, vol), owner)
                 for seg in imp.segments:
                     study.save_seg(seg.record, seg.mask, seg.ai_raw)
                 n = max([int(s.record.sid[1:]) for s in imp.segments
@@ -115,11 +124,12 @@ def create_from_upload(request: Request, files: list[UploadFile], force_package:
                 segs = [seg_summary(s.record) for s in imp.segments]
             else:
                 vol = read_staged_volume(staged, settings)
-                study = store.create(vol, "ct", domain_warnings(models, vol))
+                study = store.create(vol, "ct", domain_warnings(models, vol), owner)
                 warnings, segs = [], []
         log.info("tạo ca", extra={"event": "study_created", "kind": study.info["kind"], "study": study.id[:8],
                                   "n_segments": len(segs)})
         metrics_of(request).sessions.set(store.count())
+        request.state.audit_study = study.id
         return StudyCreated(**study_info(study, store), segmentations=segs, warnings=warnings)
     finally:
         shutil.rmtree(work, ignore_errors=True)

@@ -87,18 +87,23 @@ def measure(mask_3d: np.ndarray, hu_zyx: np.ndarray, spacing_zyx) -> dict[str, A
                    max_slice_mean_hu=nan, max_slice_min_hu=nan, max_slice_std_hu=nan, solidity_max_slice=nan,
                    n_components=0, touches_image_border=False)
         return out
-    d3, d2 = compute_nodule_diameters(m, (sz, sy, sx))
+    # đếm trên hộp bao mặt nạ: kết quả trùng khối đầy đủ, nhanh hơn nhiều (SLO lưu chỉnh sửa ≤ 2 s, SPECS §13.6)
+    z0, z1 = int(zs[0]), int(zs[-1]) + 1
+    flat = m[z0:z1].any(axis=0)
+    ys, xs = np.nonzero(flat.any(axis=1))[0], np.nonzero(flat.any(axis=0))[0]
+    box = (slice(z0, z1), slice(int(ys[0]), int(ys[-1]) + 1), slice(int(xs[0]), int(xs[-1]) + 1))
+    crop = m[box]
+    d3, d2 = compute_nodule_diameters(crop, (sz, sy, sx))
     z_max_area = int(np.argmax(areas))
     morph = compute_patch_morphology(hu[z_max_area], m[z_max_area])
-    vals = hu[m].astype(np.float64)
+    vals = hu[box][crop].astype(np.float64)
     best = (0.0, 0.0, int(zs[0]))
     for z in zs:
         la, sa = feret_axes(m[z], (sy, sx))
         if la > best[0]:
             best = (la, sa, int(z))
-    touches = bool(m[:, 0, :].any() or m[:, -1, :].any() or m[:, :, 0].any() or m[:, :, -1].any()
-                   or m[0].any() or m[-1].any())
-    n_vox = int(m.sum())
+    touches = any(b.start == 0 or b.stop == n for b, n in zip(box, m.shape))
+    n_vox = int(areas.sum())
     out.update(
         n_slices=int(len(zs)),
         z_range=[int(zs[0]), int(zs[-1])],
@@ -119,7 +124,7 @@ def measure(mask_3d: np.ndarray, hu_zyx: np.ndarray, spacing_zyx) -> dict[str, A
         max_slice_min_hu=float(morph["min_hu"]),
         max_slice_std_hu=float(morph["std_hu"]),
         solidity_max_slice=float(morph["solidity"]),
-        n_components=count_components(m),
+        n_components=count_components(crop),
         touches_image_border=touches,
     )
     return out

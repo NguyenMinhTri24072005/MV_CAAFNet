@@ -443,3 +443,27 @@ def test_locked_design():
     assert C.JITTERS == (0, 3, 6) and C.PROTOCOLS["lndb"][-1] == "assisted_top10" and set(L.MD5) >= {f"data{i}.rar" for i in range(6)}
     reg = (ROOT / "app" / "models" / "registry.yaml").read_text(encoding="utf-8")
     assert "bcbic" not in reg                            # bundle đối chứng không bao giờ vào registry của ứng dụng
+
+
+@pytest.mark.parametrize("kind", ["seg", "det"])
+def test_promotion_run_suite_reuses_the_suite_with_two_models(request, monkeypatch, kind):
+    """`evaluate_bundle --run-suite` (SPECS §14.1): chỉ thay danh sách mô hình; báo cáo sinh ra đọc được bằng `Clinical`."""
+    from caafseg.eval import evaluate_bundle as E
+
+    for name in ("DETECTORS", "SEGMENTORS", "SYSTEMS", "TIER2_PAIRS", "TIER3_PAIRS", "BENCH_ONLY", "BEST_DETECTOR", "SEG_LABEL"):
+        monkeypatch.setattr(C, name, getattr(C, name))                  # hoàn nguyên sau test
+    argv = []
+    monkeypatch.setattr(C, "main", lambda a: argv.extend(a) or 0)
+    new, old, partner = ("m-new@2.0.0", "m-old@1.0.0", "partner@1.0.0")
+    a = E.build_parser().parse_args(["--kind", kind, "--candidate", new, "--nsclc-dir", "n", "--lndb-dir", "l", "--cache-dir", "c"])
+    E.run_suite(kind, new, old, partner, a)
+    C.build_parser().parse_args(argv)                                   # mọi cờ truyền đi đều có thật
+    s = request.getfixturevalue("suite")
+    errs, rep = s.run()
+    assert errs == [] and rep["missing"] == []
+    clin = E.Clinical(s.out)
+    pair_new, pair_old = ((new, partner), (old, partner)) if kind == "det" else ((partner, new), (partner, old))
+    for pair, name in ((pair_new, "NEW"), (pair_old, "OLD")):
+        assert clin.tier3(*pair, "lndb").mean() == pytest.approx(rep["tier3"]["lndb"]["protocols"]["assisted_top5"]["systems"][name]["dice_3d"]["mean"])
+    with pytest.raises(SystemExit, match="cần --nsclc-dir"):
+        E.run_suite(kind, new, old, partner, E.build_parser().parse_args(["--kind", kind, "--candidate", new]))

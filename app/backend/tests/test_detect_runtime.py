@@ -179,7 +179,13 @@ def test_lung_box_version_from_bundle_and_legacy_digests(tmp_path, monkeypatch):
         "34707106c963765010f75557f2522ab0eb663d38358efe725a757cd223bf7aa3"] == 2
     reg = yaml.safe_load((Path(cd.__file__).resolve().parents[2] / "models" / "registry_detect.yaml")
                          .read_text(encoding="utf-8"))
-    assert {e["sha256"] for e in reg["bundles"]} == set(cd.LEGACY_LUNG_BOX_VERSION_BY_DIGEST)
+    # bảng tra cứu chỉ phủ đúng 2 bundle 1.0.0; mọi bundle 2.0.0 (Phase 20.3) tự khai báo lung_box_version
+    assert {e["sha256"] for e in reg["bundles"] if e["version"] == "1.0.0"} == set(cd.LEGACY_LUNG_BOX_VERSION_BY_DIGEST)
+    store = Path(cd.__file__).resolve().parents[3] / "models"
+    for e in reg["bundles"]:
+        meta = store / e["id"] / e["version"] / "bundle.yaml"
+        if e["version"] != "1.0.0" and meta.is_file():
+            assert yaml.safe_load(meta.read_text(encoding="utf-8"))["preprocessing"]["lung_box_version"] == 1, e["id"]
     from caafseg.bundle import bundle_digest
 
     monkeypatch.setitem(cd.LEGACY_LUNG_BOX_VERSION_BY_DIGEST, bundle_digest(d0), 1)
