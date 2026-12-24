@@ -798,13 +798,13 @@ Quy ước: Δ = mới − cũ, ghép cặp theo bệnh nhân (CPM: theo ca ch�
 
 - Mỗi kết quả segment ghi `model_id@version` và `app_version`; model card liên kết tới run nguồn (`commit.txt`, `config_resolved.yaml`) và báo cáo.
 - Lưu trữ bundle ngoài git: thư mục `MODEL_STORE` trên máy chủ + bản sao trên Google Drive (và/hoặc GitHub Release asset riêng tư); `registry.yaml` và `registry_detect.yaml` trong git là nguồn sự thật về phiên bản đang chạy.
-- **Khôi phục mô hình:** đổi chỗ `production` ↔ `archived` rồi gọi lệnh nạp lại. Đã diễn tập v1.0.0 → v2.0.0 → v1.0.0 → v2.0.0 trên máy chủ `uvicorn` chạy trực tiếp: 15/15 mục đạt, 430 yêu cầu nền không lỗi (`reports/app/hotswap_rehearsal_v2.0.0.md`). Trong Docker (2026-12-24, image build tại chỗ): `git pull` đổi cả hai registry rồi gọi hai lệnh nạp lại, cặp v2.0.0 → v1.0.0 → v2.0.0 đổi đúng, container không khởi động lại. **Chưa** diễn tập trên image GHCR và chưa đi qua PR + CI.
+- **Khôi phục mô hình:** đổi chỗ `production` ↔ `archived` rồi gọi lệnh nạp lại. Đã diễn tập v1.0.0 → v2.0.0 → v1.0.0 → v2.0.0 trên máy chủ `uvicorn` chạy trực tiếp: 15/15 mục đạt, 430 yêu cầu nền không lỗi (`reports/app/hotswap_rehearsal_v2.0.0.md`). Trong Docker (2026-12-24, image build tại chỗ): `git pull` đổi cả hai registry rồi gọi hai lệnh nạp lại, cặp v2.0.0 → v1.0.0 → v2.0.0 đổi đúng, container không khởi động lại. Trên image GHCR 0.2.1 (cùng ngày, `tools/rehearse_ghcr.py`): đạt 6/6 mục, nạp lại cả hai mô hình mất 2,6 giây, khôi phục mất 5,4 giây (`reports/app/ghcr_rehearsal_v0.2.1.md`). **Chưa** đi qua PR + CI.
 
 #### 14.4 Diễn tập thăng hạng (cho `14.3` trong PLAN)
 
 - **Ca bị chặn:** ứng viên `caafseg-lidc-a3_gauss_prior@2.0.0` so với `production`. Theo số đã có (`S6` so với `S5`, LNDb toàn tập, `Assisted Top-5`): Δ = −0,77 điểm, KTC 95% `[−1,2; −0,4]`, nên cổng **G3 phải chặn**. Trên NSCLC Δ = +0,25, cho thấy chỉ xét NSCLC thì không phát hiện được mức giảm này. **Đã chạy ngày 2026-12-24** trên báo cáo ngoại viện thật: G3 chặn đúng với các số trên. Chấm lại cùng ngày với đủ bằng chứng nội bộ, số đo vận hành và model card (`reports/app/gate_checks/`, không cổng nào thiếu số liệu): G1 cũng chặn (LUNA16 test −0,65 `[−1,91; +0,72]`, LIDC-IDRI test −0,94 `[−2,35; +0,47]`), còn G2, G4, G5, G6 đạt. Với `--kind det`, ứng viên `caafdet-luna16-scpm_official@2.0.0` (D4) bị chặn ở G1–G4, đạt G5 và G6. Hai báo cáo này chỉ để kiểm chứng, không nằm trong `app/models/promotions*/`. Phép thử nằm trong `test_promotion.py`.
 - **Ca được qua:** dùng `promotion.json` giả đạt đủ tiêu chí để kiểm luồng, ghi rõ là dữ liệu kiểm thử và không gộp vào `main`. Đã kiểm bằng test tự động trong thư mục tạm; **chưa** chạy qua một PR thật trên GitHub.
-- **Khôi phục:** lặp lại quy trình §14.3 từ image GHCR.
+- **Khôi phục:** lặp lại quy trình §14.3 từ image GHCR. Đã làm ngày 2026-12-24 với bản 0.2.1, xem §14.3.
 
 #### 14.5 Hạn chế của vòng đời & việc tương lai (`M8`)
 
