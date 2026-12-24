@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "kind": "det",
+  "created": "2026-12-24, HỒ SƠ GIẢ ĐỂ DIỄN TẬP, SỐ TỰ ĐẶT, KHÔNG PHẢI KẾT QUẢ ĐO",
+  "candidate": "caafdet-luna16-scpm_se_coord_refocal@2.0.0",
+  "sha256": "a0eb154d2e2b0aed2f58c333e858c5a874178ab221c344c4017d3c6a23806bbe",
+  "baseline": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+  "partner": "caafseg-luna16-a3_gauss_prior@2.0.0",
+  "criteria": {
+    "spec": "SPECS §14.2",
+    "margin_pt": -1.0,
+    "segment_p95_max_s": 15.0,
+    "peak_rss_max_mb": 2252.8,
+    "detect_max_s": 324.0,
+    "protocol": "assisted_top5"
+  },
+  "n_boot": 10000,
+  "seed": 2024,
+  "gates": {
+    "G1": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "CPM trên LUNA16 test",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0,
+          "ci95": [
+            -0.5,
+            0.5
+          ]
+        }
+      ]
+    },
+    "G2": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "CPM trên LNDb, ca có từ hai bác sĩ đọc",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0,
+          "ci95": [
+            -0.5,
+            0.5
+          ]
+        },
+        {
+          "name": "Recall@5 trên LNDb, ca có từ hai bác sĩ đọc",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0
+        }
+      ]
+    },
+    "G3": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "Dice 3D ghép nối, LNDb toàn tập",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0,
+          "ci95": [
+            -0.5,
+            0.5
+          ],
+          "better": false
+        },
+        {
+          "name": "Tỷ lệ bỏ sót, LNDb toàn tập",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0
+        }
+      ]
+    },
+    "G4": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "Recall@5 trên NSCLC",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0
+        },
+        {
+          "name": "Dice 3D ghép nối, NSCLC",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0,
+          "ci95": [
+            -0.5,
+            0.5
+          ],
+          "better": false
+        },
+        {
+          "name": "Tỷ lệ bỏ sót, NSCLC",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0
+        }
+      ]
+    },
+    "G5": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "Mô hình ONNX khớp bản gốc",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "name": "Bộ nhớ đỉnh của cặp mô hình",
+          "passed": true,
+          "missing": false,
+          "unit": "MB",
+          "new": 1.0,
+          "limit": 2252.8
+        },
+        {
+          "name": "Lượt quét lâu nhất",
+          "passed": true,
+          "missing": false,
+          "unit": "s",
+          "new": 1.0,
+          "limit": 324.0
+        }
+      ]
+    },
+    "G6": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "SHA256SUMS khớp mọi tệp",
+          "passed": true,
+          "missing": false,
+          "sha256": "a0eb154d2e2b0aed2f58c333e858c5a874178ab221c344c4017d3c6a23806bbe"
+        },
+        {
+          "name": "Có model card nêu đúng phiên bản",
+          "passed": true,
+          "missing": false
+        }
+      ]
+    }
+  },
+  "companion": [
+    {
+      "name": "HỒ SƠ GIẢ ĐỂ DIỄN TẬP, SỐ TỰ ĐẶT, KHÔNG PHẢI KẾT QUẢ ĐO",
+      "passed": true,
+      "missing": false
+    }
+  ],
+  "ops": {
+    "source": "HỒ SƠ GIẢ ĐỂ DIỄN TẬP, SỐ TỰ ĐẶT, KHÔNG PHẢI KẾT QUẢ ĐO"
+  },
+  "passed": true,
+  "lndb_use": 1,
+  "note": "HỒ SƠ GIẢ ĐỂ DIỄN TẬP, SỐ TỰ ĐẶT, KHÔNG PHẢI KẾT QUẢ ĐO"
+}

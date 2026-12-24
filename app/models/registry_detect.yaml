@@ -9,7 +9,7 @@ bundles:
   - {id: caafdet-luna16-scpm_baseline, version: "1.0.0", uri: "file://caafdet-luna16-scpm_baseline/1.0.0", sha256: 0a35ff28ffd86a28db172d690d6f1d8a10fe5c1d864312e2eb084a5f62d1beff, task: detect, stage: archived}
   - {id: caafdet-lidc-scpm_baseline, version: "1.0.0", uri: "file://caafdet-lidc-scpm_baseline/1.0.0", sha256: 34707106c963765010f75557f2522ab0eb663d38358efe725a757cd223bf7aa3, task: detect, stage: candidate}
   # Phase 20.3: D1, D2, D3, D4 theo thứ tự; D3 chọn theo CPM trên LUNA16 val. Khôi phục v1.0.0: đổi chỗ production <-> archived
-  - {id: caafdet-luna16-scpm_se_coord_refocal, version: "2.0.0", uri: "file://caafdet-luna16-scpm_se_coord_refocal/2.0.0", sha256: a0eb154d2e2b0aed2f58c333e858c5a874178ab221c344c4017d3c6a23806bbe, task: detect, stage: candidate}
+  - {id: caafdet-luna16-scpm_se_coord_refocal, version: "2.0.0", uri: "file://caafdet-luna16-scpm_se_coord_refocal/2.0.0", sha256: a0eb154d2e2b0aed2f58c333e858c5a874178ab221c344c4017d3c6a23806bbe, task: detect, stage: staging}
   - {id: caafdet-luna16-scpm_full_sioupp, version: "2.0.0", uri: "file://caafdet-luna16-scpm_full_sioupp/2.0.0", sha256: 1352e25e311fb8b0f0a8abaaaa4f9166e3d803d61e6a26617161ea8cf25072cc, task: detect, stage: candidate}
   - {id: caafdet-luna16-scpm_full_aug3d_cos, version: "2.0.0", uri: "file://caafdet-luna16-scpm_full_aug3d_cos/2.0.0", sha256: e9f971c48d0f06c28a9a2a48eb00fe8e32fc8e8ae4bce071287074c21e49bed8, task: detect, stage: production}
   - {id: caafdet-luna16-scpm_official, version: "2.0.0", uri: "file://caafdet-luna16-scpm_official/2.0.0", sha256: 87b8fd5a15f245c1c0c21dc865a7161bec9071a203f591b51dbdc7612321d2a1, task: detect, stage: candidate}
