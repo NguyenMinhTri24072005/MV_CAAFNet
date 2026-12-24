@@ -256,6 +256,40 @@ def test_audit_trail(server, as_user, ct_case, log_lines):
     assert len(page) == len(older) == 2 and older[0]["id"] < page[-1]["id"]
 
 
+def test_requests_blocked_before_the_router_are_logged(server, as_user, ct_case):
+    """Cổng chặn trước khi router chạy: mỗi lượt của tài khoản đang đăng nhập đều có một dòng `denied`, đúng việc định làm."""
+    path, _, _ = ct_case
+    doc, adm = as_user("bs.an"), as_user("admin1")
+    st = upload(doc, path)["study_id"]
+    seg = f"{API}/studies/{st}/segmentations"
+    cases = [
+        (adm, "GET", f"{API}/studies/{st}", "open"), (adm, "GET", f"{API}/studies/{st}/slices/3", "open"), (adm, "POST", f"{API}/studies", "upload"),
+        (adm, "POST", f"{API}/studies/import-package", "upload"), (adm, "DELETE", f"{API}/studies/{st}", "delete_study"),
+        (adm, "POST", f"{API}/studies/{st}/detect", "detect"), (adm, "POST", seg, "segment"), (adm, "PATCH", f"{seg}/s001", "edit"),
+        (adm, "GET", f"{seg}/s001/export", "export"), (adm, "GET", f"{API}/studies/{st}/export-package", "export"),
+        (doc, "GET", f"{API}/admin/users", "admin"), (doc, "GET", f"{API}/admin/audit/export", "admin"), (doc, "POST", f"{API}/admin/users", "account"),
+        (doc, "PATCH", f"{API}/admin/users/admin1", "account"), (doc, "POST", f"{API}/admin/reload-registry", "reload_model"),
+        (doc, "POST", f"{API}/admin/reload-detect-registry", "reload_model"),
+    ]
+    start = len(audit(server))
+    for c, method, url, _ in cases:
+        r = c.request(method, url)
+        assert (r.status_code, code(r)) == (403, "forbidden"), (method, url)
+    rows = list(reversed(audit(server)))[start:]
+    want = [("admin1" if c is adm else "bs.an", action, "denied", 403, "forbidden") for c, _, _, action in cases]
+    assert [(r["actor"], r["action"], r["result"], r["status"], r["detail"]) for r in rows] == want
+    assert rows[0]["study"] == st[:8] and rows[2]["study"] is None and rows[0]["ip"] and rows[0]["request_id"]
+
+    doc.headers.pop("X-CAAFSEG-CSRF")                        # thiếu header chống giả mạo: ghi việc bị chặn, lý do ở cột chi tiết
+    for method, url, action in (("DELETE", f"{API}/studies/{st}", "delete_study"), ("POST", f"{API}/auth/logout", "csrf")):
+        assert code(doc.request(method, url)) == "csrf"
+        e = audit(server)[0]
+        assert (e["actor"], e["action"], e["result"], e["detail"]) == ("bs.an", action, "denied", "csrf")
+    assert doc.get("/metrics").status_code == 401 and audit(server)[0]["action"] == "admin"
+    n = len(audit(server))
+    assert as_user(None).get(f"{API}/studies/{st}").status_code == 401 and len(audit(server)) == n      # chưa đăng nhập thì không có tài khoản để ghi
+
+
 def test_open_logged_again_after_pause(server, as_user, ct_case):
     path, _, _ = ct_case
     c = as_user("bs.an")

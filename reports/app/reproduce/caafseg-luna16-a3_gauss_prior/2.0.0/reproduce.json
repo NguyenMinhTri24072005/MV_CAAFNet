@@ -1,0 +1,320 @@
+{
+  "kind": "seg",
+  "bundle": "caafseg-luna16-a3_gauss_prior@2.0.0",
+  "sha256": "744bc24d2d27aedd32cb5cdb83cb07a79b4b7a6fb28b5869f5f75d192922c881",
+  "partner": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+  "tolerance": 1e-09,
+  "n_checks": 44,
+  "n_mismatch": 0,
+  "passed": true,
+  "checks": [
+    {
+      "source": "bundle.yaml, eval_test_click_best",
+      "quantity": "dice_patch_mean",
+      "published": 82.80061959683732,
+      "recomputed": 82.80061959683732,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_test_click_best",
+      "quantity": "dice_patient_mean",
+      "published": 83.45078473708209,
+      "recomputed": 83.45078473708209,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_test_click_best",
+      "quantity": "dice_global",
+      "published": 86.99370489218745,
+      "recomputed": 86.99370489218745,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_test_click_best",
+      "quantity": "n_patients",
+      "published": 93,
+      "recomputed": 93,
+      "match": true
+    },
+    {
+      "source": "eval/eval_test_click_best",
+      "quantity": "Dice theo lát (%)",
+      "published": 82.80061959683732,
+      "recomputed": 82.80061959683732,
+      "match": true
+    },
+    {
+      "source": "eval/eval_test_click_best",
+      "quantity": "Dice theo bệnh nhân (%)",
+      "published": 83.45078473708209,
+      "recomputed": 83.45078473708206,
+      "match": true
+    },
+    {
+      "source": "eval/eval_test_click_best",
+      "quantity": "số bệnh nhân",
+      "published": 93,
+      "recomputed": 93,
+      "match": true
+    },
+    {
+      "source": "eval/eval_test_click_best",
+      "quantity": "Dice theo nốt, lưới gốc (%)",
+      "published": 86.61342804896812,
+      "recomputed": 86.61342804896812,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_test_guided_best",
+      "quantity": "dice_patch_mean",
+      "published": 84.18458251732258,
+      "recomputed": 84.18458251732258,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_test_guided_best",
+      "quantity": "dice_patient_mean",
+      "published": 84.3508331147743,
+      "recomputed": 84.3508331147743,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_test_guided_best",
+      "quantity": "dice_global",
+      "published": 87.81185055981862,
+      "recomputed": 87.81185055981862,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_test_guided_best",
+      "quantity": "n_patients",
+      "published": 93,
+      "recomputed": 93,
+      "match": true
+    },
+    {
+      "source": "eval/eval_test_guided_best",
+      "quantity": "Dice theo lát (%)",
+      "published": 84.18458251732258,
+      "recomputed": 84.18458251732258,
+      "match": true
+    },
+    {
+      "source": "eval/eval_test_guided_best",
+      "quantity": "Dice theo bệnh nhân (%)",
+      "published": 84.3508331147743,
+      "recomputed": 84.3508331147743,
+      "match": true
+    },
+    {
+      "source": "eval/eval_test_guided_best",
+      "quantity": "số bệnh nhân",
+      "published": 93,
+      "recomputed": 93,
+      "match": true
+    },
+    {
+      "source": "eval/eval_test_guided_best",
+      "quantity": "Dice theo nốt, lưới gốc (%)",
+      "published": 88.00465624108955,
+      "recomputed": 88.00465624108955,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_val_click_best",
+      "quantity": "dice_patch_mean",
+      "published": 82.18928604571192,
+      "recomputed": 82.18928604571192,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_val_click_best",
+      "quantity": "dice_patient_mean",
+      "published": 82.39206999500723,
+      "recomputed": 82.39206999500723,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_val_click_best",
+      "quantity": "dice_global",
+      "published": 86.91421576320663,
+      "recomputed": 86.91421576320663,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_val_click_best",
+      "quantity": "n_patients",
+      "published": 50,
+      "recomputed": 50,
+      "match": true
+    },
+    {
+      "source": "eval/eval_val_click_best",
+      "quantity": "Dice theo lát (%)",
+      "published": 82.18928604571192,
+      "recomputed": 82.18928604571192,
+      "match": true
+    },
+    {
+      "source": "eval/eval_val_click_best",
+      "quantity": "Dice theo bệnh nhân (%)",
+      "published": 82.39206999500723,
+      "recomputed": 82.39206999500723,
+      "match": true
+    },
+    {
+      "source": "eval/eval_val_click_best",
+      "quantity": "số bệnh nhân",
+      "published": 50,
+      "recomputed": 50,
+      "match": true
+    },
+    {
+      "source": "eval/eval_val_click_best",
+      "quantity": "Dice theo nốt, lưới gốc (%)",
+      "published": 85.14764487544684,
+      "recomputed": 85.14764487544684,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_val_guided_best",
+      "quantity": "dice_patch_mean",
+      "published": 82.55683617981273,
+      "recomputed": 82.55683617981273,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_val_guided_best",
+      "quantity": "dice_patient_mean",
+      "published": 82.81414656150469,
+      "recomputed": 82.81414656150469,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_val_guided_best",
+      "quantity": "dice_global",
+      "published": 86.61418783546465,
+      "recomputed": 86.61418783546465,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_val_guided_best",
+      "quantity": "n_patients",
+      "published": 50,
+      "recomputed": 50,
+      "match": true
+    },
+    {
+      "source": "eval/eval_val_guided_best",
+      "quantity": "Dice theo lát (%)",
+      "published": 82.55683617981273,
+      "recomputed": 82.55683617981273,
+      "match": true
+    },
+    {
+      "source": "eval/eval_val_guided_best",
+      "quantity": "Dice theo bệnh nhân (%)",
+      "published": 82.81414656150469,
+      "recomputed": 82.81414656150467,
+      "match": true
+    },
+    {
+      "source": "eval/eval_val_guided_best",
+      "quantity": "số bệnh nhân",
+      "published": 50,
+      "recomputed": 50,
+      "match": true
+    },
+    {
+      "source": "eval/eval_val_guided_best",
+      "quantity": "Dice theo nốt, lưới gốc (%)",
+      "published": 86.38589057108368,
+      "recomputed": 86.38589057108368,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 2, lndb, lệch 0 px",
+      "quantity": "Dice 3D (%)",
+      "published": 65.85364506176192,
+      "recomputed": 65.85364506176192,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 2, lndb, lệch 3 px",
+      "quantity": "Dice 3D (%)",
+      "published": 66.10053792338206,
+      "recomputed": 66.10053792338206,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 2, lndb, lệch 6 px",
+      "quantity": "Dice 3D (%)",
+      "published": 65.69183958162822,
+      "recomputed": 65.69183958162822,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 2, nsclc, lệch 0 px",
+      "quantity": "Dice 3D (%)",
+      "published": 71.66235612451638,
+      "recomputed": 71.66235612451638,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 2, nsclc, lệch 3 px",
+      "quantity": "Dice 3D (%)",
+      "published": 71.6390489440287,
+      "recomputed": 71.6390489440287,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 2, nsclc, lệch 6 px",
+      "quantity": "Dice 3D (%)",
+      "published": 71.73395156400228,
+      "recomputed": 71.73395156400228,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 3, lndb",
+      "quantity": "Dice 3D ghép nối (%)",
+      "published": 50.0658476309416,
+      "recomputed": 50.0658476309416,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 3, lndb",
+      "quantity": "tỷ lệ bỏ sót (%)",
+      "published": 31.353077816492448,
+      "recomputed": 31.353077816492448,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 3, lndb_multi",
+      "quantity": "Dice 3D ghép nối (%)",
+      "published": 53.69278906908722,
+      "recomputed": 53.69278906908722,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 3, lndb_multi",
+      "quantity": "tỷ lệ bỏ sót (%)",
+      "published": 25.5395369156837,
+      "recomputed": 25.5395369156837,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 3, nsclc",
+      "quantity": "Dice 3D ghép nối (%)",
+      "published": 71.00024264145975,
+      "recomputed": 71.00024264145975,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 3, nsclc",
+      "quantity": "tỷ lệ bỏ sót (%)",
+      "published": 3.0303030303030303,
+      "recomputed": 3.0303030303030303,
+      "match": true
+    }
+  ]
+}

@@ -1,8 +1,11 @@
-"""Sinh hai hồ sơ mô hình của cặp v2.0.0 (PLAN 20.3) từ bundle và báo cáo JSON đã kiểm toán, không gõ tay con số.
+"""Sinh hồ sơ của mọi mô hình trong hai registry từ bundle và báo cáo JSON đã kiểm toán, không gõ tay con số.
 
     uv run python -X utf8 tools/make_model_cards_v2.py
 
-Ghi `reports/app/MODEL_CARD_v2.0.0.md` (kèm một bản ở `app/models/` để giao diện liên kết tới) và `reports/detect/DETECTOR_CARD_v2.0.0.md`.
+- Cặp `production` v2.0.0 (PLAN 20.3) có hồ sơ đầy đủ: `reports/app/MODEL_CARD_v2.0.0.md` và `reports/detect/DETECTOR_CARD_v2.0.0.md`, kèm bản ở
+  `app/models/` để giao diện liên kết tới.
+- Mô hình còn lại có hồ sơ ngắn `app/models/MODEL_CARD_<id>_v<version>.md`, đúng tên mà `evaluate_bundle` (G6) và giao diện tìm. Tệp viết tay
+  `MODEL_CARD_v1.0.0.md` giữ nguyên. Ứng viên mới: thêm mục vào registry rồi chạy lại lệnh này, sau đó bổ sung phần nhận xét nếu cần.
 """
 from __future__ import annotations
 
@@ -187,9 +190,71 @@ def det_card() -> str:
     return "\n".join(o)
 
 
+DATA = {"luna16": "LUNA16", "lidc": "LIDC-IDRI", "nsclc": "NSCLC-Radiogenomics"}
+KIND = {f"eval_{s}_{m}_best": t for s in ("val", "test") for m, t in (("guided", "có bán kính"), ("click", "chỉ bấm"))}
+
+
+def short_card(e: dict) -> str:
+    """Hồ sơ ngắn của một mục registry: định danh, kết quả ghi trong `bundle.yaml`, kết quả ngoại viện nếu mô hình có trong báo cáo."""
+    b, det = yml(f"models/{e['id']}/{e['version']}/bundle.yaml"), e.get("task") == "detect"
+    m, par, cl = b["model"], b["runtime"]["parity"], js("reports/clinical/clinical_eval.json")
+    key = next((k for k, v in cl["design"]["detectors" if det else "segmentors"].items() if v == [e["id"], e["version"]]), None)
+    pre = b["preprocessing"]
+    o = [f"# {'Detector' if det else 'Model'} Card — `{e['id']}@{e['version']}`", "", WARN, "", "## 1. Định danh và truy vết", "", "| Thuộc tính | Giá trị |", "|---|---|",
+         f"| `id@version` | `{e['id']}@{e['version']}`; trạng thái xem `app/models/{'registry_detect' if det else 'registry'}.yaml` |",
+         f"| `sha256` (của `SHA256SUMS`) | `{e['sha256']}` |", f"| Run nguồn | `experiments/{b['source_run']}` (`ckpt = {b['ckpt']}`, `seed = {m['seed']}`) |",
+         f"| `source_commit` | `{b['source_commit']}` |", f"| Tập huấn luyện | {DATA[b['train_dataset']]}, chia theo bệnh nhân |"]
+    if det:
+        on = [n_ for k, n_ in (("se_3d", "SE 3D"), ("coord_maps", "bản đồ tọa độ"), ("dilated_fusion", "gộp giãn nở"), ("two_level_head", "hai lưới đầu ra")) if m.get(k)]
+        net = "khung mạng CPM-Net" if m.get("arch") == "cpmnet" else "mạng chữ U 3D"
+        o += [f"| Kiến trúc | {net}, kênh {'/'.join(map(str, m['channels']))}; {', '.join(on) if on else 'không có khối bổ sung'} |",
+              f"| Đầu vào | cửa sổ `[1, {b['in_channels']}, 96, 96, 96]`, 1 mm đẳng hướng, bước trượt {b['sw_stride_cpu']} mm |"]
+        parity = f"sai khác xác suất tối đa {par['max_abs_prob']:.1e}"
+    else:
+        attn = m.get("aaf_mode") if m["name"] == "caaf_resunet" else m.get("mid_attn")
+        o += [f"| Kiến trúc | `{m['name']}`{f', chú ý `{attn}`' if attn else ''}; hàm mất mát `{m['loss']}` |",
+              f"| Giao diện | `interface_version = {b['interface'].get('interface_version', 1)}`, cửa sổ HU `{pre['hu_window']}` |"]
+        parity = f"sai khác xác suất tối đa {par['max_abs_diff']:.1e} trên {par['n_patches']} mảnh ảnh"
+    o += [f"| ONNX | opset {b['runtime']['onnx_opset']}; {parity} |", f"| Giấy phép | {b['license']} |", "", "## 2. Kết quả đã ghi trong bundle", ""]
+    if det:
+        o += ["| Tập | Số ca | Số nốt | CPM (%) | KTC 95% | Recall@5 (%) |", "|---|---:|---:|---:|---|---:|"]
+        o += [f"| {DATA[k.rsplit('_', 1)[0]]} {k.rsplit('_', 1)[1]} | {v['n_scans']} | {v['n_nodules']} | {n(v['cpm'], 2, 100)} | {ci(v['cpm_ci95'], 2, 100)} | {n(v['recall@5'], 1, 100)} |"
+              for k, v in b["metrics"].items()]
+    else:
+        o += ["Dice tính trên từng lát có nốt, không phải Dice 3D của toàn luồng bấm chuột.", "",
+              "| Tập | Số bệnh nhân | Dice theo bệnh nhân (%) | Dice gộp (%) |", "|---|---:|---:|---:|"]
+        o += [f"| {DATA[v['dataset']]} {v['split']}{f', {KIND[k]}' if k in KIND else ''} | {v['n_patients']} | {n(v['dice_patient_mean'])} | {n(v['dice_global'])} |"
+              for k, v in b["metrics"].items() if "dice_patient_mean" in v]
+    if key:
+        o += ["", "## 3. Kết quả ngoại viện", ""]
+        if det:
+            r = {k: cl["tier1"][k]["rules"]["project"]["detectors"][key] for k in ("lndb_multi", "nsclc")}
+            o += [f"CPM {n(r['lndb_multi']['cpm'], 2, 100)}% trên các ca LNDb có từ hai bác sĩ đọc và {n(r['nsclc']['cpm'], 2, 100)}% trên NSCLC-Radiogenomics."]
+        else:
+            r = {k: cl["tier2"][k]["jitter"]["0"]["segmentors"][key]["dice_3d"] for k in ("lndb", "nsclc")}
+            o += [f"Bấm đúng tâm nốt, Dice 3D theo bệnh nhân là {n(r['lndb']['mean'], 2, 100)}% {ci(r['lndb']['ci95'], 2, 100)} trên LNDb và "
+                  f"{n(r['nsclc']['mean'], 2, 100)}% {ci(r['nsclc']['ci95'], 2, 100)} trên NSCLC-Radiogenomics."]
+        o += ["", "Nguồn: `reports/clinical/clinical_eval.json`."]
+    o += ["", f"## {4 if key else 3}. Miền áp dụng và hạn chế", ""]
+    if det:
+        o += ["- Kết quả là **gợi ý vị trí** để người đọc phim duyệt, không phải kết luận có hay không có nốt.",
+              "- LUNA16 và LIDC-IDRI ở đây chỉ gồm nốt từ 3 mm và lát ≤ 2,5 mm; nốt nhỏ hơn hoặc lát dày hơn nằm ngoài miền huấn luyện."]
+    else:
+        dom = b["domain"]
+        o += [f"- CT ngực lát ngang, lát ≤ {n(dom['slice_thickness_mm'][1], 1)} mm, spacing trong mặt phẳng {n(dom['spacing_yx_mm'][0], 3)}–{n(dom['spacing_yx_mm'][1], 3)} mm, "
+              f"nốt ≤ {dom['diameter_mm'][1]:g} mm. Ca ngoài miền được gắn cờ cảnh báo.",
+              "- Thể tích và đường kính tính từ mặt nạ chưa được kiểm định lâm sàng, không thay thế RECIST, Fleischner hay Lung-RADS."]
+    return "\n".join(o + [""])
+
+
 def main() -> int:
     s, d = seg_card(), det_card()
-    for path, text in (("reports/app/MODEL_CARD_v2.0.0.md", s), ("app/models/MODEL_CARD_v2.0.0.md", s), ("reports/detect/DETECTOR_CARD_v2.0.0.md", d)):
+    out = [("reports/app/MODEL_CARD_v2.0.0.md", s), ("app/models/MODEL_CARD_v2.0.0.md", s), ("reports/detect/DETECTOR_CARD_v2.0.0.md", d),
+           (f"app/models/MODEL_CARD_{DET}_v2.0.0.md", d)]
+    full = {(SEG, "2.0.0"), (DET, "2.0.0"), ("caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos", "1.0.0")}
+    out += [(f"app/models/MODEL_CARD_{e['id']}_v{e['version']}.md", short_card(e)) for r in ("registry", "registry_detect")
+            for e in yml(f"app/models/{r}.yaml")["bundles"] if (e["id"], e["version"]) not in full]
+    for path, text in out:
         (ROOT / path).write_text(text, encoding="utf-8", newline="\n")
         print("→", path)
     return 0

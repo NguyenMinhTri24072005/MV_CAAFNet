@@ -1,0 +1,243 @@
+{
+  "kind": "det",
+  "bundle": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+  "sha256": "e9f971c48d0f06c28a9a2a48eb00fe8e32fc8e8ae4bce071287074c21e49bed8",
+  "partner": "caafseg-luna16-a3_gauss_prior@2.0.0",
+  "tolerance": 1e-09,
+  "n_checks": 33,
+  "n_mismatch": 0,
+  "passed": true,
+  "checks": [
+    {
+      "source": "bundle.yaml, eval_det_luna16_test_best",
+      "quantity": "cpm",
+      "published": 0.9087635054021609,
+      "recomputed": 0.9087635054021609,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_det_luna16_test_best",
+      "quantity": "recall@5",
+      "published": 0.8949579831932774,
+      "recomputed": 0.8949579831932774,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_det_luna16_test_best",
+      "quantity": "n_scans",
+      "published": 184,
+      "recomputed": 184,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_det_luna16_test_best",
+      "quantity": "n_nodules",
+      "published": 238,
+      "recomputed": 238,
+      "match": true
+    },
+    {
+      "source": "eval/eval_det_luna16_test_best",
+      "quantity": "CPM",
+      "published": 0.9087635054021609,
+      "recomputed": 0.9087635054021609,
+      "match": true
+    },
+    {
+      "source": "eval/eval_det_luna16_test_best",
+      "quantity": "số ca",
+      "published": 184,
+      "recomputed": 184,
+      "match": true
+    },
+    {
+      "source": "eval/eval_det_luna16_test_best",
+      "quantity": "số nốt",
+      "published": 238,
+      "recomputed": 238,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_det_luna16_val_best",
+      "quantity": "cpm",
+      "published": 0.8834399431414356,
+      "recomputed": 0.8834399431414356,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_det_luna16_val_best",
+      "quantity": "recall@5",
+      "published": 0.8407960199004975,
+      "recomputed": 0.8407960199004975,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_det_luna16_val_best",
+      "quantity": "n_scans",
+      "published": 129,
+      "recomputed": 129,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_det_luna16_val_best",
+      "quantity": "n_nodules",
+      "published": 201,
+      "recomputed": 201,
+      "match": true
+    },
+    {
+      "source": "eval/eval_det_luna16_val_best",
+      "quantity": "CPM",
+      "published": 0.8834399431414356,
+      "recomputed": 0.8834399431414356,
+      "match": true
+    },
+    {
+      "source": "eval/eval_det_luna16_val_best",
+      "quantity": "số ca",
+      "published": 129,
+      "recomputed": 129,
+      "match": true
+    },
+    {
+      "source": "eval/eval_det_luna16_val_best",
+      "quantity": "số nốt",
+      "published": 201,
+      "recomputed": 201,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_det_nsclc_test_best",
+      "quantity": "cpm",
+      "published": 0.9090909090909091,
+      "recomputed": 0.9090909090909091,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_det_nsclc_test_best",
+      "quantity": "recall@5",
+      "published": 0.9848484848484849,
+      "recomputed": 0.9848484848484849,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_det_nsclc_test_best",
+      "quantity": "n_scans",
+      "published": 66,
+      "recomputed": 66,
+      "match": true
+    },
+    {
+      "source": "bundle.yaml, eval_det_nsclc_test_best",
+      "quantity": "n_nodules",
+      "published": 66,
+      "recomputed": 66,
+      "match": true
+    },
+    {
+      "source": "eval/eval_det_nsclc_test_best",
+      "quantity": "CPM",
+      "published": 0.9090909090909091,
+      "recomputed": 0.9090909090909091,
+      "match": true
+    },
+    {
+      "source": "eval/eval_det_nsclc_test_best",
+      "quantity": "số ca",
+      "published": 66,
+      "recomputed": 66,
+      "match": true
+    },
+    {
+      "source": "eval/eval_det_nsclc_test_best",
+      "quantity": "số nốt",
+      "published": 66,
+      "recomputed": 66,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 1, lndb",
+      "quantity": "CPM",
+      "published": 0.6353484790142473,
+      "recomputed": 0.6353484790142473,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 1, lndb",
+      "quantity": "Recall@5 (%)",
+      "published": 70.08086253369272,
+      "recomputed": 70.08086253369272,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 1, lndb_multi",
+      "quantity": "CPM",
+      "published": 0.7012393998695369,
+      "recomputed": 0.7012393998695369,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 1, lndb_multi",
+      "quantity": "Recall@5 (%)",
+      "published": 76.25570776255708,
+      "recomputed": 76.25570776255708,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 1, nsclc",
+      "quantity": "CPM",
+      "published": 0.9090909090909091,
+      "recomputed": 0.9090909090909091,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 1, nsclc",
+      "quantity": "Recall@5 (%)",
+      "published": 98.48484848484848,
+      "recomputed": 98.48484848484848,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 3, lndb",
+      "quantity": "Dice 3D ghép nối (%)",
+      "published": 50.0658476309416,
+      "recomputed": 50.0658476309416,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 3, lndb",
+      "quantity": "tỷ lệ bỏ sót (%)",
+      "published": 31.353077816492448,
+      "recomputed": 31.353077816492448,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 3, lndb_multi",
+      "quantity": "Dice 3D ghép nối (%)",
+      "published": 53.69278906908722,
+      "recomputed": 53.69278906908722,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 3, lndb_multi",
+      "quantity": "tỷ lệ bỏ sót (%)",
+      "published": 25.5395369156837,
+      "recomputed": 25.5395369156837,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 3, nsclc",
+      "quantity": "Dice 3D ghép nối (%)",
+      "published": 71.00024264145975,
+      "recomputed": 71.00024264145975,
+      "match": true
+    },
+    {
+      "source": "clinical_eval.json, Tầng 3, nsclc",
+      "quantity": "tỷ lệ bỏ sót (%)",
+      "published": 3.0303030303030303,
+      "recomputed": 3.0303030303030303,
+      "match": true
+    }
+  ]
+}

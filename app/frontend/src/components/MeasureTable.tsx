@@ -3,6 +3,7 @@
 import { fmt } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { Measurements, SegmentationSummary } from "@/lib/api/client";
+import { modelDisplayName } from "@/lib/modelName";
 import { ModelRef } from "./ResearchBanner";
 
 type OriginSeg = Pick<SegmentationSummary, "origin" | "source" | "provenance_verified"> &
@@ -18,7 +19,7 @@ export function SeedBadge({ seg }: { seg: Partial<Pick<SegmentationSummary, "see
       data-testid="seed-source-badge"
       data-seed-source={seg.seed_source}
       data-detector-model={seg.detector_model ?? ""}
-      title={seg.detector_model ? t("seed.detector", { model: seg.detector_model }) : undefined}
+      title={seg.detector_model ? t("seed.detector", { model: `${modelDisplayName(seg.detector_model)} (${seg.detector_model})` }) : undefined}
     >
       {t(`seed.${seg.seed_source}`)}
     </span>

@@ -22,6 +22,7 @@ import {
   type DetectCandidate,
 } from "@/lib/detect";
 import { useStudy } from "@/lib/study";
+import { ModelRef } from "./ResearchBanner";
 
 interface Props {
   /** chọn gợi ý → nhảy tới lát + đưa tâm vào khung nhìn */
@@ -101,7 +102,7 @@ export function DetectPanel({ onFocus, segModel }: Props) {
       )}
       {server?.detector_model && (
         <p className="seg-meta-line">
-          <span>{t("detect.model")}:</span> <code data-testid="detector-model">{server.detector_model}</code>
+          <span>{t("detect.model")}:</span> <ModelRef model={server.detector_model} testId="detector-model" />
         </p>
       )}
 

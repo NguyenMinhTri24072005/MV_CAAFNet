@@ -1,5 +1,6 @@
 # caafseg — triển khai trên máy đích từ image GHCR (SPECS §13.2 / §13.4 / §13.5 chặng B, PLAN 13.4–13.5).
-# Máy đích chỉ cần Docker + compose và 4 thứ: tệp này, Caddyfile, .env (từ .env.example), thư mục bundle mô hình.
+# Máy đích chỉ cần Docker + compose và 5 thứ: tệp này, Caddyfile, .env (từ .env.example), thư mục bundle mô hình
+# (MODEL_STORE_HOST) và thư mục chứa registry.yaml + registry_detect.yaml (REGISTRY_DIR_HOST).
 #
 #   cd app/deploy && cp .env.example .env        # đặt APP_TAG=X.Y.Z (tag cố định đã release, KHÔNG dùng latest)
 #   docker compose -f compose.prod.yaml pull
@@ -7,7 +8,8 @@
 #   → http://127.0.0.1:8080                       (Công cụ nghiên cứu, không dùng cho chẩn đoán)
 #
 # Cập nhật ứng dụng: đổi APP_TAG → `pull` → `up -d --wait`; khôi phục: đặt lại APP_TAG cũ (RUNBOOK.md, PLAN 13.7).
-# Cập nhật mô hình: chép bundle vào MODEL_STORE_HOST, đổi stage trong registry → `restart backend` (không build image).
+# Cập nhật mô hình: chép bundle vào MODEL_STORE_HOST, cập nhật registry → reload-registry / reload-detect-registry
+# (không khởi động lại, không build image).
 #
 # Cứng hóa so với compose.yaml (chặng A):
 #   - image GHCR theo tag cố định (APP_TAG bắt buộc), không build tại chỗ;
@@ -48,8 +50,8 @@ services:
       MODEL_OVERRIDE: ${MODEL_OVERRIDE:-}
       ORT_NUM_THREADS: ${ORT_NUM_THREADS:-}
       MAX_BATCH: ${MAX_BATCH:-}
-      # Detector 3D (Phase 16, Z9): để trống = /models/registry_detect.yaml; không có → chỉ phân đoạn
-      DETECT_REGISTRY_PATH: ${DETECT_REGISTRY_PATH:-}
+      # Detector 3D (Phase 16, Z9): tệp không có hoặc chưa có `production` → chỉ phân đoạn
+      DETECT_REGISTRY_PATH: /config/registry_detect.yaml
       DET_MAX_BATCH: ${DET_MAX_BATCH:-}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-1024}
       SESSION_TTL_MIN: ${SESSION_TTL_MIN:-60}
@@ -70,8 +72,8 @@ services:
         target: /models
         read_only: true
       - type: bind
-        source: ${REGISTRY_FILE_HOST:-../models/registry.yaml}
-        target: /config/registry.yaml
+        source: ${REGISTRY_DIR_HOST:-../models}
+        target: /config
         read_only: true
       - type: volume
         source: sessions

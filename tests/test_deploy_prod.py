@@ -58,7 +58,7 @@ def test_prod_large_data_on_disk_not_tmpfs(prod):
     vols = {v["target"]: v for v in be["volumes"]}
     for target in ("/sessions", "/spool"):
         assert vols[target]["type"] == "volume", target                     # volume đĩa của Docker, không tmpfs (Y13)
-    assert vols["/models"]["read_only"] and vols["/config/registry.yaml"]["read_only"]
+    assert vols["/models"]["read_only"] and vols["/config"]["read_only"]
     assert be["environment"]["TMPDIR"] == "/spool"                          # tệp tạm multipart ra đĩa
     for name, c in prod["services"].items():
         for entry in c.get("tmpfs", []):
@@ -71,12 +71,44 @@ def test_prod_large_data_on_disk_not_tmpfs(prod):
     assert "/spool" in dockerfile and "chown caafseg:caafseg /sessions /spool" in dockerfile
 
 
+@pytest.mark.parametrize("name", ["compose.yaml", "compose.prod.yaml"])
+def test_registries_are_mounted_as_a_folder_so_git_pull_reaches_the_container(name):
+    """Gắn từng tệp thì container giữ inode cũ sau `git pull`; phải gắn thư mục chứa cả hai registry để hai lệnh nạp lại thấy bản mới."""
+    be = _load(DEPLOY / name)["services"]["backend"]
+    vols = {v["target"]: v for v in be["volumes"]}
+    assert not [t for t in vols if t.endswith((".yaml", ".yml"))]
+    cfg = vols["/config"]
+    assert cfg["type"] == "bind" and cfg["read_only"] is True and cfg["source"] == "${REGISTRY_DIR_HOST:-../models}"
+    folder = (DEPLOY / "../models").resolve()
+    for key, f in (("REGISTRY_PATH", "registry.yaml"), ("DETECT_REGISTRY_PATH", "registry_detect.yaml")):
+        assert be["environment"][key] == f"/config/{f}" and (folder / f).is_file()
+
+
+def test_old_registry_variable_is_gone_everywhere():
+    """`REGISTRY_FILE_HOST` không còn tác dụng: chỉ được nhắc ở phần hướng dẫn nâng cấp."""
+    assert "REGISTRY_DIR_HOST=../models" in (DEPLOY / ".env.example").read_text(encoding="utf-8")
+    assert "REGISTRY_DIR_HOST: ./.e2e/models" in (WF / "ci.yml").read_text(encoding="utf-8")
+    for p in (DEPLOY / "compose.yaml", DEPLOY / "compose.prod.yaml", DEPLOY / "compose.colab.yaml", WF / "ci.yml", WF / "release.yml"):
+        assert "REGISTRY_FILE_HOST" not in p.read_text(encoding="utf-8"), p.name
+
+
 def test_backend_image_has_only_numpy_part_of_rgsn():
     """Image backend chép đúng 2 tệp thuần NumPy của `src/rgsn` (SPECS §20.3), khớp danh sách cho phép của dockerignore."""
     dockerfile = (DEPLOY / "Dockerfile.backend").read_text(encoding="utf-8")
     ignore = (DEPLOY / "Dockerfile.backend.dockerignore").read_text(encoding="utf-8").splitlines()
     assert "COPY src/rgsn/__init__.py src/rgsn/sampling_25d.py /srv/repo/src/rgsn/" in dockerfile
     assert [ln for ln in ignore if ln.startswith("!src/rgsn")] == ["!src/rgsn/__init__.py", "!src/rgsn/sampling_25d.py"]
+
+
+def test_frontend_image_ships_the_card_of_every_registered_model():
+    """Context build của image giao diện phải lấy đủ model card, nếu không liên kết của mô hình đó biến mất khi chạy Docker."""
+    lines = (DEPLOY / "Dockerfile.frontend.dockerignore").read_text(encoding="utf-8").splitlines()
+    allowed = {f.name for ln in lines if ln.startswith("!app/models/") for f in ROOT.glob(ln[1:])}
+    titles = [(ROOT / "app" / "models" / n).read_text(encoding="utf-8").splitlines()[0] for n in allowed]
+    for reg in ("registry.yaml", "registry_detect.yaml"):
+        for e in _load(ROOT / "app" / "models" / reg)["bundles"]:
+            label = f"`{e['id']}@{e['version']}`"
+            assert sum(label in t for t in titles) == 1, label
 
 
 def test_prod_env_example_documents_tag_and_limits():

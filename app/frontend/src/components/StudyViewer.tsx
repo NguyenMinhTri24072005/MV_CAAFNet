@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { api } from "@/lib/api/client";
 import { markersForSlice, type DetectCandidate } from "@/lib/detect";
 import { describeError, useI18n } from "@/lib/i18n";
+import { modelDisplayName } from "@/lib/modelName";
 import { useStudy } from "@/lib/study";
 import { DEFAULT_CLAMP, type BrushRadius, type HuClamp } from "@/lib/viewer/brush";
 import { LruCache } from "@/lib/viewer/lru";
@@ -275,7 +276,7 @@ export function StudyViewer() {
               <option value="">{t("seg.modelDefault")}</option>
               {models?.bundles.map((b) => (
                 <option key={`${b.id}@${b.version}`} value={`${b.id}@${b.version}`}>
-                  {b.label} ({b.stage})
+                  {modelDisplayName(b.label)} ({b.stage})
                 </option>
               ))}
             </select>

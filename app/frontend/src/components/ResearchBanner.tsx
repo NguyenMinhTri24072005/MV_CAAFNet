@@ -5,24 +5,17 @@ import { useEffect, useState } from "react";
 import { api, type InfoResponse } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { useI18n, type Lang } from "@/lib/i18n";
+import { modelCardUrl, modelDisplayName } from "@/lib/modelName";
 import { AccountMenu } from "./AccountMenu";
 
-const CARD_BASE = process.env.NEXT_PUBLIC_MODEL_CARD_BASE_URL ?? "/model-cards";
-
-/** Liên kết model card của một `id@version` (rỗng nếu chưa cấu hình). */
-export function modelCardUrl(model: string | null | undefined): string | null {
-  if (!model || !CARD_BASE) return null;
-  const version = model.split("@")[1];
-  return version ? `${CARD_BASE.replace(/\/$/, "")}/MODEL_CARD_v${version}.md` : null;
-}
-
-export function ModelRef({ model }: { model: string | null | undefined }) {
+/** Tên đọc được của mô hình (rê chuột để xem mã gốc) kèm liên kết model card; dùng cho cả bộ phân đoạn và bộ phát hiện. */
+export function ModelRef({ model, testId = "model-id" }: { model: string | null | undefined; testId?: string }) {
   const { t } = useI18n();
   if (!model) return <span>—</span>;
   const url = modelCardUrl(model);
   return (
     <span className="model-ref">
-      <code data-testid="model-id">{model}</code>
+      <span data-testid={testId} data-model={model} title={model}>{modelDisplayName(model)}</span>
       {url && (
         <>
           {" "}

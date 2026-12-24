@@ -1,4 +1,4 @@
-# Model Card — `caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0` (`production`)
+# Model Card — `caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0` (`archived` từ 2026-12-23)
 
 > **Cảnh báo mục đích sử dụng:** Công cụ nghiên cứu / giảng dạy, **không phải thiết bị y tế**, không dùng cho chẩn đoán hay quyết định điều trị lâm sàng.
 >

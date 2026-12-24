@@ -8,9 +8,10 @@
 #   docker compose down           # giữ volume phiên; `down -v` xóa luôn phiên tạm
 #
 # Mô hình KHÔNG nằm trong image: thư mục bundle (MODEL_STORE_HOST, mặc định <repo>/models do src.export_bundle /
-# notebook 13 xuất ra) gắn chỉ đọc vào /models, registry (REGISTRY_FILE_HOST, mặc định app/models/registry.yaml theo dõi
-# bằng git) gắn vào /config/registry.yaml. Đổi mô hình = đổi bundle / stage trong registry rồi khởi động lại backend
-# (`docker compose restart backend`), không build lại image (SPECS §11.1, §14).
+# notebook 13 xuất ra) gắn chỉ đọc vào /models; thư mục chứa hai danh mục registry.yaml và registry_detect.yaml
+# (REGISTRY_DIR_HOST, mặc định app/models theo dõi bằng git) gắn chỉ đọc vào /config. Gắn cả thư mục chứ không gắn từng
+# tệp: `git pull` thay tệp cũ bằng tệp mới, gắn từng tệp thì container vẫn giữ tệp cũ. Đổi mô hình = đổi bundle / stage
+# trong registry rồi gọi reload-registry / reload-detect-registry, không khởi động lại, không build lại (SPECS §11.1, §14).
 # Đường dẫn tương đối tính từ thư mục chứa tệp này (app/deploy/).
 
 name: caafseg
@@ -35,8 +36,8 @@ services:
       MODEL_OVERRIDE: ${MODEL_OVERRIDE:-}
       ORT_NUM_THREADS: ${ORT_NUM_THREADS:-}
       MAX_BATCH: ${MAX_BATCH:-}
-      # Detector 3D (Phase 16, Z9): để trống = /models/registry_detect.yaml; không có → chỉ phân đoạn
-      DETECT_REGISTRY_PATH: ${DETECT_REGISTRY_PATH:-}
+      # Detector 3D (Phase 16, Z9): tệp không có hoặc chưa có `production` → chỉ phân đoạn
+      DETECT_REGISTRY_PATH: /config/registry_detect.yaml
       DET_MAX_BATCH: ${DET_MAX_BATCH:-}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-1024}
       SESSION_TTL_MIN: ${SESSION_TTL_MIN:-60}
@@ -57,8 +58,8 @@ services:
         target: /models
         read_only: true
       - type: bind
-        source: ${REGISTRY_FILE_HOST:-../models/registry.yaml}
-        target: /config/registry.yaml
+        source: ${REGISTRY_DIR_HOST:-../models}
+        target: /config
         read_only: true
       - type: volume
         source: tmp-sessions

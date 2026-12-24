@@ -40,6 +40,22 @@ ACTIONS = {
     ("POST", f"{API_PREFIX}/admin/reload-registry"): "reload_model",
     ("POST", f"{API_PREFIX}/admin/reload-detect-registry"): "reload_model",
 }
+_BY_PATH = [(m, re.compile(re.sub(r"\{\w+\}", "[^/]+", t)), a) for (m, t), a in ACTIONS.items()]
+
+
+def denied_action(method: str, path: str, code: str) -> str:
+    """Việc mà một yêu cầu bị cổng chặn đang định làm. Lúc này router chưa chạy nên chưa có `scope["route"]`, phải suy từ đường dẫn."""
+    path = path.rstrip("/")
+    for m, rx, action in _BY_PATH:
+        if m == method and rx.fullmatch(path):
+            return action
+    if path.startswith(f"{API_PREFIX}/admin/users") and method != "GET":
+        return "account"
+    if path.startswith((f"{API_PREFIX}/admin", "/metrics")):
+        return "admin"
+    if (path + "/").startswith(_S + "/"):
+        return "open"
+    return "csrf" if code == "csrf" else "admin"
 
 
 def cookie_token(scope: Scope) -> str | None:
@@ -85,7 +101,7 @@ class AuthGate:
         if denied is not None:
             await self._reject(send, *denied)
             if user is not None:
-                await self._audit(scope, method, denied[0], user, sess)
+                await self._record(scope, user.username, denied_action(method, path, denied[1]), denied[0], detail=denied[1])
             return
         status = {"code": 500}
 
@@ -134,9 +150,14 @@ class AuthGate:
         if action is None:
             return
         actor = user.username if user else "(ADMIN_TOKEN)" if status < 400 else "(không rõ)"
+        await self._record(scope, actor, action, status, study=study)
+
+    async def _record(self, scope: Scope, actor: str, action: str, status: int, *, study: str | None = None, detail: str | None = None) -> None:
+        if study is None and (m := STUDY_RE.match(scope["path"])):
+            study = m.group(1)
         try:
             await asyncio.to_thread(self.auth.record, actor, action, result_of(status), study=study, status=status,
-                                    ip=client_ip(scope), request_id=request_id_var.get())
+                                    ip=client_ip(scope), request_id=request_id_var.get(), detail=detail)
         except Exception as exc:                          # không chặn công việc đang làm, nhưng phải thấy trong log
             get_logger().error("không ghi được nhật ký truy cập", extra={"event": "audit_failed",
                                                                          "exc_type": type(exc).__name__})

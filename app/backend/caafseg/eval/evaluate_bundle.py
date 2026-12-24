@@ -7,9 +7,14 @@ So **ghép cặp** ứng viên với bundle `production` cùng loại, giữ ngu
 - `--clinical-dir`: thư mục báo cáo của `src.rgsn.clinical_eval_suite` có cả hai mô hình (`clinical_eval.json`, `tier1_candidates.csv`,
   `tier2_runs.csv`, `tier3_runs.csv`, `targets.csv`, `cases.csv`). `--run-suite` chạy bộ đánh giá đó cho đúng hai mô hình trước khi chấm (nên
   dùng Colab GPU, cần `--nsclc-dir` và `--lndb-dir`).
-- `--internal-candidate`, `--internal-baseline`: kết quả tập `test` nội bộ. `seg`: CSV có cột `dataset, patient_id, nodule_id, dice_3d`, đủ
-  `luna16` và `lidc`. `det`: thư mục `eval_det_luna16_test_*` của `src.detect.eval_det`.
-- `--ops`: JSON số đo vận hành trên máy tham chiếu: `segment_p95_s` (seg); `peak_rss_mb`, `max_detect_s` (det).
+- `--internal-candidate`, `--internal-baseline`: kết quả tập `test` nội bộ. `seg`: một hay nhiều CSV có cột `dataset, patient_id, nodule_id,
+  dice_3d`, đủ `luna16` và `lidc`; `caafseg.eval.internal_click` sinh bảng này. Bảng có cột `seg` thì chỉ lấy dòng của đúng mô hình: mặc định
+  theo `id@version`, bảng dùng mã khác thì ghi `<csv>::<mã>`. `det`: thư mục `eval_det_luna16_test_*` của `src.detect.eval_det`.
+- `--ops`: số đo trên máy tham chiếu. Nhận thẳng JSON của `tools/check_server_case.py --repeat` (seg), `tools/bench_detect_rss.py` (det), hoặc
+  JSON có `segment_p95_s` (seg); `peak_rss_mb`, `max_detect_s` (det).
+
+`--reproduce` không chấm cổng mà **tính lại** số của một bundle đã có (mặc định bundle `production`) rồi đối chiếu với `bundle.yaml`, thư mục
+`eval/` đóng gói trong bundle và `clinical_eval.json` (PLAN 14.1). Mã thoát 0 = mọi số khớp.
 
 Thiếu bằng chứng cho cổng nào thì cổng đó **không đạt**. Ghi `promotion_report.md` + `promotion.json` vào `<out-dir>/<id>/<version>/`; chỉ có số
 tổng hợp, không có dữ liệu từng nốt của LNDb (`CC BY-NC-ND 4.0`). Mã thoát 0 = đạt cả sáu cổng, 1 = không đạt.
@@ -124,7 +129,7 @@ class Clinical:
     """Đọc thư mục báo cáo của `clinical_eval_suite` và tìm khóa của từng mô hình theo `id@version`."""
 
     def __init__(self, folder: Path):
-        rep = json.loads((folder / "clinical_eval.json").read_text(encoding="utf-8"))
+        self.report = rep = json.loads((folder / "clinical_eval.json").read_text(encoding="utf-8"))
         self.design = rep["design"]
         self.missing_cases = rep.get("missing") or []
         self.cases, self.targets, self.t1, self.t2, self.t3 = (
@@ -212,26 +217,61 @@ def run_suite(kind: str, candidate: str, baseline: str, partner: str, a: argpars
 # ---------------------------------------------------------------------------
 # Kết quả nội bộ
 # ---------------------------------------------------------------------------
-def internal_seg(path: str | None, ds: str) -> pd.Series:
-    if not path:
-        return pd.Series(dtype=float)
-    df = pd.read_csv(path, dtype={"patient_id": str, "nodule_id": str})
-    if "split" in df:
-        df = df[df["split"] == "test"]
-    if {"det", "seg"} <= set(df):                                  # ghep.csv của báo cáo: chỉ lấy lượt bấm đúng tâm
-        df = df[df["det"] == "click"]
-    return per_patient(df[df["dataset"] == ds], "dice_3d", "nodule_id")
+def internal_seg(paths: str | list[str] | None, label: str, ds: str) -> pd.Series:
+    """Dice 3D theo bệnh nhân của mô hình `label` (`id@version`) trên một tập; mỗi mục là `<csv>` hoặc `<csv>::<mã trong cột seg>`."""
+    parts = []
+    for item in [paths] if isinstance(paths, str) else paths or []:
+        path, _, code = item.partition("::")
+        df = pd.read_csv(path, dtype={"patient_id": str, "nodule_id": str})
+        if "seg" in df:
+            if (code or label) not in set(df["seg"]):
+                raise SystemExit(f"[LỖI] {path}: cột seg không có {code or label} (có: {', '.join(sorted(set(df['seg'])))}). Ghi <csv>::<mã>.")
+            df = df[df["seg"] == (code or label)]
+        elif code:
+            raise SystemExit(f"[LỖI] {path}: không có cột seg để lọc {code}")
+        for col, keep in (("split", "test"), ("det", "click"), ("variant", "A0")):       # chỉ lấy lượt bấm đúng tâm, thiết lập mặc định
+            if col in df:
+                df = df[df[col] == keep]
+        parts.append(df.loc[df["dataset"] == ds, ["patient_id", "nodule_id", "dice_3d"]])
+    if sum(len(p) > 0 for p in parts) > 1:
+        raise SystemExit(f"[LỖI] {label}: tập {ds} nằm trong nhiều hơn một bảng nội bộ")
+    df = next((p for p in parts if len(p)), pd.DataFrame(columns=["patient_id", "nodule_id", "dice_3d"]))
+    return per_patient(df, "dice_3d", "nodule_id").astype(float)
 
 
-def internal_det(path: str | None) -> dict[str, dict] | None:
+def split_owner(res: dict[str, Any], owner: dict[str, str], data_dir: Path) -> dict[str, str]:
+    """`{scan_id: patient_id}` đủ mọi ca của split. Ca không có nốt lẫn ứng viên không xuất hiện trong hai bảng nhưng vẫn là một ca của FROC."""
+    ds, part = res.get("dataset", "luna16"), res.get("split", "test")
+    f = data_dir / "splits" / f"detect_{ds}.json"
+    if not (res.get("splits_sha256") and f.is_file()):
+        return owner
+    lock = json.loads(f.read_text(encoding="utf-8"))
+    if lock["content_sha256"] != res["splits_sha256"]:
+        raise SystemExit(f"[LỖI] Kết quả phát hiện sinh từ split khác {f}")
+    if extra := sorted(set(owner) - set(lock[part])):
+        raise SystemExit(f"[LỖI] {len(extra)} ca không thuộc {ds} {part}, ví dụ {extra[0]}")
+    lost = [s for s in lock[part] if s not in owner]
+    table = data_dir / "detect_3d" / ds / "scans.csv"
+    if lost and table.is_file():
+        known = pd.read_csv(table, dtype=str).set_index("scan_id")["patient_id"]
+        return {**owner, **{s: known[s] for s in lost}}
+    left = sorted(set(lock["patients"][part]) - set(owner.values()))          # không có scans.csv: mỗi bệnh nhân còn lại đúng một ca
+    return {**owner, **dict(zip(lost, left))} if len(left) == len(lost) else owner
+
+
+def internal_det(path: str | Path | None, data_dir: Path = REPO_ROOT / "data", want: tuple[str, str] | None = ("luna16", "test")) -> dict[str, dict] | None:
+    """Điểm TP / FP theo bệnh nhân từ thư mục `eval_det_*`; `want=None` thì nhận mọi tập."""
     if not path or not (Path(path) / "candidates.csv").is_file():
         return None
     d = Path(path)
     cand, gt = (pd.read_csv(d / f"{n}.csv", dtype={"patient_id": str, "scan_id": str}) for n in ("candidates", "per_nodule"))
-    owner = dict(pd.concat([cand, gt])[["scan_id", "patient_id"]].drop_duplicates().itertuples(index=False, name=None))
-    want = json.loads((d / "results.json").read_text(encoding="utf-8")).get("n_scans")
-    if want is not None and int(want) != len(owner):
-        raise SystemExit(f"[LỖI] {d}: {len(owner)} ca có dữ liệu, results.json ghi {want}")
+    res = json.loads((d / "results.json").read_text(encoding="utf-8"))
+    if want and (res.get("dataset", want[0]), res.get("split", want[1])) != want:
+        raise SystemExit(f"[LỖI] {d}: là kết quả {res['dataset']} {res['split']}, cần {' '.join(want)}")
+    owner = split_owner(res, dict(pd.concat([cand, gt])[["scan_id", "patient_id"]].drop_duplicates().itertuples(index=False, name=None)), data_dir)
+    n = (res.get("metrics") or {}).get("n_scans", res.get("n_scans"))
+    if n is None or int(n) != len(owner):
+        raise SystemExit(f"[LỖI] {d}: dựng lại được {len(owner)} ca, results.json ghi {n}")
     out: dict[str, dict] = {p: {"gt_scores": [], "fp_scores": [], "n_scans": 0} for p in sorted(set(owner.values()))}
     for p in owner.values():
         out[p]["n_scans"] += 1
@@ -242,11 +282,29 @@ def internal_det(path: str | None) -> dict[str, dict] | None:
     return out
 
 
+def load_ops(path: str | Path | None, kind: str, candidate: str, partner: str) -> dict[str, Any]:
+    """Số đo vận hành; đọc được cả JSON gốc của hai công cụ đo, và từ chối số của mô hình khác."""
+    if not path:
+        return {}
+    js = json.loads(Path(path).read_text(encoding="utf-8"))
+    if kind == "seg" and "slo" in js:                                         # tools/check_server_case.py
+        got, want, out = js.get("model"), candidate, {"segment_p95_s": js["slo"]["checks"]["segment_p95"]["seconds"]}
+    elif kind == "det" and "det_bundle" in js:                                # tools/bench_detect_rss.py
+        got, want = f"{js['det_bundle']} + {js['seg_bundle']}", f"{candidate} + {partner}"
+        out = {"peak_rss_mb": js["peak_rss_lifetime_mb"], "max_detect_s": max(r["detect_s"] for r in js["runs"])}
+    else:
+        return js
+    if got != want:
+        raise SystemExit(f"[LỖI] {path}: số đo của {got}, cần {want}")
+    return {**out, "source": Path(path).name}
+
+
 # ---------------------------------------------------------------------------
 # Sáu cổng
 # ---------------------------------------------------------------------------
-def evaluate(kind: str, candidate: str, baseline: str, partner: str, clinical: Clinical, bundle_dir: Path, *, internal_new: str | None,
-             internal_old: str | None, ops: dict[str, Any], model_card: Path | None, n_boot: int = 10000, seed: int = 2024) -> dict[str, Any]:
+def evaluate(kind: str, candidate: str, baseline: str, partner: str, clinical: Clinical, bundle_dir: Path, *,
+             internal_new: str | list[str] | None, internal_old: str | list[str] | None, ops: dict[str, Any], model_card: Path | None,
+             n_boot: int = 10000, seed: int = 2024, data_dir: Path = REPO_ROOT / "data") -> dict[str, Any]:
     import yaml
 
     checked_digest(bundle_dir)                             # tệp bị sửa / thiếu / thừa → dừng ngay
@@ -257,11 +315,12 @@ def evaluate(kind: str, candidate: str, baseline: str, partner: str, clinical: C
         gates["G2"].append(check("Đủ mọi ca ngoại viện", False, reason=f"thiếu {len(clinical.missing_cases)} ca"))
     if kind == "seg":
         for ds, name in (("luna16", "LUNA16"), ("lidc", "LIDC-IDRI")):
-            gates["G1"].append(dice_check(f"Dice 3D trên {name} test", internal_seg(internal_new, ds), internal_seg(internal_old, ds), *nb))
+            gates["G1"].append(dice_check(f"Dice 3D trên {name} test", internal_seg(internal_new, candidate, ds),
+                                          internal_seg(internal_old, baseline, ds), *nb))
         for j in (0, 6):
             gates["G2"].append(dice_check(f"LNDb Tầng 2, bấm lệch {j} px", clinical.tier2(candidate, "lndb", j), clinical.tier2(baseline, "lndb", j), *nb))
     else:
-        new, old = internal_det(internal_new), internal_det(internal_old)
+        new, old = (internal_det(p[0] if isinstance(p, list) else p, data_dir) for p in (internal_new, internal_old))
         gates["G1"].append(cpm_check("CPM trên LUNA16 test", new, old, *nb, positive_ok=True) if new and old
                            else check("CPM trên LUNA16 test", None, reason="không có số liệu"))
         gates["G2"].append(cpm_check("CPM trên LNDb, ca có từ hai bác sĩ đọc", clinical.detections(candidate, "lndb", 2),
@@ -335,10 +394,17 @@ def render(rep: dict[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
+def default_card(models: Path, bid: str, version: str) -> Path:
+    """`MODEL_CARD_<id>_v<version>.md`; v1.0.0 và v2.0.0 đầu tiên có tên ngắn từ trước. G6 vẫn đòi tệp nêu đúng id và phiên bản."""
+    card = models / f"MODEL_CARD_{bid}_v{version}.md"
+    return card if card.is_file() else models / f"MODEL_CARD_v{version}.md"
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Chấm sáu cổng thăng hạng của một bundle ứng viên (SPECS §14.2)")
     p.add_argument("--kind", required=True, choices=("seg", "det"), help="seg = bộ phân đoạn, det = bộ phát hiện")
-    p.add_argument("--candidate", required=True, help="id@version của ứng viên")
+    p.add_argument("--candidate", default=None, help="id@version của ứng viên; với --reproduce mặc định là bundle production")
+    p.add_argument("--reproduce", action="store_true", help="Tính lại số của bundle rồi đối chiếu với eval/ trong bundle và clinical_eval.json")
     p.add_argument("--baseline", default=None, help="id@version đang dùng (mặc định production cùng loại)")
     p.add_argument("--partner", default=None, help="id@version của mô hình còn lại trong cặp (mặc định production)")
     p.add_argument("--model-store", default="models")
@@ -347,11 +413,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--nsclc-dir", default=None, help="Chỉ dùng với --run-suite")
     p.add_argument("--lndb-dir", default=None, help="Chỉ dùng với --run-suite")
     p.add_argument("--cache-dir", default=None, help="Chỉ dùng với --run-suite")
-    p.add_argument("--internal-candidate", default=None, help="Kết quả test nội bộ của ứng viên")
-    p.add_argument("--internal-baseline", default=None, help="Kết quả test nội bộ của mô hình đang dùng")
+    p.add_argument("--internal-candidate", nargs="+", default=None, help="Kết quả test nội bộ của ứng viên (seg: <csv>[::<mã>]; det: thư mục)")
+    p.add_argument("--internal-baseline", nargs="+", default=None, help="Kết quả test nội bộ của mô hình đang dùng")
+    p.add_argument("--data-dir", default=str(REPO_ROOT / "data"), help="Thư mục có splits/detect_luna16.json")
+    p.add_argument("--exp-root", default=str(REPO_ROOT / "experiments"), help="Thư mục run nguồn, chỉ dùng với --reproduce")
     p.add_argument("--ops", default=None, help="JSON số đo vận hành trên máy tham chiếu")
     p.add_argument("--model-card", default=None, help="Mặc định app/models/MODEL_CARD_<id>_v<version>.md")
-    p.add_argument("--out-dir", default=None, help="Mặc định app/models/promotions hoặc promotions_detect")
+    p.add_argument("--out-dir", default=None, help="Mặc định app/models/promotions hoặc promotions_detect; với --reproduce là reports/app/reproduce")
     p.add_argument("--n-boot", type=int, default=10000)
     p.add_argument("--seed", type=int, default=2024)
     return p
@@ -369,6 +437,13 @@ def main(argv: list[str] | None = None) -> int:
 
     baseline = a.baseline or production(a.kind)
     partner = a.partner or production("seg" if a.kind == "det" else "det")
+    if a.reproduce:
+        from caafseg.eval.reproduce import reproduce
+
+        return reproduce(a.kind, a.candidate or baseline, partner, Clinical(Path(a.clinical_dir)), Path(a.model_store), Path(a.exp_root), Path(a.data_dir),
+                         Path(a.out_dir) if a.out_dir else REPO_ROOT / "reports" / "app" / "reproduce")
+    if not a.candidate:
+        raise SystemExit("[LỖI] Thiếu --candidate.")
     if a.candidate == baseline:
         raise SystemExit("[LỖI] Ứng viên trùng mô hình đang dùng.")
     if a.run_suite:
@@ -377,8 +452,8 @@ def main(argv: list[str] | None = None) -> int:
     out_root = Path(a.out_dir) if a.out_dir else reg / ("promotions_detect" if a.kind == "det" else "promotions")
     rep = evaluate(a.kind, a.candidate, baseline, partner, Clinical(Path(a.clinical_dir)), Path(a.model_store) / bid / version,
                    internal_new=a.internal_candidate, internal_old=a.internal_baseline,
-                   ops=json.loads(Path(a.ops).read_text(encoding="utf-8")) if a.ops else {},
-                   model_card=Path(a.model_card) if a.model_card else reg / f"MODEL_CARD_{bid}_v{version}.md", n_boot=a.n_boot, seed=a.seed)
+                   ops=load_ops(a.ops, a.kind, a.candidate, partner), data_dir=Path(a.data_dir),
+                   model_card=Path(a.model_card) if a.model_card else default_card(reg, bid, version), n_boot=a.n_boot, seed=a.seed)
     out = out_root / bid / version
     rep["lndb_use"] = 1 + sum(p.parent != out for r in ("promotions", "promotions_detect") for p in (reg / r).glob("*/*/promotion.json"))
     out.mkdir(parents=True, exist_ok=True)

@@ -2,7 +2,7 @@
 # Danh sách CHO PHÉP: chỉ mã frontend + model card (prebuild chép vào public/model-cards/, SPECS §12.3).
 *
 !app/frontend/
-!app/models/MODEL_CARD_v*.md
+!app/models/MODEL_CARD_*.md
 app/frontend/node_modules
 app/frontend/.next
 app/frontend/out

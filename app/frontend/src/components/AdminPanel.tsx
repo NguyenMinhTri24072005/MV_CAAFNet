@@ -5,6 +5,7 @@ import { api, type AuditEntry, type UserOut } from "@/lib/api/client";
 import { AUDIT_ACTIONS } from "@/lib/audit";
 import { useAuth } from "@/lib/auth";
 import { describeError, useI18n, type MessageKey } from "@/lib/i18n";
+import { modelDisplayName } from "@/lib/modelName";
 import { PasswordDialog } from "./AccountMenu";
 
 const PAGE = 50;
@@ -157,7 +158,7 @@ function Audit() {
 
 function Models() {
   const { t, lang } = useI18n();
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; model?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async (kind: "seg" | "det") => {
     if (!window.confirm(t("admin.reloadConfirm"))) return;
@@ -165,9 +166,10 @@ function Models() {
     try {
       const r = await api.reloadModel(kind);
       const now = ("model" in r ? r.model : r.detector_model) ?? "—";
-      setMsg(r.swapped ? t("admin.reloaded", { model: now }) : t("admin.reloadKept", { model: now, error: r.error ?? "?" }));
+      const model = modelDisplayName(now);
+      setMsg({ model: now, text: r.swapped ? t("admin.reloaded", { model }) : t("admin.reloadKept", { model, error: r.error ?? "?" }) });
     } catch (e) {
-      setMsg(describeError(lang, e));
+      setMsg({ text: describeError(lang, e) });
     } finally {
       setBusy(false);
     }
@@ -180,7 +182,7 @@ function Models() {
         <button type="button" className="btn" disabled={busy} onClick={() => void run("seg")} data-testid="reload-seg">{t("admin.reloadSeg")}</button>
         <button type="button" className="btn" disabled={busy} onClick={() => void run("det")}>{t("admin.reloadDet")}</button>
       </div>
-      {msg && <p role="status" data-testid="reload-result">{msg}</p>}
+      {msg && <p role="status" data-testid="reload-result" title={msg.model}>{msg.text}</p>}
     </section>
   );
 }

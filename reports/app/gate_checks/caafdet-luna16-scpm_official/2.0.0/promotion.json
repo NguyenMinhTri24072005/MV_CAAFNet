@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "kind": "det",
+  "created": "2026-12-24T07:14:02Z",
+  "candidate": "caafdet-luna16-scpm_official@2.0.0",
+  "sha256": "87b8fd5a15f245c1c0c21dc865a7161bec9071a203f591b51dbdc7612321d2a1",
+  "baseline": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+  "partner": "caafseg-luna16-a3_gauss_prior@2.0.0",
+  "criteria": {
+    "spec": "SPECS §14.2",
+    "margin_pt": -1.0,
+    "segment_p95_max_s": 15.0,
+    "peak_rss_max_mb": 2252.8,
+    "detect_max_s": 324.0,
+    "protocol": "assisted_top5"
+  },
+  "n_boot": 10000,
+  "seed": 2024,
+  "gates": {
+    "G1": {
+      "passed": false,
+      "checks": [
+        {
+          "name": "CPM trên LUNA16 test",
+          "passed": false,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 87.18487394957984,
+          "old": 90.8763505402161,
+          "delta": -3.6914765906362446,
+          "ci95": [
+            -5.889802631578971,
+            -0.6027727546714869
+          ],
+          "n_patients": 184
+        }
+      ]
+    },
+    "G2": {
+      "passed": false,
+      "checks": [
+        {
+          "name": "CPM trên LNDb, ca có từ hai bác sĩ đọc",
+          "passed": false,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 66.9928245270711,
+          "old": 70.12393998695369,
+          "delta": -3.131115459882594,
+          "ci95": [
+            -6.593406593406604,
+            -0.23477478475425775
+          ],
+          "n_patients": 177
+        },
+        {
+          "name": "Recall@5 trên LNDb, ca có từ hai bác sĩ đọc",
+          "passed": false,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 75.79908675799086,
+          "old": 76.25570776255708,
+          "delta": -0.456621004566216
+        }
+      ]
+    },
+    "G3": {
+      "passed": false,
+      "checks": [
+        {
+          "name": "Dice 3D ghép nối, LNDb toàn tập",
+          "passed": false,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 46.60531605234237,
+          "old": 50.0658476309416,
+          "delta": -3.4605315785992294,
+          "ci95": [
+            -5.812968017200383,
+            -1.1410206351799441
+          ],
+          "n_patients": 164,
+          "wilcoxon_p": 0.008975170643803758,
+          "p_holm": 0.017950341287607516,
+          "better": false
+        },
+        {
+          "name": "Tỷ lệ bỏ sót, LNDb toàn tập",
+          "passed": false,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 37.01219512195122,
+          "old": 31.353077816492448,
+          "delta": 5.659117305458775
+        }
+      ]
+    },
+    "G4": {
+      "passed": false,
+      "checks": [
+        {
+          "name": "Recall@5 trên NSCLC",
+          "passed": false,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 95.45454545454545,
+          "old": 98.48484848484848,
+          "delta": -3.030303030303031
+        },
+        {
+          "name": "Dice 3D ghép nối, NSCLC",
+          "passed": false,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 69.24787540111811,
+          "old": 71.00024264145975,
+          "delta": -1.7523672403416353,
+          "ci95": [
+            -4.70395826726961,
+            0.4437479678638167
+          ],
+          "n_patients": 66,
+          "wilcoxon_p": 0.2824471101277386,
+          "p_holm": 0.2824471101277386,
+          "better": false
+        },
+        {
+          "name": "Tỷ lệ bỏ sót, NSCLC",
+          "passed": false,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 4.545454545454546,
+          "old": 3.0303030303030303,
+          "delta": 1.5151515151515156
+        }
+      ]
+    },
+    "G5": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "Mô hình ONNX khớp bản gốc",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "name": "Bộ nhớ đỉnh của cặp mô hình",
+          "passed": true,
+          "missing": false,
+          "unit": "MB",
+          "new": 1774.4,
+          "limit": 2252.8
+        },
+        {
+          "name": "Lượt quét lâu nhất",
+          "passed": true,
+          "missing": false,
+          "unit": "s",
+          "new": 140.749,
+          "limit": 324.0
+        }
+      ]
+    },
+    "G6": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "SHA256SUMS khớp mọi tệp",
+          "passed": true,
+          "missing": false,
+          "sha256": "87b8fd5a15f245c1c0c21dc865a7161bec9071a203f591b51dbdc7612321d2a1"
+        },
+        {
+          "name": "Có model card nêu đúng phiên bản",
+          "passed": true,
+          "missing": false
+        }
+      ]
+    }
+  },
+  "companion": [
+    {
+      "name": "Dice 3D ghép nối LNDb, nốt 3/3 bác sĩ đồng thuận",
+      "passed": false,
+      "missing": false,
+      "unit": "điểm %",
+      "new": 71.83799816376592,
+      "old": 72.84801900517463,
+      "delta": -1.0100208414087244,
+      "ci95": [
+        -3.2539724525231075,
+        0.23950553066167457
+      ],
+      "n_patients": 33,
+      "wilcoxon_p": 0.9090071978307225
+    },
+    {
+      "name": "Dice 3D ghép nối LNDb, ca có từ hai bác sĩ đọc",
+      "passed": false,
+      "missing": false,
+      "unit": "điểm %",
+      "new": 50.36272343315128,
+      "old": 53.69278906908722,
+      "delta": -3.3300656359359384,
+      "ci95": [
+        -6.551340479221821,
+        -0.1722607761648859
+      ],
+      "n_patients": 109,
+      "wilcoxon_p": 0.05304574525740775
+    }
+  ],
+  "ops": {
+    "peak_rss_mb": 1774.4,
+    "max_detect_s": 140.749,
+    "source": "ops_caafdet-luna16-scpm_official_v2.0.0.json"
+  },
+  "passed": false,
+  "lndb_use": 1
+}

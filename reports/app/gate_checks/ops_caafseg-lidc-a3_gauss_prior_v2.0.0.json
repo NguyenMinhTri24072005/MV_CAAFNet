@@ -1,0 +1,62 @@
+{
+  "generated_at": "2026-12-24T07:08:49Z",
+  "mode": "local",
+  "passed": true,
+  "auth_enabled": false,
+  "model": "caafseg-lidc-a3_gauss_prior@2.0.0",
+  "detector": null,
+  "ct": {
+    "shape_zyx": [
+      304,
+      512,
+      512
+    ],
+    "upload_mb": 95.9
+  },
+  "n_windows": null,
+  "n_candidates": 1,
+  "detect_server_s": null,
+  "segment_server_s": 4.259,
+  "package_mb": 94.9,
+  "client_seconds": {
+    "upload": 8.95,
+    "slice": 0.05,
+    "segment": 4.38,
+    "edit": 0.72,
+    "package": 5.64,
+    "delete": 0.11
+  },
+  "slo": {
+    "n_segment": 20,
+    "n_edit": 20,
+    "max_slices": 20,
+    "segment_mean": 4.21,
+    "checks": {
+      "upload": {
+        "seconds": 8.95,
+        "limit": 20.0,
+        "passed": true
+      },
+      "segment_p95": {
+        "seconds": 4.51,
+        "limit": 15.0,
+        "passed": true
+      },
+      "edit_p95": {
+        "seconds": 0.75,
+        "limit": 2.0,
+        "passed": true
+      },
+      "package": {
+        "seconds": 5.64,
+        "limit": 30.0,
+        "passed": true
+      },
+      "import": {
+        "seconds": 4.53,
+        "limit": 30.0,
+        "passed": true
+      }
+    }
+  }
+}

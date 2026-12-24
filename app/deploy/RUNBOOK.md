@@ -232,19 +232,15 @@ Mọi lệnh chạy ở gốc dự án, và Docker Desktop phải đang mở (b�
    Set-Content app/deploy/.env "HTTP_BIND=0.0.0.0", "HTTP_PORT=8080", "AUTH_ENABLED=true", "DETECT_TIMEOUT=900s"
    ```
 
-2. Chép danh mục bộ phát hiện vào thư mục mô hình. Thiếu tệp này thì nút quét bị tắt.
-
-   ```powershell
-   Copy-Item app/models/registry_detect.yaml models/
-   ```
-
-3. Build. Chạy lại lệnh này mỗi khi mã nguồn thay đổi.
+2. Build. Chạy lại lệnh này mỗi khi mã nguồn thay đổi.
 
    ```powershell
    docker compose -f app/deploy/compose.yaml build
    ```
 
-4. Tạo quản trị viên đầu tiên (mục 4.4).
+3. Tạo quản trị viên đầu tiên (mục 4.4).
+
+Hai danh mục mô hình `registry.yaml` và `registry_detect.yaml` được đọc thẳng từ `app/models/`, không phải chép đi đâu. Trước đây hướng dẫn này có bước chép `registry_detect.yaml` vào `models/`; nếu còn bản chép đó thì nên xóa, vì khi chạy không qua Docker (`start.bat`) ứng dụng ưu tiên nó hơn bản trong git.
 
 **Bật, mô hình trên laptop:**
 
@@ -298,7 +294,7 @@ app/deploy/compose.yaml
 app/deploy/Caddyfile
 app/deploy/.env
 app/models/registry.yaml
-models/registry_detect.yaml
+app/models/registry_detect.yaml
 models/caafseg-luna16-a3_gauss_prior/
 models/caafdet-luna16-scpm_full_aug3d_cos/
 ```
@@ -320,8 +316,9 @@ Dùng `APP_TAG=0.2.0` trở lên. Các bản `0.1.x` **chưa có** bộ phát hi
 **Cài lần đầu.** Tải `compose.prod.yaml`, `Caddyfile`, `env.example` từ GitHub Release vào một thư mục, đổi tên `env.example` thành `.env`, rồi sửa trong `.env`:
 
 - `MODEL_STORE_HOST`: thư mục chứa các bundle.
-- `REGISTRY_FILE_HOST`: đường dẫn tới `registry.yaml`.
-- Chép `registry_detect.yaml` **vào trong thư mục bundle**. Thiếu tệp này thì ứng dụng vẫn chạy nhưng nút quét bị tắt.
+- `REGISTRY_DIR_HOST`: thư mục chứa **cả hai** tệp `registry.yaml` và `registry_detect.yaml` (`app/models/` nếu máy chủ có bản sao của kho mã). Thiếu `registry_detect.yaml` thì ứng dụng vẫn chạy nhưng nút quét bị tắt.
+
+Gói cài đặt 0.2.0 đã phát hành dùng biến cũ `REGISTRY_FILE_HOST` và để `registry_detect.yaml` trong thư mục bundle. Cứ giữ nguyên tệp `compose.prod.yaml` đi kèm gói đó thì vẫn chạy. Khi thay bằng `compose.prod.yaml` mới: đặt hai tệp registry vào cùng một thư mục, rồi đổi biến cũ thành `REGISTRY_DIR_HOST=<thư mục đó>`.
 
 Chỉ dùng trên chính máy đó:
 
@@ -349,19 +346,31 @@ Tài khoản nằm trong volume `sessions`. Lệnh `down` giữ nguyên, lệnh 
 ### Người nghiên cứu mô hình
 
 1. Huấn luyện, chọn cấu hình trên tập `val`, xuất bundle, ghi vào registry với `stage: candidate`.
-2. Viết model card `app/models/MODEL_CARD_<id>_v<version>.md`.
-3. Chạy đánh giá ngoại viện cho đúng hai mô hình (Colab GPU) rồi chấm sáu cổng:
+2. Tạo model card `app/models/MODEL_CARD_<id>_v<version>.md` bằng `uv run python -X utf8 tools/make_model_cards_v2.py`, rồi bổ sung nhận xét. Dòng tiêu đề phải có `<id>@<version>`: giao diện dựa vào đó để mở đúng hồ sơ. Sau đó chạy `node app/frontend/scripts/sync-model-cards.mjs` để cập nhật danh sách của giao diện.
+3. Chấm Dice 3D nội bộ của cả hai mô hình trên LUNA16 test và LIDC-IDRI test (khoảng 20 phút trên laptop, chạy lại thì tiếp tục):
+
+   ```bash
+   cd app/backend
+   python -m caafseg.eval.internal_click --models <id>@<version> <production> \
+     --luna16-dir <LUNA16> --lidc-dir <LIDC-IDRI> --model-store <models> --out <noi_bo.csv>
+   ```
+
+   Bộ phát hiện bỏ qua bước này: dùng thẳng hai thư mục `eval_det_luna16_test_*` của `src.detect.eval_det`.
+4. Đo tốc độ trên máy tham chiếu, khi máy không chạy việc khác. Bộ phân đoạn: `tools/check_server_case.py --click … --repeat 20 --out ops.json` với máy chủ đang dùng ứng viên. Bộ phát hiện: `tools/bench_detect_rss.py --detector <id>@<version> --out-json ops.json`.
+5. Chạy đánh giá ngoại viện cho đúng hai mô hình (Colab GPU) rồi chấm sáu cổng:
 
    ```bash
    cd app/backend
    python -m caafseg.eval.evaluate_bundle --kind seg --candidate <id>@<version> \
      --model-store <models> --run-suite --nsclc-dir <NSCLC> --lndb-dir <LNDb> --cache-dir <cache> \
-     --clinical-dir <thư mục báo cáo> --internal-candidate <csv mới> --internal-baseline <csv cũ> --ops <ops.json>
+     --clinical-dir <thư mục báo cáo> --internal-candidate <noi_bo.csv> --internal-baseline <noi_bo.csv> --ops <ops.json>
    ```
 
-   Bộ phát hiện dùng `--kind det`. `ops.json` là số đo trên máy tham chiếu: `{"segment_p95_s": …}` cho bộ phân đoạn, `{"peak_rss_mb": …, "max_detect_s": …}` cho bộ phát hiện.
-4. **Không đạt thì dừng.** Không đổi tiêu chí sau khi đã xem kết quả.
-5. Đạt thì mở Pull Request: đổi bundle mới sang `production`, bundle cũ sang `archived`, kèm hai tệp trong `app/models/promotions/` hoặc `promotions_detect/`. Nêu lý do thay nếu mô hình chỉ *không kém hơn*. Không đưa bảng từng nốt của LNDb vào git.
+   Bộ phát hiện dùng `--kind det`. Bảng nội bộ có nhiều mô hình thì script tự lọc theo `<id>@<version>`; bảng ghi mô hình bằng mã khác thì viết `<csv>::<mã>`. Script từ chối bảng thiếu mô hình cần chấm và số đo của mô hình khác.
+
+   Trước khi so, có thể kiểm bộ số của cặp đang dùng: thêm `--reproduce` (bỏ `--candidate`) để tính lại và đối chiếu với `eval/` trong bundle và `clinical_eval.json`.
+6. **Không đạt thì dừng.** Không đổi tiêu chí sau khi đã xem kết quả.
+7. Đạt thì mở Pull Request: đổi bundle mới sang `production`, bundle cũ sang `archived`, kèm hai tệp trong `app/models/promotions/` hoặc `promotions_detect/`. Nêu lý do thay nếu mô hình chỉ *không kém hơn*. Không đưa bảng từng nốt của LNDb vào git.
 
 ### Người duyệt (không phải người huấn luyện)
 
@@ -370,14 +379,14 @@ Tài khoản nằm trong volume `sessions`. Lệnh `down` giữ nguyên, lệnh 
 
 ### Người vận hành
 
-1. Chép bundle vào thư mục mô hình của máy chủ và cập nhật registry từ `main`.
+1. Chép bundle vào thư mục mô hình của máy chủ và cập nhật registry từ `main` (`git pull`).
 2. Nạp lại: nhờ quản trị viên bấm nút ở trang quản trị, hoặc gọi API với `ADMIN_TOKEN`:
 
    ```bash
    curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/api/v1/admin/reload-registry
    ```
 
-   Bộ phát hiện dùng `reload-detect-registry`. Bundle hỏng thì máy chủ từ chối và giữ mô hình cũ. Với Docker, `git pull` thay tệp registry bằng tệp mới nên container vẫn thấy bản cũ; khi đó chạy `docker compose -f compose.prod.yaml up -d --force-recreate --wait backend` thay cho nạp lại.
+   Bộ phát hiện dùng `reload-detect-registry`. Bundle hỏng thì máy chủ từ chối và giữ mô hình cũ. Trong Docker cũng vậy, không cần khởi động lại hay tạo lại container: compose gắn cả thư mục registry nên container thấy ngay tệp mới sau `git pull`.
 3. Kiểm phiên bản đang chạy ở `/api/v1/info`, rồi chạy `tools/check_server_case.py` với một ca mẫu.
 
 **Khôi phục mô hình:** đổi chỗ `production` và `archived` trong registry rồi nạp lại. Khôi phục trước, tìm nguyên nhân sau.
@@ -406,7 +415,8 @@ Quản lý tài khoản, xem nhật ký, bấm nạp lại khi người vận h�
 | Địa chỉ hôm trước không vào được | IP của laptop đổi khi đổi mạng | Chạy lại `start_lan.bat` và gửi địa chỉ mới |
 | Quét báo lỗi sau 6 phút | Ca lớn vượt hạn chờ 360 giây trên CPU yếu | Bấm trực tiếp vào nốt thay cho quét, hoặc dùng Option 2 |
 | `failed to connect to the docker API` | Docker Desktop chưa mở | Mở Docker Desktop, đợi **Engine running** rồi chạy lại lệnh |
-| Nút quét bị tắt | Thiếu `registry_detect.yaml` hoặc bundle phát hiện | Xem log backend, kiểm thư mục mô hình |
+| Nút quét bị tắt | Thiếu `registry_detect.yaml` trong thư mục registry, hoặc thiếu bundle phát hiện | Xem log backend, kiểm `REGISTRY_DIR_HOST` và thư mục mô hình |
+| `bind source path does not exist` khi bật bản prod | `.env` còn biến cũ `REGISTRY_FILE_HOST` | Đặt `REGISTRY_DIR_HOST` như ở mục 5.2 |
 | `Backend đang chạy mà KHÔNG bật đăng nhập` | Cửa sổ của `start.bat` còn mở | Đóng cửa sổ đó rồi chạy lại |
 | Báo hết chỗ khi tải ca lên | Đủ `MAX_SESSIONS = 8` ca đang mở | Xóa ca đã xong, hoặc đợi ca tự hết hạn sau 60 phút |
 | Option 2 báo không kết nối được | Notebook đã dừng hoặc link đã đổi | Chạy lại cell bật máy chủ, dùng link mới, hoặc quay về Option 1 |

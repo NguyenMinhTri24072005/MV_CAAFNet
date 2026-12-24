@@ -15,6 +15,7 @@ import yaml
 
 from caafseg.bundle import BundleError, bundle_digest
 from caafseg.eval import evaluate_bundle as E
+from caafseg.eval import reproduce as R
 from caafseg.eval import validate_promotions as V
 
 REPO = Path(__file__).resolve().parents[3]
@@ -75,11 +76,11 @@ def internal_csv(path: Path, shift: float = 0.0) -> str:
 
 
 def internal_det(folder: Path, score: float) -> str:
-    folder.mkdir()
+    folder.mkdir(parents=True)
     pd.DataFrame([(f"s{i}", f"p{i}", c, s) for i in range(N) for c, s in (("TP", score), ("FP", 0.3))],
                  columns=["scan_id", "patient_id", "status", "score"]).to_csv(folder / "candidates.csv", index=False)
     pd.DataFrame([(f"s{i}", f"p{i}", score) for i in range(N)], columns=["scan_id", "patient_id", "score"]).to_csv(folder / "per_nodule.csv", index=False)
-    (folder / "results.json").write_text(json.dumps({"n_scans": N}), encoding="utf-8")
+    (folder / "results.json").write_text(json.dumps({"dataset": "luna16", "split": "test", "metrics": {"n_scans": N}}), encoding="utf-8")
     return str(folder)
 
 
@@ -153,6 +154,109 @@ def test_tampered_bundle_is_refused(tmp_path):
     with pytest.raises(BundleError, match="model.onnx"):
         E.evaluate("seg", SEG_NEW, SEG, DET, E.Clinical(make_clinical(tmp_path / "c")), d, internal_new=None, internal_old=None, ops={}, model_card=None,
                    n_boot=50)
+
+
+# ------------------------------------------------------------------ bằng chứng nội bộ và số đo vận hành
+def det_with_silent_scans(tmp: Path, table: bool, sha: str = "x", n_scans: int = N + 2) -> tuple[Path, Path]:
+    """Kết quả `eval_det` mà hai ca âm tính không có ứng viên nào, nên vắng ở cả `candidates.csv` lẫn `per_nodule.csv`."""
+    d = Path(internal_det(tmp / "det", 0.9))
+    (d / "results.json").write_text(json.dumps({"dataset": "luna16", "split": "test", "splits_sha256": sha, "metrics": {"n_scans": n_scans}}),
+                                    encoding="utf-8")
+    data = tmp / "data"
+    (data / "splits").mkdir(parents=True)
+    owner = {f"s{i}": f"p{i}" for i in range(N + 2)}
+    (data / "splits" / "detect_luna16.json").write_text(json.dumps({"content_sha256": "x", "test": list(owner), "patients": {"test": list(owner.values())}}),
+                                                        encoding="utf-8")
+    if table:
+        (data / "detect_3d" / "luna16").mkdir(parents=True)
+        pd.DataFrame(owner.items(), columns=["scan_id", "patient_id"]).to_csv(data / "detect_3d" / "luna16" / "scans.csv", index=False)
+    return d, data
+
+
+@pytest.mark.parametrize("table", [True, False])
+def test_scans_without_nodules_and_candidates_still_count(tmp_path, table):
+    d, data = det_with_silent_scans(tmp_path, table)
+    pp = E.internal_det(d, data)
+    assert sum(p["n_scans"] for p in pp.values()) == N + 2
+    assert pp[f"p{N}"] == pp[f"p{N + 1}"] == {"gt_scores": [], "fp_scores": [], "n_scans": 1}
+
+
+def test_wrong_internal_detection_results_are_refused(tmp_path):
+    d, data = det_with_silent_scans(tmp_path / "a", True, n_scans=N + 3)
+    with pytest.raises(SystemExit, match="results.json ghi"):                   # đếm lệch thì dừng, không âm thầm bỏ ca
+        E.internal_det(d, data)
+    d, data = det_with_silent_scans(tmp_path / "b", True, sha="khac")
+    with pytest.raises(SystemExit, match="split khác"):
+        E.internal_det(d, data)
+    (d / "results.json").write_text(json.dumps({"dataset": "nsclc", "split": "test", "metrics": {"n_scans": N}}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="cần luna16 test"):
+        E.internal_det(d, data)
+
+
+def test_internal_table_is_filtered_to_the_right_model(tmp_path):
+    rows = [(ds, "test", det, seg, "p1", "n1", dice) for ds in ("luna16", "lidc")
+            for det, seg, dice in (("click", SEG_NEW, 0.9), ("click", SEG, 0.5), ("D3", SEG_NEW, 0.1))]
+    f = str(tmp_path / "bang.csv")
+    pd.DataFrame(rows, columns=["dataset", "split", "det", "seg", "patient_id", "nodule_id", "dice_3d"]).to_csv(f, index=False)
+    assert [E.internal_seg(f, m, ds)["p1"] for m in (SEG_NEW, SEG) for ds in ("luna16", "lidc")] == [0.9, 0.9, 0.5, 0.5]
+    assert E.internal_seg([f"{f}::{SEG}"], "ten-khac@1", "lidc")["p1"] == 0.5     # bảng dùng mã riêng
+    with pytest.raises(SystemExit, match="cột seg không có"):
+        E.internal_seg(f, "ten-khac@1", "lidc")
+    with pytest.raises(SystemExit, match="nhiều hơn một bảng"):
+        E.internal_seg([f, f], SEG, "lidc")
+
+
+def test_ops_are_read_from_the_measuring_tools_and_bound_to_the_model(tmp_path):
+    seg = tmp_path / "slo.json"
+    seg.write_text(json.dumps({"model": SEG_NEW, "slo": {"checks": {"segment_p95": {"seconds": 5.1}}}}), encoding="utf-8")
+    assert E.load_ops(seg, "seg", SEG_NEW, DET)["segment_p95_s"] == 5.1
+    det = tmp_path / "rss.json"
+    det.write_text(json.dumps({"det_bundle": DET_NEW, "seg_bundle": SEG, "peak_rss_lifetime_mb": 1800.0, "runs": [{"detect_s": 200.0}, {"detect_s": 336.5}]}),
+                   encoding="utf-8")
+    got = E.load_ops(det, "det", DET_NEW, SEG)
+    assert (got["peak_rss_mb"], got["max_detect_s"]) == (1800.0, 336.5)
+    for f, kind, cand, partner in ((seg, "seg", SEG, DET), (det, "det", DET_NEW, SEG_NEW)):
+        with pytest.raises(SystemExit, match="số đo của"):
+            E.load_ops(f, kind, cand, partner)
+
+
+def test_internal_click_scores_every_model_on_the_same_nodules(model_store):
+    """`internal_click`: một ca, hai mô hình, cùng nốt; bỏ nốt ngoài split và nốt bị loại; `internal_seg` đọc lại đúng từng mô hình."""
+    from types import SimpleNamespace
+
+    from caafseg.bundle import load_model
+    from caafseg.eval.internal_click import run_scan
+    from src.rgsn import eval_internal_click as C
+    from src.rgsn.preprocess_25d import make_nodule_id
+
+    hu = np.full((40, 128, 128), -800, np.int16)
+    zz, yy, xx = np.ogrid[:40, :128, :128]
+    ball = (zz - 20) ** 2 + (yy - 64) ** 2 + (xx - 64) ** 2 <= 36
+    hu[ball] = 60
+    nodules = [SimpleNamespace(nodule_idx=i, cmask=ball[14:27], z0=14, diameter_mm=12.0, num_raters=4) for i in range(3)]
+    scan = SimpleNamespace(hu=hu, spacing_zyx=(1.0, 1.0, 1.0), nodules=nodules)
+    job = {"dataset": "lidc", "patient_id": "P1", "scan_idx": 0, "wanted": {0: [20], 1: [20]}, "bad_ids": {make_nodule_id("P1", 0, 1)}}
+    model = load_model(model_store)
+    got = run_scan({"a@1.0.0": C.CachedModel(model), "b@1.0.0": C.CachedModel(model)}, job, scan)
+    assert set(got) == {"a@1.0.0", "b@1.0.0"}
+    for label, rows in got.items():
+        assert [(r["nodule_id"], r["seg"], r["dataset"], r["split"]) for r in rows] == [(make_nodule_id("P1", 0, 0), label, "lidc", "test")]
+        assert rows[0]["dice_3d"] > 0.9 and rows[0]["error"] is None
+
+
+def test_default_card_follows_the_naming_rule(tmp_path):
+    (tmp_path / "MODEL_CARD_v1.0.0.md").write_text("x", encoding="utf-8")
+    assert E.default_card(tmp_path, "moi", "1.0.0").name == "MODEL_CARD_v1.0.0.md"       # hai hồ sơ có trước quy ước
+    (tmp_path / "MODEL_CARD_moi_v1.0.0.md").write_text("x", encoding="utf-8")
+    assert E.default_card(tmp_path, "moi", "1.0.0").name == "MODEL_CARD_moi_v1.0.0.md"
+    for f, i, v in (("registry.yaml", *PROD_SEG.split("@")), ("registry_detect.yaml", *PROD_DET.split("@"))):
+        text = E.default_card(REPO / "app" / "models", i, v).read_text(encoding="utf-8")
+        assert i in text and v in text, f
+
+
+def test_reproduce_flags_any_mismatch():
+    rows = R.compare(iter([("a", "x", 90.87635054021609, 90.8763505402161), ("a", "y", 184, 183), ("a", "z", None, 1.0)]))
+    assert [r["match"] for r in rows] == [True, False, False]
 
 
 # ------------------------------------------------------------------ bộ kiểm PR
@@ -306,3 +410,40 @@ def test_det_cpm_and_recall_match_published_numbers():
         c = E.cpm_check("x", clin.detections(D1, ds, readers), clin.detections(PROD_DET, ds, readers), 200, 2024)
         assert (c["new"], c["old"]) == pytest.approx((100 * block["D1"]["cpm"], 100 * block["D3"]["cpm"]), abs=1e-6)
         assert clin.recall_at(PROD_DET, ds, 5, readers) == pytest.approx(100 * block["D3"]["recall@5"], abs=1e-6)
+
+
+@pytest.mark.skipif(not (REPO / "data" / "splits" / "detect_luna16.json").is_file(), reason="cần data/ và experiments/ thật")
+@real
+@pytest.mark.parametrize("kind, n", [("seg", 44), ("det", 33)])
+def test_production_pair_numbers_are_reproduced(tmp_path, kind, n):
+    """PLAN 14.1: số của cặp production khớp `bundle.yaml`, `eval/` trong bundle và `clinical_eval.json`."""
+    label, partner = (PROD_SEG, PROD_DET) if kind == "seg" else (PROD_DET, PROD_SEG)
+    assert R.reproduce(kind, label, partner, E.Clinical(CLIN), STORE, REPO / "experiments", REPO / "data", tmp_path) == 0
+    rep = json.loads(next(tmp_path.glob("*/*/reproduce.json")).read_text(encoding="utf-8"))
+    assert rep["n_checks"] == n and rep["n_mismatch"] == 0
+
+
+@pytest.mark.skipif(not (REPO / "data" / "splits" / "detect_luna16.json").is_file(), reason="cần data/ và experiments/ thật")
+@real
+def test_every_luna16_test_scan_is_counted():
+    pp = E.internal_det(REPO / "experiments" / "detect" / "luna16" / "scpm_full_aug3d_cos_s42" / "eval_det_luna16_test_best")
+    assert sum(p["n_scans"] for p in pp.values()) == 184 and sum(len(p["gt_scores"]) for p in pp.values()) == 238
+
+
+CHECKS = REPO / "reports" / "app" / "gate_checks"
+
+
+@pytest.mark.skipif(not CHECKS.is_dir(), reason="chưa có báo cáo kiểm chứng")
+@pytest.mark.parametrize("kind, bid, blocked", [("seg", "caafseg-lidc-a3_gauss_prior", ["G1", "G3"]),
+                                                ("det", "caafdet-luna16-scpm_official", ["G1", "G2", "G3", "G4"])])
+def test_real_data_reports_cover_all_six_gates(kind, bid, blocked):
+    """Kiểm chứng PLAN 14.1 trên dữ liệu thật: không cổng nào thiếu số liệu, và bộ kiểm PR vẫn chặn vì ứng viên kém hơn."""
+    folder = CHECKS / bid / "2.0.0"
+    rep = json.loads((folder / "promotion.json").read_text(encoding="utf-8"))
+    checks = [c for g in rep["gates"].values() for c in g["checks"]]
+    assert {g: [c["name"] for c in rep["gates"][g]["checks"]] for g in E.GATES} == E.REQUIRED[kind]
+    assert not any(c["missing"] for c in checks) and failed(rep) == blocked and rep["criteria"] == E.CRITERIA
+    assert (folder / "promotion_report.md").read_text(encoding="utf-8") == E.render(rep)
+    entry = {"id": bid, "version": "2.0.0", "sha256": rep["sha256"]}
+    errs = V.check_report(folder, kind, entry, {k: {PROD_SEG, PROD_DET, LIDC} for k in ("seg", "det")})
+    assert any("G3 KHÔNG ĐẠT" in e for e in errs) and not any("thiếu phép kiểm" in e or "không khớp" in e for e in errs)

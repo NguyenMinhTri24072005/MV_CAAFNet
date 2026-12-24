@@ -23,7 +23,7 @@ Chế độ chỉ sinh dữ liệu (CI chạy e2e trên docker compose, SPECS §
     uv run --project app/backend python app/frontend/tests/e2e/serve_backend.py --prepare-only app/deploy/.e2e
 
 ghi `<DIR>/models/` (bundle thử + `registry.yaml`, Detector thử + `registry_detect.yaml`, gắn vào container backend qua `MODEL_STORE_HOST` /
-`REGISTRY_FILE_HOST`) và 3 CT mẫu vào `<DIR>/` (đặt cho Playwright qua `E2E_CT_FIXTURE` / `E2E_CT_DICOM_ZIP` /
+`REGISTRY_DIR_HOST`) và 3 CT mẫu vào `<DIR>/` (đặt cho Playwright qua `E2E_CT_FIXTURE` / `E2E_CT_DICOM_ZIP` /
 `E2E_CT_MHD`), không chạy server.
 """
 from __future__ import annotations

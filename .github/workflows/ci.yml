@@ -134,7 +134,7 @@ jobs:
       GIT_REVISION: ${{ github.sha }}
       # bundle thử + registry do serve_backend.py --prepare-only sinh ra (tương đối theo app/deploy/)
       MODEL_STORE_HOST: ./.e2e/models
-      REGISTRY_FILE_HOST: ./.e2e/models/registry.yaml
+      REGISTRY_DIR_HOST: ./.e2e/models
       HTTP_BIND: 127.0.0.1
       HTTP_PORT: "8080"
       BASE_URL: http://127.0.0.1:8080

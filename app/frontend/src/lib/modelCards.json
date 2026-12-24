@@ -1,0 +1,15 @@
+[
+  "caafdet-lidc-scpm_baseline@1.0.0",
+  "caafdet-luna16-scpm_baseline@1.0.0",
+  "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+  "caafdet-luna16-scpm_full_sioupp@2.0.0",
+  "caafdet-luna16-scpm_official@2.0.0",
+  "caafdet-luna16-scpm_se_coord_refocal@2.0.0",
+  "caafseg-lidc-a3_gauss_prior@2.0.0",
+  "caafseg-lidc-baseline_resunetpp@1.0.0",
+  "caafseg-lidc-caaf_laplacian@1.0.0",
+  "caafseg-lidc-pcam_dice@1.0.0",
+  "caafseg-luna16-a3_gauss_prior@2.0.0",
+  "caafseg-luna16-baseline_resunetpp@1.0.0",
+  "caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0"
+]

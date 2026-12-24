@@ -32,7 +32,7 @@ function SegDetail({ seg, onJump }: { seg: SegState; onJump: (z: number) => void
           <AiVsEdited seg={sum} />
           {sum.seed_source === "auto_detect" && sum.detector_model && (
             <p className="seg-meta-line">
-              <span>{t("detect.model")}:</span> <code data-testid="seed-detector-model">{sum.detector_model}</code>
+              <span>{t("detect.model")}:</span> <ModelRef model={sum.detector_model} testId="seed-detector-model" />
             </p>
           )}
           <p className="seg-meta-line">
