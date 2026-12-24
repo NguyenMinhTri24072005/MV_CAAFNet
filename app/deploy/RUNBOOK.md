@@ -370,7 +370,7 @@ Tài khoản nằm trong volume `sessions`. Lệnh `down` giữ nguyên, lệnh 
 
    Trước khi so, có thể kiểm bộ số của cặp đang dùng: thêm `--reproduce` (bỏ `--candidate`) để tính lại và đối chiếu với `eval/` trong bundle và `clinical_eval.json`.
 6. **Không đạt thì dừng.** Không đổi tiêu chí sau khi đã xem kết quả.
-7. Đạt thì mở Pull Request: đổi bundle mới sang `production`, bundle cũ sang `archived`, kèm hai tệp trong `app/models/promotions/` hoặc `promotions_detect/`. Nêu lý do thay nếu mô hình chỉ *không kém hơn*. Không đưa bảng từng nốt của LNDb vào git.
+7. Đạt thì mở Pull Request: đổi bundle mới sang `production`, bundle cũ sang `archived`, kèm hai tệp trong `app/models/promotions/` hoặc `promotions_detect/`. Nêu lý do thay nếu mô hình chỉ *không kém hơn*. Không đưa bảng từng nốt của LNDb vào git. Đổi `production` thì cập nhật luôn `DET`, `SEG` và `REF` ở đầu `app/backend/tests/test_golden_production_v2.py` cho đúng cặp mới; test này cần bundle thật nên chỉ chạy ở máy, CI bỏ qua.
 
 ### Người duyệt (không phải người huấn luyện)
 

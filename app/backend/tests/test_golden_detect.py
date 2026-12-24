@@ -33,7 +33,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-import yaml
 
 from conftest import REPO_ROOT
 from golden_cases import luna16_raw_dir, model_store
@@ -317,11 +316,3 @@ def test_full_scan_top5_matches_pytorch(case_id, det_bundle):
         assert r["dscore"] <= SCORE_TOL and r["dist_mm"] <= CENTER_TOL_MM and r["zyx"] == r["ref_zyx"], rows
     world = np.array([[rc["world_x"], rc["world_y"], rc["world_z"]] for _, rc in ref.iterrows()])
     assert np.allclose([c.world_xyz for c in res.candidates], world, atol=CENTER_TOL_MM)
-
-
-def test_registry_detect_production_is_d3_v2():
-    """Phase 20.3: `production` = `D3@2.0.0`; `D0@1.0.0` ở `archived` nên khôi phục được ngay."""
-    reg = yaml.safe_load((REPO_ROOT / "app" / "models" / "registry_detect.yaml").read_text(encoding="utf-8"))
-    stage = {f"{e['id']}@{e['version']}": e["stage"] for e in reg["bundles"]}
-    assert [k for k, s in stage.items() if s == "production"] == ["caafdet-luna16-scpm_full_aug3d_cos@2.0.0"]
-    assert stage[GOLDEN_SPEC] == "archived"

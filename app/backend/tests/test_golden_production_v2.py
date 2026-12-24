@@ -19,15 +19,12 @@ def _stages(name: str) -> dict[str, str]:
     return {f"{e['id']}@{e['version']}": e["stage"] for e in reg["bundles"]}
 
 
-def test_registries_point_to_v2_and_keep_v1():
-    seg, det = _stages("registry.yaml"), _stages("registry_detect.yaml")
-    assert [k for k, s in seg.items() if s == "production"] == [SEG]
-    assert seg["caafseg-luna16-caaf_hausdorff-imp-karimi-aug-cos@1.0.0"] == "archived"
-    assert seg["caafseg-lidc-a3_gauss_prior@2.0.0"] == "candidate"
-    assert [k for k, s in det.items() if s == "production"] == [DET]
-    assert det["caafdet-luna16-scpm_baseline@1.0.0"] == "archived"
-    for k in ("se_coord_refocal", "full_sioupp", "official"):
-        assert det[f"caafdet-luna16-scpm_{k}@2.0.0"] == "candidate"
+@pytest.mark.parametrize("name", ["registry.yaml", "registry_detect.yaml"])
+def test_registry_has_one_production_and_a_rollback_target(name):
+    """Chỉ kiểm quy tắc chung, không ghi cứng mô hình nào ở trạng thái nào: nếu ghi cứng thì PR thăng hạng hợp lệ cũng bị chặn.
+    Bundle nào được lên `staging` / `production` do `validate_promotions` quyết định."""
+    stages = list(_stages(name).values())
+    assert stages.count("production") == 1 and "archived" in stages      # có sẵn bản cũ để khôi phục
 
 
 @pytest.fixture(scope="module")
