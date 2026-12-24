@@ -24,6 +24,7 @@ from caafseg_api.errors import error_body, install_handlers
 from caafseg_api.observability import Metrics, get_logger, request_id_var, setup_logging
 from caafseg_api.routers import admin, auth as auth_router, detect, health, meta, segmentations, studies
 from caafseg_api.services.auth import SYSTEM_USER, AuthService
+from caafseg_api.services.compute import ComputeService
 from caafseg_api.services.detector import DetectorService
 from caafseg_api.services.models import ModelService
 from caafseg_api.services.sessions import SessionStore
@@ -131,6 +132,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     store = SessionStore(settings.session_dir, settings.session_ttl_min * 60, settings.max_sessions)
     models = ModelService(settings.model_store, settings.registry_path, settings.model_override)
     detector = DetectorService(settings.model_store, settings.detect_registry_path)
+    remote_key = settings.remote_model_key.get_secret_value().strip() if settings.remote_model_key else None
+    compute = ComputeService(settings.remote_model_url, remote_key)
+    if compute.remote:
+        store.on_remove = compute.forget
 
     auth: AuthService | None = None
     if settings.auth_enabled:
@@ -168,6 +173,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             d = await asyncio.to_thread(detector.load_default)
             if d is not None:
                 metrics.detector_info.labels(d.id, d.version).set(1)
+        if compute.remote:
+            get_logger().info("mô hình chạy trên máy GPU, dự phòng tại chỗ", extra={"event": "remote_enabled"})
+            asyncio.get_running_loop().run_in_executor(None, compute.status)
 
         async def purge_loop():
             while True:
@@ -195,7 +203,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings, app.state.store, app.state.models, app.state.metrics = settings, store, models, metrics
-    app.state.detector, app.state.auth = detector, auth
+    app.state.detector, app.state.auth, app.state.compute = detector, auth, compute
     install_handlers(app)
     for r in (health.router, meta.router, studies.router, segmentations.router, detect.router, admin.router,
               auth_router.router):

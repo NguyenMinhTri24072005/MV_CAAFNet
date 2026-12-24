@@ -65,6 +65,8 @@ class InfoResponse(BaseModel):
                                                                 "phân đoạn bằng click")
     detector_model: str | None = Field(default=None, description="Detector đang phục vụ `id@version` (None nếu chưa "
                                                                  "nạp)")
+    compute: Literal["local", "remote", "remote_down"] = Field(
+        default="local", description="Nơi chạy mô hình: tại chỗ / máy GPU / máy GPU chưa sẵn sàng nên tạm chạy tại chỗ")
 
 
 class ModelEntry(BaseModel):
@@ -250,6 +252,7 @@ class DetectResponse(BaseModel):
     flags: list[str] = Field(description="`lung_crop_fallback`, `out_of_domain:*` — cảnh báo, không chặn")
     min_score: float = Field(description="Ngưỡng score đã áp dụng")
     n_windows: int = Field(description="Số cửa sổ 96³ đã chạy")
+    ran_on: Literal["local", "remote"] = Field(default="local", description="Nơi đã chạy lượt quét này: tại chỗ / máy GPU")
 
 
 class ReloadModelResponse(BaseModel):

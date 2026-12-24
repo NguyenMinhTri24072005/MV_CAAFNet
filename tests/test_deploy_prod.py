@@ -88,7 +88,7 @@ def test_old_registry_variable_is_gone_everywhere():
     """`REGISTRY_FILE_HOST` không còn tác dụng: chỉ được nhắc ở phần hướng dẫn nâng cấp."""
     assert "REGISTRY_DIR_HOST=../models" in (DEPLOY / ".env.example").read_text(encoding="utf-8")
     assert "REGISTRY_DIR_HOST: ./.e2e/models" in (WF / "ci.yml").read_text(encoding="utf-8")
-    for p in (DEPLOY / "compose.yaml", DEPLOY / "compose.prod.yaml", DEPLOY / "compose.colab.yaml", WF / "ci.yml", WF / "release.yml"):
+    for p in (DEPLOY / "compose.yaml", DEPLOY / "compose.prod.yaml", DEPLOY / "compose.colab.yaml", DEPLOY / "compose.gpu.yaml", WF / "ci.yml", WF / "release.yml"):
         assert "REGISTRY_FILE_HOST" not in p.read_text(encoding="utf-8"), p.name
 
 
@@ -179,3 +179,16 @@ def test_colab_override_replaces_backend_with_a_relay():
     cmd = " ".join(svc["backend"]["command"])
     assert "${COLAB_URL:?" in cmd and "--change-host-header" in cmd and "ngrok-skip-browser-warning: 1" in cmd
     assert "readyz" not in " ".join(svc["backend"]["healthcheck"]["test"])
+
+
+def test_gpu_override_only_adds_the_remote_model():
+    """Option 3: backend, tài khoản, volume và mô hình dự phòng trên laptop giữ nguyên; thiếu link hay khóa thì báo ngay."""
+    svc = yaml.safe_load((DEPLOY / "compose.gpu.yaml").read_text(encoding="utf-8"))["services"]
+    assert set(svc) == {"backend", "proxy"} and set(svc["backend"]) == set(svc["proxy"]) == {"environment"}
+    env = svc["backend"]["environment"]
+    assert set(env) == {"REMOTE_MODEL_URL", "REMOTE_MODEL_KEY"}
+    assert env["REMOTE_MODEL_URL"].startswith("${COLAB_URL:?") and env["REMOTE_MODEL_KEY"].startswith("${COLAB_KEY:?")
+    settings = (ROOT / "app" / "backend" / "caafseg_api" / "settings.py").read_text(encoding="utf-8")
+    assert all(f"{name.lower()}:" in settings for name in env)
+    example = (DEPLOY / ".env.example").read_text(encoding="utf-8")
+    assert "\nCOLAB_KEY=\n" in example and "\nCOLAB_URL=\n" in example

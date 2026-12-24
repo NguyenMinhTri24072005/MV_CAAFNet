@@ -1,0 +1,13 @@
+# Option 3 (SPECS §21.6): laptop quản lý mọi thứ (tài khoản, ca, mặt nạ, nhật ký), chỉ mượn GPU của Colab để chạy hai mô hình.
+# Colab chạy notebook 22. Colab tắt, mất mạng hoặc sai khóa thì backend tự chạy bằng mô hình trên laptop, không phải đổi lệnh.
+#   Ghi một lần vào app/deploy/.env: COLAB_URL=https://<tên miền> và COLAB_KEY=<khóa dùng chung> (RUNBOOK mục 3b)
+#   docker compose -f app/deploy/compose.yaml -f app/deploy/compose.gpu.yaml up -d --wait
+services:
+  backend:
+    environment:
+      REMOTE_MODEL_URL: ${COLAB_URL:?ghi COLAB_URL vào app/deploy/.env}
+      REMOTE_MODEL_KEY: ${COLAB_KEY:?ghi COLAB_KEY vào app/deploy/.env}
+  proxy:
+    environment:
+      # đủ cho trường hợp xấu nhất: đợi gửi ảnh qua mạng chậm rồi mới quay về quét trên laptop
+      DETECT_TIMEOUT: ${DETECT_TIMEOUT:-900s}

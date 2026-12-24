@@ -9,6 +9,7 @@
 | **Một mình trên laptop** | `.\app\start.bat` | Chỉ laptop này | Không | Phát triển, thuyết trình trên chính laptop |
 | **Option 1: laptop làm máy chủ** | `.\app\start_lan.bat` | Máy khác cùng Wi-Fi / LAN | Có | Dùng chung trong phòng, không cần Internet |
 | **Option 2: mô hình trên Colab GPU** | `.\app\start_lan.bat https://<link>` | Như Option 1 | Có | Buổi demo ngắn cần quét nhanh |
+| **Option 3: laptop quản lý, mượn GPU Colab** | mục 3b (Docker) | Như Option 1 | Có | Quét nhanh mà tài khoản và ca vẫn nằm trên laptop |
 | **Docker** | mục 5 | Tùy `HTTP_BIND` | Tùy `AUTH_ENABLED` | Laptop (5.1) hoặc máy chủ cố định trong mạng nội bộ (5.2) |
 
 Người dùng không phải cài gì, chỉ cần trình duyệt. Laptop chạy ba cách đầu cần `uv`, Node.js, `pnpm` và thư mục `models/` ở gốc dự án.
@@ -52,6 +53,36 @@ Kiểm nhanh trước buổi demo (đặt mật khẩu vào biến môi trườn
 uv run python tools/check_server_case.py --base-url http://localhost:3000 --ct <ca.zip> --username <tài khoản bác sĩ> --mode option2 --max-detect-s 10
 ```
 
+## 3b. Option 3: laptop quản lý mọi thứ, chỉ mượn GPU Colab
+
+Tài khoản, phân quyền, ca đang mở, mặt nạ và nhật ký nằm trong Docker trên laptop. Colab chỉ nhận ảnh CT, chạy hai mô hình rồi trả kết quả. **Colab tắt giữa chừng thì laptop tự quét bằng mô hình của nó**: không mất ca, không phải đổi lệnh, chỉ chậm hơn.
+
+**Chuẩn bị một lần:**
+
+1. Chạy khối lệnh sau trên laptop. Lệnh tạo khóa ngẫu nhiên, ghi vào `app/deploy/.env` và chép vào bộ nhớ tạm, không hiện khóa ra màn hình.
+
+   ```powershell
+   $k = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'); Add-Content app/deploy/.env "`nCOLAB_KEY=$k"; Set-Clipboard $k
+   ```
+
+2. Trên Colab, mở Secrets (biểu tượng chìa khóa), thêm secret tên `COLAB_KEY`, dán khóa vừa chép, bật quyền truy cập cho notebook. `GH_TOKEN`, `NGROK_AUTHTOKEN`, `NGROK_DOMAIN` dùng lại của mục 3.
+3. `app/deploy/.env` có `COLAB_URL=https://<tên miền ngrok>` (dùng chung với mục 3).
+4. Docker của laptop cần có tài khoản **bác sĩ** (mục 4.4), vì đăng nhập dùng kho của laptop chứ không phải kho trên Colab.
+
+**Mỗi buổi:**
+
+1. Tắt notebook 21 nếu đang chạy, vì hai notebook dùng chung tên miền ngrok. Mở `notebooks/22_colab_gpu_worker.ipynb`, chọn GPU `T4`, chạy lần lượt các cell.
+2. Bật trên laptop:
+
+   ```powershell
+   docker compose -f app/deploy/compose.yaml -f app/deploy/compose.gpu.yaml up -d --wait
+   ```
+
+3. Khung "Gợi ý nốt tự động" hiện *Mô hình chạy trên GPU Colab*. Nếu hiện *GPU Colab chưa sẵn sàng* thì vẫn dùng được, nhưng quét bằng laptop.
+4. Xong thì bấm Stop ở cell giữ dịch vụ và chạy cell cuối để trả GPU.
+
+Bật laptop hay Colab trước đều được. Mở ca là ảnh CT được gửi sang Colab ngay (khoảng 90 MB cho 300 lát), nên đợi một lát rồi hãy bấm quét thì sẽ nhanh hơn. Vì sao backend không dùng được Colab: xem dòng `remote_down` hoặc `remote_fallback` trong log của backend (`reason`: `401 bad_worker_key` = hai khóa khác nhau, `đường hầm trả HTTP 404` = Colab chưa bật, `409 model_mismatch` = laptop và Colab dùng hai bản mô hình khác nhau).
+
 ## 4. Tài khoản và nhật ký
 
 ### 4.1. Đang dùng kho tài khoản nào
@@ -61,7 +92,7 @@ Mỗi nơi chạy backend có một kho tài khoản và nhật ký **riêng**. 
 | Cách chạy | Kho tài khoản | Lệnh quản lý |
 |---|---|---|
 | `start_lan.bat` không kèm link | `data/auth/auth.db` ở gốc dự án | Mục 4.3 |
-| Docker, mô hình trên laptop | Volume Docker, đường dẫn `/sessions/_auth` | Mục 4.4 |
+| Docker, mô hình trên laptop hoặc Option 3 (mục 3b) | Volume Docker, đường dẫn `/sessions/_auth` | Mục 4.4 |
 | Nối tới Colab, dù giao diện chạy bằng `start_lan.bat <link>` hay Docker | `/content/auth/auth.db` trên Colab, chép ra Drive ở `private/auth/auth.db` | Mục 4.5 |
 
 **Khi đang nối với Colab, lệnh ở terminal hoặc Docker trên laptop không đổi được tài khoản Colab.** Lệnh vẫn báo thành công nhưng chỉ sửa kho của laptop.
@@ -254,9 +285,15 @@ docker compose -f app/deploy/compose.yaml up -d --wait
 docker compose -f app/deploy/compose.yaml -f app/deploy/compose.colab.yaml up -d --wait
 ```
 
-Mở `http://localhost:8080`; máy khác cùng mạng mở `http://<IP laptop>:8080`. Muốn đổi giữa hai chế độ thì chạy thẳng lệnh bật của chế độ kia, không cần tắt trước. Đổi từ laptop sang Colab làm mất ca đang mở trên laptop.
+**Bật, laptop quản lý và mượn GPU Colab** (notebook 22 đang chạy, xem mục 3b):
 
-**Tắt**, dùng chung cho cả hai chế độ:
+```powershell
+docker compose -f app/deploy/compose.yaml -f app/deploy/compose.gpu.yaml up -d --wait
+```
+
+Mở `http://localhost:8080`; máy khác cùng mạng mở `http://<IP laptop>:8080`. Muốn đổi giữa các chế độ thì chạy thẳng lệnh bật của chế độ kia, không cần tắt trước. Đổi từ laptop sang Colab làm mất ca đang mở trên laptop.
+
+**Tắt**, dùng chung cho mọi chế độ:
 
 ```powershell
 docker compose -f app/deploy/compose.yaml down

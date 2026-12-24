@@ -594,6 +594,13 @@ export interface components {
              * @description Số cửa sổ 96³ đã chạy
              */
             n_windows: number;
+            /**
+             * Ran On
+             * @description Nơi đã chạy lượt quét này: tại chỗ / máy GPU
+             * @default local
+             * @enum {string}
+             */
+            ran_on: "local" | "remote";
         };
         /** DetectorEntry */
         DetectorEntry: {
@@ -649,6 +656,13 @@ export interface components {
             app_version: string;
             /** Caafseg Version */
             caafseg_version: string;
+            /**
+             * Compute
+             * @description Nơi chạy mô hình: tại chỗ / máy GPU / máy GPU chưa sẵn sàng nên tạm chạy tại chỗ
+             * @default local
+             * @enum {string}
+             */
+            compute: "local" | "remote" | "remote_down";
             /**
              * Detector Available
              * @description Đã nạp Detector 3D production (Z9); False = chỉ phân đoạn bằng click

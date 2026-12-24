@@ -13,11 +13,11 @@ from starlette.background import BackgroundTask
 from caafseg.edit import DETECTOR_MODEL_RE, apply_patch, check_note, new_ai_record, new_manual_record
 from caafseg.export import DISCLAIMER, export_mask_nifti, overlay_rgb
 from caafseg.package import PackageLimits, read_external_mask
-from caafseg.segment import SegmentError, SegmentOptions, segment
+from caafseg.segment import SegmentError, SegmentOptions
 from caafseg_api import API_PREFIX
 from caafseg_api.errors import ApiError, map_errors
 from caafseg_api.observability import get_logger
-from caafseg_api.routers.common import (detector_of, get_study, metrics_of, models_of, seg_detail, seg_summary,
+from caafseg_api.routers.common import (compute_of, detector_of, get_study, metrics_of, models_of, seg_detail, seg_summary,
                                         session_headers, settings_of, study_info, store_of)
 from caafseg_api.schemas import (ErrorResponse, ManualRequest, PatchRequest, SegmentationDetail, SegmentationList,
                                  SegmentRequest)
@@ -47,7 +47,8 @@ def create_ai(request: Request, response: Response, study_id: str, body: Segment
     radius = study.detected_radius((c.z, c.y, c.x), body.detector_model) if body.seed_source == "auto_detect" else None
     get_logger().info("bắt đầu phân đoạn", extra={"event": "segment_started", "study": study.id[:8], "model": bundle.label})
     try:
-        res = segment(study.volume(), (c.z, c.y, c.x), bundle, SegmentOptions(z_range=body.z_range, radius_mm=radius))
+        res, ran_on = compute_of(request).segment(study, (c.z, c.y, c.x), bundle,
+                                                  SegmentOptions(z_range=body.z_range, radius_mm=radius))
     except SegmentError as exc:
         m.segmentations.labels(bundle.id, bundle.version, "no_nodule").inc()
         raise ApiError(422, "no_nodule", str(exc)) from exc
@@ -58,7 +59,7 @@ def create_ai(request: Request, response: Response, study_id: str, body: Segment
         study.save_seg(rec, res.mask)
     get_logger().info("segment", extra={"event": "segment", "model": bundle.label, "study": study.id[:8],
                                         "sid": rec.sid, "seed_source": rec.seed_source,
-                                        "has_radius": radius is not None,
+                                        "has_radius": radius is not None, "ran_on": ran_on,
                                         "timings": {"segment_s": round(res.seconds, 3), "n_patches": res.n_patches}})
     return seg_detail(rec, res.mask, seconds=round(res.seconds, 3), n_patches=res.n_patches)
 

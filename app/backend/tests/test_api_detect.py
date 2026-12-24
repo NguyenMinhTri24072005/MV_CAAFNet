@@ -99,7 +99,8 @@ def test_detect_returns_candidates_and_extends_ttl(det_client, phantom_ct):
     r = det_client.post(f"{API}/studies/{st}/detect")          # body tùy chọn
     assert r.status_code == 200, r.text
     body = r.json()
-    assert set(body) == {"detector_model", "elapsed_s", "candidates", "flags", "min_score", "n_windows"}
+    assert set(body) == {"detector_model", "elapsed_s", "candidates", "flags", "min_score", "n_windows", "ran_on"}
+    assert body["ran_on"] == "local"
     assert body["detector_model"] == DET_LABEL and body["min_score"] == 0.5 and body["n_windows"] == 4
     assert body["flags"] == [] and body["elapsed_s"] >= 0
     (c,) = body["candidates"]

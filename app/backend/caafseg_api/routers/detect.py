@@ -14,11 +14,10 @@ from typing import Annotated, Any, Callable
 
 from fastapi import APIRouter, Body, Request, Response
 
-from caafseg.detect import detect
 from caafseg_api import API_PREFIX
 from caafseg_api.errors import ApiError
 from caafseg_api.observability import get_logger
-from caafseg_api.routers.common import detector_of, get_study, metrics_of
+from caafseg_api.routers.common import compute_of, detector_of, get_study, metrics_of
 from caafseg_api.schemas import DetectCandidateOut, DetectRequest, DetectResponse, ErrorResponse
 
 router = APIRouter(prefix=API_PREFIX, tags=["detect"])
@@ -52,8 +51,7 @@ def run_detect(request: Request, response: Response, study_id: str,
     with svc.running():
         get_logger().info("bắt đầu quét", extra={"event": "detect_started", **who})
         try:
-            res = detect(study.volume(), bundle, min_score=body.min_score, max_candidates=body.max_candidates,
-                         on_progress=progress_logger(who))
+            res, ran_on = compute_of(request).detect(study, bundle, body.min_score, body.max_candidates, progress_logger(who))
         except ValueError as exc:
             m.detections.labels(bundle.id, bundle.version, "error").inc()
             raise ApiError(400, "invalid_request", str(exc)) from exc
@@ -63,9 +61,9 @@ def run_detect(request: Request, response: Response, study_id: str,
     m.detect_seconds.labels(bundle.id, bundle.version).observe(res.elapsed_s)
     m.detections.labels(bundle.id, bundle.version, "ok" if res.candidates else "empty").inc()
     get_logger().info("detect", extra={"event": "detect", "model": res.model, "study": study.id[:8],
-                                       "n_candidates": len(res.candidates), "flags": list(res.flags),
+                                       "n_candidates": len(res.candidates), "flags": list(res.flags), "ran_on": ran_on,
                                        "timings": {"detect_s": res.elapsed_s, "n_windows": res.n_windows,
                                                    **res.timings}})
     return DetectResponse(detector_model=res.model, elapsed_s=res.elapsed_s,
                           candidates=[DetectCandidateOut(**c.to_dict()) for c in res.candidates],
-                          flags=res.flags, min_score=res.min_score, n_windows=res.n_windows)
+                          flags=res.flags, min_score=res.min_score, n_windows=res.n_windows, ran_on=ran_on)

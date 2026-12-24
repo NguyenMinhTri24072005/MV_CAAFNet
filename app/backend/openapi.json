@@ -341,6 +341,16 @@
             "description": "Số cửa sổ 96³ đã chạy",
             "title": "N Windows",
             "type": "integer"
+          },
+          "ran_on": {
+            "default": "local",
+            "description": "Nơi đã chạy lượt quét này: tại chỗ / máy GPU",
+            "enum": [
+              "local",
+              "remote"
+            ],
+            "title": "Ran On",
+            "type": "string"
           }
         },
         "required": [
@@ -489,6 +499,17 @@
           },
           "caafseg_version": {
             "title": "Caafseg Version",
+            "type": "string"
+          },
+          "compute": {
+            "default": "local",
+            "description": "Nơi chạy mô hình: tại chỗ / máy GPU / máy GPU chưa sẵn sàng nên tạm chạy tại chỗ",
+            "enum": [
+              "local",
+              "remote",
+              "remote_down"
+            ],
+            "title": "Compute",
             "type": "string"
           },
           "detector_available": {

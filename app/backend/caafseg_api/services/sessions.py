@@ -220,6 +220,7 @@ class SessionStore:
         self._studies: dict[str, Study] = {}
         self._lock = threading.Lock()
         self.on_expire: Callable[[Study], None] | None = None      # nhật ký truy cập ghi lượt tự xóa (§21.4)
+        self.on_remove: Callable[[str], None] | None = None        # mọi lượt xóa ca: bỏ bản trên máy GPU (§21.6)
         self._graveyard: list[Path] = []     # thư mục chưa xóa được (tệp còn mở) — thử lại ở vòng dọn sau
 
     # ---- vòng đời -----------------------------------------------------------
@@ -253,6 +254,8 @@ class SessionStore:
             with s.lock:
                 if not _remove_tree(s):
                     self._graveyard.append(s.dir)
+            if self.on_remove is not None:
+                self.on_remove(s.id)
             if self.on_expire is not None:
                 self.on_expire(s)
         for d in list(self._graveyard):
@@ -320,4 +323,6 @@ class SessionStore:
         with study.lock:
             if not _remove_tree(study):
                 self._graveyard.append(study.dir)
+        if self.on_remove is not None:
+            self.on_remove(study_id)
         return True

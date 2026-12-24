@@ -1,6 +1,6 @@
 """Cấu hình qua biến môi trường (pydantic-settings, SPECS §13.1): `MODEL_STORE`, `REGISTRY_PATH`, `MODEL_OVERRIDE`,
 `MAX_UPLOAD_MB`, `SESSION_TTL_MIN`, `CORS_ORIGINS`, `ADMIN_TOKEN`, `LOG_LEVEL`, cộng `SESSION_DIR`, `MAX_SESSIONS`,
-`MAX_SLICES`, `MAX_INPLANE`, `MAX_EXTRACT_MB`, `AUTH_*` / `AUDIT_RETENTION_DAYS` / `COOKIE_SECURE` (§21.4), `DETECT_REGISTRY_PATH` (Phase 16, `Z9`). `ORT_NUM_THREADS` / `MAX_BATCH` do
+`MAX_SLICES`, `MAX_INPLANE`, `MAX_EXTRACT_MB`, `AUTH_*` / `AUDIT_RETENTION_DAYS` / `COOKIE_SECURE` (§21.4), `DETECT_REGISTRY_PATH` (Phase 16, `Z9`), `REMOTE_MODEL_URL` / `REMOTE_MODEL_KEY` (§21.6). `ORT_NUM_THREADS` / `MAX_BATCH` do
 `caafseg.runtime` đọc trực tiếp; `DET_MAX_BATCH` do `caafseg.detect` đọc."""
 from __future__ import annotations
 
@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     detect_registry_path: Path | None = Field(
         default=None, description="registry_detect.yaml của Detector 3D (mặc định: MODEL_STORE hoặc app/models; Z9)")
     load_detector_on_startup: bool = True
+
+    # Mượn GPU của dịch vụ mô hình trên Colab (SPECS §21.6); trống = chạy mô hình ngay tại đây
+    remote_model_url: str | None = Field(default=None, description="Link của dịch vụ mô hình (notebook 22)")
+    remote_model_key: SecretStr | None = Field(default=None, description="Khóa dùng chung với dịch vụ mô hình")
 
     max_upload_mb: float = Field(default=1024, gt=0)
     max_extract_mb: float = Field(default=3072, gt=0, description="Tổng dung lượng giải nén tối đa của zip tải lên")
@@ -48,7 +52,7 @@ class Settings(BaseSettings):
     cookie_secure: bool = Field(default=False, description="Chỉ bật khi người dùng mở ứng dụng bằng HTTPS")
     log_level: str = "INFO"
 
-    @field_validator("registry_path", "detect_registry_path", mode="before")
+    @field_validator("registry_path", "detect_registry_path", "remote_model_url", mode="before")
     @classmethod
     def _empty_path_is_none(cls, v):
         # compose truyền `${VAR:-}` = chuỗi rỗng khi không đặt → coi như không đặt (dùng đường dẫn mặc định)

@@ -42,6 +42,7 @@ const RESPONSE: DetectResponse = {
   flags: ["lung_crop_fallback"],
   min_score: 0.37,
   n_windows: 1,
+  ran_on: "local",
 };
 
 describe("lọc theo độ tin cậy min_score", () => {
@@ -124,6 +125,27 @@ describe("graceful degradation: nút Quét theo detector_available (Z9)", () => 
     const checking = renderPanel(null);
     expect(runButton(checking)).toContain("disabled");
     expect(checking).toContain(vi["detect.checking"]);
+  });
+
+  it("báo mô hình chạy ở đâu khi mượn GPU Colab; không mượn hoặc backend cũ thì không hiện gì (SPECS §21.6)", async () => {
+    const detect = new DetectController();
+    await detect.run(async () => ({ ...RESPONSE, ran_on: "remote" as const }));
+    const info = { detector_available: true, detector_model: "caafdet-test-centroid@0.0.1" };
+    const on = renderPanel({ ...info, compute: "remote" }, { detect });
+    expect(on).toContain('data-compute="remote"');
+    expect(on).toContain(vi["detect.gpuOn"]);
+    expect(on).toContain(` · ${vi["detect.ranOnGpu"]}`);
+
+    await detect.run(async () => RESPONSE);
+    const down = renderPanel({ ...info, compute: "remote_down" }, { detect });
+    expect(down).toContain(vi["detect.gpuOff"]);
+    expect(down).toContain(` · ${vi["detect.ranOnServer"]}`);
+
+    for (const compute of ["local", undefined] as const) {
+      const html = renderPanel({ ...info, compute }, { detect });
+      expect(html).not.toContain('data-testid="compute-status"');
+      expect(html).not.toContain(` · ${vi["detect.ranOnServer"]}`);
+    }
   });
 
   it("có kết quả: danh sách #1..#K (lát z, đường kính mm, %), lưu ý cố định bên dưới danh sách", async () => {

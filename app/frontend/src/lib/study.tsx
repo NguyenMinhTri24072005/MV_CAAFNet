@@ -370,6 +370,7 @@ export function StudyProvider({ studyId, children }: { studyId: string; children
 
   const runDetect = useCallback(async (): Promise<DetectResponse | null> => {
     const res = await detect.run((signal) => api.detect(studyId, { max_candidates: DETECT_MAX_CANDIDATES }, signal));
+    if (res) setServer((s) => (!s?.compute || s.compute === "local" ? s : { ...s, compute: res.ran_on === "remote" ? "remote" : "remote_down" }));
     const st = detect.state;
     if (st.status === "error" && st.error instanceof ApiError && st.error.status === 404 && st.error.code === "study_not_found") setExpired(true);
     return res;

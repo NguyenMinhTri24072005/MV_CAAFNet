@@ -286,7 +286,7 @@ def phantom(tmp_path):
 @pytest.fixture
 def seen_opts(monkeypatch):
     """Ghi lại `SegmentOptions` mà router truyền cho `segment`."""
-    import caafseg_api.routers.segmentations as R
+    import caafseg_api.services.compute as R
 
     seen, real = [], R.segment
 

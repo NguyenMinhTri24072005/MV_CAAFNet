@@ -52,6 +52,8 @@ export function DetectPanel({ onFocus, segModel }: Props) {
   const visible = detect.visible();
   const selected = detect.selected();
   const range = sliderRange(result);
+  // có máy GPU để mượn (SPECS §21.6): "remote" = đang dùng được, "remote_down" = tạm chạy tại chỗ
+  const gpu = server?.compute && server.compute !== "local" ? server.compute : null;
   const pct = scorePercent(st.minScore);
 
   const errText = st.status === "error" ? (() => {
@@ -106,13 +108,19 @@ export function DetectPanel({ onFocus, segModel }: Props) {
         </p>
       )}
 
+      {gpu && (
+        <p className="muted small" role="status" data-testid="compute-status" data-compute={gpu}>
+          {t(gpu === "remote" ? "detect.gpuOn" : "detect.gpuOff")}
+        </p>
+      )}
+
       {running && (
         <div className="detect-status" role="status" aria-live="polite" data-testid="detect-running">
           <span>{t("detect.running")}</span>
           <span className="mono detect-elapsed" data-testid="detect-elapsed">
             {formatElapsed(now - (st.startedAt ?? now))}
           </span>
-          <span className="muted small detect-status-hint">{t("detect.runningHint")}</span>
+          <span className="muted small detect-status-hint">{t(gpu === "remote" ? "detect.runningHintGpu" : "detect.runningHint")}</span>
         </div>
       )}
       {st.status === "cancelled" && (
@@ -128,6 +136,7 @@ export function DetectPanel({ onFocus, segModel }: Props) {
         <>
           <p className="muted small mono" data-testid="detect-summary">
             {t("detect.summary", { n: visible.length, total: result.candidates.length, s: result.elapsed_s.toFixed(1), w: result.n_windows })}
+            {gpu && ` · ${t(result.ran_on === "remote" ? "detect.ranOnGpu" : "detect.ranOnServer")}`}
           </p>
           {result.flags.length > 0 && (
             <ul className="detect-flags" data-testid="detect-flags">

@@ -33,7 +33,8 @@ NOTEBOOKS = ["00_colab_data_survey.ipynb", "01_colab_preprocess.ipynb", "02_cola
              "10_colab_train.ipynb",
              "11_colab_evaluate.ipynb", "12_colab_stats_figures.ipynb", "13_colab_export_bundle.ipynb",
              "14_colab_train_detect.ipynb", "15_colab_e2e_eval.ipynb",
-             "16_colab_train_rgsn.ipynb", "20_user_inference.ipynb", "21_colab_demo_server.ipynb"]
+             "16_colab_train_rgsn.ipynb", "20_user_inference.ipynb", "21_colab_demo_server.ipynb",
+             "22_colab_gpu_worker.ipynb"]
 SCRIPTS = {
     "src.data.build_index": "src/data/build_index.py",
     "src.data.preprocess_lidc": "src/data/preprocess_lidc.py",
@@ -145,6 +146,7 @@ EXPOSURE = {
         "--jitter-px": "JITTER_PX", "--repeats": "REPEATS", "--seed": "SEED", "--n-boot": "N_BOOT", "--out-dir": "OUT_DIR"}},
     # Phase 21.2 — máy chủ demo: chạy uvicorn trực tiếp, không gọi script CLI nào
     "21_colab_demo_server.ipynb": {},
+    "22_colab_gpu_worker.ipynb": {},                             # Option 3: chỉ chạy hai mô hình cho laptop
 }
 SPEC = (ROOT / "docs" / "PLANNING" / "SPECS.md").read_text(encoding="utf-8")
 HELPERS = {"src.train": ("train_args(",)}  # hàm trong notebook dựng danh sách tham số cho `python -m src.train`
@@ -237,7 +239,7 @@ def test_no_legacy_strings(name):
 def test_every_notebook_flag_exists_in_parser(name):
     for code in code_cells(load_nb(name))[1:]:
         used = flags_in("\n".join(ln for ln in code.splitlines() if "git" not in ln))  # bỏ cờ của lệnh git (setup)
-        if "--factory" in used:                                  # notebook 21: cờ của uvicorn / cloudflared, không phải của src
+        if "--factory" in used:                                  # notebook 21, 22: cờ của uvicorn / cloudflared, không phải của src
             continue
         if not used:
             continue
@@ -419,6 +421,26 @@ def test_notebook_21_demo_server_contract():
     api = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "app" / "backend" / "caafseg_api").rglob("*.py"))
     watch = next(c for c in codes if "def describe" in c)
     for event in re.findall(r'^        "(\w+)": lambda', watch, re.M) + re.findall(r'kind == "(\w+)"', watch):
+        assert f'"event": "{event}"' in api, event
+
+
+def test_notebook_22_gpu_worker_contract():
+    """Option 3 (§21.6): Colab không giữ tài khoản hay ca; khóa chỉ từ Colab Secrets, không bị in; đường hầm mở sau khi đã kiểm 401."""
+    codes = code_cells(load_nb("22_colab_gpu_worker.ipynb"))
+    code = "\n".join(codes[1:])
+    for name in ("COLAB_KEY", "NGROK_AUTHTOKEN"):
+        assert f'secret("{name}")' in code
+        assert not re.search(rf"^{name}\s*=", codes[0], re.M)
+    assert not re.search(r"print\([^)]*(\bkey\b|token|secret\(|ENV)", code)
+    for absent in ("AUTH_ENABLED", "auth.db", "ADMIN_PASSWORD", "create_app\"", "torch"):
+        assert absent not in re.sub(r"#.*", "", code), absent
+    start = next(c for c in codes if "--factory" in c)
+    assert "caafseg_api.worker:create_worker_app" in start and '"--host", "127.0.0.1"' in start and "compose.gpu.yaml" in start
+    assert start.index('status("/worker/v1/info") == 401') < min(start.index("ngrok.connect"), start.index('"tunnel", "--no-autoupdate"'))
+    assert '["cuda", "cuda"]' in code and "bundle_digest(dst)" in code
+    api = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "app" / "backend" / "caafseg_api").rglob("*.py"))
+    watch = next(c for c in codes if "def describe" in c)
+    for event in re.findall(r'^        "(\w+)": lambda', watch, re.M):
         assert f'"event": "{event}"' in api, event
 
 

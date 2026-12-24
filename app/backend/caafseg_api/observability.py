@@ -19,7 +19,7 @@ LOGGER_NAME = "caafseg_api"
 request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 # Chỉ các khóa này (truyền qua `extra=`) được ghi ra log JSON — chặn rò rỉ ngẫu nhiên.
 ALLOWED_FIELDS = ("method", "route", "status", "duration_ms", "code", "model", "timings", "study", "sid",
-                  "n_segments", "kind", "exc_type", "event", "seed_source", "n_candidates", "flags", "has_radius", "done", "total")
+                  "n_segments", "kind", "exc_type", "event", "seed_source", "n_candidates", "flags", "has_radius", "done", "total", "ran_on", "task", "reason")
 
 
 class JsonFormatter(logging.Formatter):

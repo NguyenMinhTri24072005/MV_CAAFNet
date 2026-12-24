@@ -8,7 +8,7 @@ from caafseg.export import DISCLAIMER
 from caafseg.measure import MEASURE_VERSION
 from caafseg.package import PACKAGE_SCHEMA_VERSION
 from caafseg_api import API_PREFIX, __version__
-from caafseg_api.routers.common import detector_of, models_of, settings_of
+from caafseg_api.routers.common import compute_of, detector_of, models_of, settings_of
 from caafseg_api.schemas import DetectorEntry, InfoResponse, Limits, ModelEntry, ModelsResponse
 
 router = APIRouter(prefix=API_PREFIX, tags=["meta"])
@@ -30,7 +30,7 @@ def info(request: Request) -> InfoResponse:
     s, models, det = settings_of(request), models_of(request), detector_of(request)
     b = models.default
     return InfoResponse(
-        detector_available=det.available, detector_model=det.label,
+        detector_available=det.available, detector_model=det.label, compute=compute_of(request).status(),
         app_version=__version__, caafseg_version=caafseg.__version__, model=b.label if b else None,
         model_ready=b is not None, model_card=_model_card(b), disclaimer=DISCLAIMER,
         measure_version=MEASURE_VERSION, package_schema_version=PACKAGE_SCHEMA_VERSION,

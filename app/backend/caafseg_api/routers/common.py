@@ -13,6 +13,7 @@ from caafseg.segment import domain_flags
 from caafseg_api.errors import ApiError, map_errors
 from caafseg_api.observability import Metrics, get_logger
 from caafseg_api.schemas import SegmentationDetail, SegmentationSummary, StudyCreated, StudyInfo
+from caafseg_api.services.compute import ComputeService
 from caafseg_api.services.detector import DetectorService
 from caafseg_api.services.models import ModelService
 from caafseg_api.services.sessions import SessionStore, Study, iso
@@ -40,6 +41,10 @@ def metrics_of(request: Request) -> Metrics:
 
 def detector_of(request: Request) -> DetectorService:
     return request.app.state.detector
+
+
+def compute_of(request: Request) -> ComputeService:
+    return request.app.state.compute
 
 
 def current_user_id(request: Request) -> int | None:
@@ -130,6 +135,7 @@ def create_from_upload(request: Request, files: list[UploadFile], force_package:
                                   "n_segments": len(segs)})
         metrics_of(request).sessions.set(store.count())
         request.state.audit_study = study.id
+        compute_of(request).prepare(study)
         return StudyCreated(**study_info(study, store), segmentations=segs, warnings=warnings)
     finally:
         shutil.rmtree(work, ignore_errors=True)
