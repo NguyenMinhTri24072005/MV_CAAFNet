@@ -45,6 +45,11 @@ dev = [
 requires = ["uv_build>=0.8,<0.14"]
 build-backend = "uv_build"
 
+# Mặc định uv chỉ dựng lại gói khi pyproject.toml đổi. Bộ nhớ đệm của uv được giữ giữa các lần `docker compose build`, nên
+# thiếu khai báo này thì sửa mã rồi build lại vẫn ra image chứa mã cũ, không báo lỗi gì.
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "caafseg/**/*.py" }, { file = "caafseg_api/**/*.py" }]
+
 [tool.uv.build-backend]
 module-name = ["caafseg", "caafseg_api"]
 module-root = ""
