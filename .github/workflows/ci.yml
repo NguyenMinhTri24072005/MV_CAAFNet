@@ -50,11 +50,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # đủ lịch sử + tag để test đóng băng so với v3.3-phase8-freeze
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
@@ -74,8 +74,8 @@ jobs:
       run:
         working-directory: app/backend
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
@@ -99,12 +99,12 @@ jobs:
       run:
         working-directory: app/frontend
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # phiên bản pnpm lấy từ trường packageManager của package.json
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: app/frontend/package.json
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -143,16 +143,16 @@ jobs:
       GHCR_OWNER: ci-local
       TRIVY_IMAGE: aquasec/trivy:0.69.3
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
           cache-dependency-glob: app/backend/uv.lock
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: app/frontend/package.json
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -367,7 +367,7 @@ jobs:
           mkdir -p app/frontend/playwright-report
           $DCP ps -a > app/frontend/playwright-report/compose-prod-ps.txt 2>&1 || true
           $DCP logs --no-color --timestamps > app/frontend/playwright-report/compose-prod.log 2>&1 || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: playwright-report-compose
@@ -377,7 +377,7 @@ jobs:
             app/frontend/test-results-prod/
           retention-days: 14
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: trivy-sbom
