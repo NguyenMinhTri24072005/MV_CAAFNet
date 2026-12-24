@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "kind": "seg",
+  "created": "2026-12-24, HỒ SƠ GIẢ ĐỂ DIỄN TẬP, SỐ TỰ ĐẶT, KHÔNG PHẢI KẾT QUẢ ĐO",
+  "candidate": "caafseg-luna16-baseline_resunetpp@1.0.0",
+  "sha256": "ee1604818591102dc090d8e27c847e45bd30ace5fa179f314ae531a41aff16e2",
+  "baseline": "caafseg-luna16-a3_gauss_prior@2.0.0",
+  "partner": "caafdet-luna16-scpm_full_aug3d_cos@2.0.0",
+  "criteria": {
+    "spec": "SPECS §14.2",
+    "margin_pt": -1.0,
+    "segment_p95_max_s": 15.0,
+    "peak_rss_max_mb": 2252.8,
+    "detect_max_s": 324.0,
+    "protocol": "assisted_top5"
+  },
+  "n_boot": 10000,
+  "seed": 2024,
+  "gates": {
+    "G1": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "Dice 3D trên LUNA16 test",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0,
+          "ci95": [
+            -0.5,
+            0.5
+          ],
+          "better": false
+        },
+        {
+          "name": "Dice 3D trên LIDC-IDRI test",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0,
+          "ci95": [
+            -0.5,
+            0.5
+          ],
+          "better": false
+        }
+      ]
+    },
+    "G2": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "LNDb Tầng 2, bấm lệch 0 px",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0,
+          "ci95": [
+            -0.5,
+            0.5
+          ],
+          "better": false
+        },
+        {
+          "name": "LNDb Tầng 2, bấm lệch 6 px",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0,
+          "ci95": [
+            -0.5,
+            0.5
+          ],
+          "better": false
+        }
+      ]
+    },
+    "G3": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "Dice 3D ghép nối, LNDb toàn tập",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0,
+          "ci95": [
+            -0.5,
+            0.5
+          ],
+          "better": false
+        }
+      ]
+    },
+    "G4": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "Dice 3D ghép nối, NSCLC",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0,
+          "ci95": [
+            -0.5,
+            0.5
+          ],
+          "better": false
+        },
+        {
+          "name": "Tỷ lệ phân đoạn thất bại, NSCLC",
+          "passed": true,
+          "missing": false,
+          "unit": "điểm %",
+          "new": 50.0,
+          "old": 50.0,
+          "delta": 0.0
+        }
+      ]
+    },
+    "G5": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "Mô hình ONNX khớp bản gốc",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "name": "Thời gian phân đoạn p95",
+          "passed": true,
+          "missing": false,
+          "unit": "s",
+          "new": 1.0,
+          "limit": 15.0
+        }
+      ]
+    },
+    "G6": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "SHA256SUMS khớp mọi tệp",
+          "passed": true,
+          "missing": false,
+          "sha256": "ee1604818591102dc090d8e27c847e45bd30ace5fa179f314ae531a41aff16e2"
+        },
+        {
+          "name": "Có model card nêu đúng phiên bản",
+          "passed": true,
+          "missing": false
+        }
+      ]
+    }
+  },
+  "companion": [
+    {
+      "name": "HỒ SƠ GIẢ ĐỂ DIỄN TẬP, SỐ TỰ ĐẶT, KHÔNG PHẢI KẾT QUẢ ĐO",
+      "passed": true,
+      "missing": false
+    }
+  ],
+  "ops": {
+    "source": "HỒ SƠ GIẢ ĐỂ DIỄN TẬP, SỐ TỰ ĐẶT, KHÔNG PHẢI KẾT QUẢ ĐO"
+  },
+  "passed": true,
+  "lndb_use": 1,
+  "note": "HỒ SƠ GIẢ ĐỂ DIỄN TẬP, SỐ TỰ ĐẶT, KHÔNG PHẢI KẾT QUẢ ĐO"
+}
