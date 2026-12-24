@@ -1414,7 +1414,7 @@ Mỗi ca ghi chủ sở hữu lúc tải lên. Quản trị không xem ảnh CT 
 
 #### 21.6 Option 3 — laptop quản lý mọi thứ, Colab chỉ chạy hai mô hình
 
-*Yêu cầu của chủ dự án ngày 2026-12-24. Là chế độ **thêm vào**: Option 1 và Option 2 giữ nguyên hành vi.*
+*Yêu cầu của chủ dự án ngày 2026-12-24. Là chế độ **thêm vào**: Option 1 và Option 2 giữ nguyên hành vi. Hướng dẫn chạy (RUNBOOK mục 1) chọn hai cách chính, đều bằng Docker: **Cách 1** = Option 1 trong Docker, **Cách 2** = Option 3 này; `start.bat`, `start_lan.bat` và Option 2 là cách phụ.*
 
 ```
 Máy trong mạng ──Wi-Fi/LAN──► Laptop [giao diện + backend: tài khoản, ca, mặt nạ, nhật ký, mô hình dự phòng]
@@ -1427,7 +1427,7 @@ Máy trong mạng ──Wi-Fi/LAN──► Laptop [giao diện + backend: tài k
 - **Dự phòng tự động:** Colab tắt, mất mạng, sai khóa, khác mô hình, mất kết nối giữa lượt quét hoặc gửi ảnh quá 240 giây → backend tự quét bằng mô hình tại chỗ; người dùng không gặp lỗi, ca đang mở không mất. Phân đoạn khi ảnh chưa gửi xong cũng chạy tại chỗ. Worker khởi động lại thì ảnh được gửi lại.
 - **Giao diện:** `/info` có `compute` (`local` / `remote` / `remote_down`), kết quả quét có `ran_on`; khung gợi ý nốt hiện đang chạy ở đâu.
 - **Bảo mật:** mọi đường dẫn `/worker/v1/*` cần khóa ít nhất 32 ký tự, so sánh thời gian hằng; notebook kiểm `401` khi không có khóa rồi mới mở đường hầm. Client không đi theo chuyển hướng nên khóa không sang máy khác. Khóa chỉ nằm trong `.env` và Colab Secrets.
-- **Kiểm thử:** `app/backend/tests/test_api_remote.py` chạy worker thật trên cổng nội bộ. **Chưa chạy trên Colab thật**; cần đo thời gian gửi ảnh và quét qua đường hầm.
+- **Kiểm thử:** `app/backend/tests/test_api_remote.py` chạy worker thật trên cổng nội bộ. **Đã chạy trên Colab thật ngày 2026-12-24** (chủ dự án thử, một ca): theo nhật ký truy cập, từ lúc tải ca xong tới khi có kết quả quét là 53 giây, gồm cả gửi ảnh qua đường hầm và thời gian người dùng bấm nút; quét bằng laptop trong Docker cùng ngày mất 377 và 404 giây (hai ca). Thời gian quét riêng trên GPU **chưa ghi lại được**, vì nhật ký container của lượt đó mất khi đổi về Cách 1.
 
 ---
 

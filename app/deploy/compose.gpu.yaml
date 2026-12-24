@@ -1,6 +1,6 @@
-# Option 3 (SPECS §21.6): laptop quản lý mọi thứ (tài khoản, ca, mặt nạ, nhật ký), chỉ mượn GPU của Colab để chạy hai mô hình.
+# Cách 2 trong RUNBOOK, Option 3 trong SPECS §21.6: laptop quản lý mọi thứ (tài khoản, ca, mặt nạ, nhật ký), chỉ mượn GPU của Colab để chạy hai mô hình.
 # Colab chạy notebook 22. Colab tắt, mất mạng hoặc sai khóa thì backend tự chạy bằng mô hình trên laptop, không phải đổi lệnh.
-#   Ghi một lần vào app/deploy/.env: COLAB_URL=https://<tên miền> và COLAB_KEY=<khóa dùng chung> (RUNBOOK mục 3b)
+#   Ghi một lần vào app/deploy/.env: COLAB_URL=https://<tên miền> và COLAB_KEY=<khóa dùng chung> (RUNBOOK mục 1.3)
 #   docker compose -f app/deploy/compose.yaml -f app/deploy/compose.gpu.yaml up -d --wait
 services:
   backend:

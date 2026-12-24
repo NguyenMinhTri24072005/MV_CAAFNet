@@ -1,4 +1,4 @@
-# Option 2 trong Docker (SPECS §21.3): giao diện + proxy chạy trên laptop, mô hình chạy trên Colab (notebook 21).
+# Cách phụ 3.3 trong RUNBOOK, Option 2 trong SPECS §21.3: giao diện + proxy chạy trên laptop, mô hình chạy trên Colab (notebook 21).
 # Dịch vụ `backend` được thay bằng một bộ chuyển tiếp nhỏ tới link đường hầm; phần còn lại giữ nguyên compose.yaml.
 #   Link cố định (ngrok): ghi một lần vào app/deploy/.env dòng COLAB_URL=https://<tên miền>
 #   Link tạm (cloudflared): $env:COLAB_URL = "https://<link do notebook 21 in ra>"

@@ -2,86 +2,201 @@
 
 > Công cụ nghiên cứu, không dùng cho chẩn đoán. Kết nối trong mạng nội bộ **chưa mã hóa**, nên chỉ dùng dữ liệu CT công khai và không dùng lại mật khẩu của tài khoản khác.
 
-## 1. Chọn cách chạy
+## 1. Hướng dẫn chạy
 
-| Cách | Lệnh | Ai mở được | Đăng nhập | Khi nào dùng |
-|---|---|---|---|---|
-| **Một mình trên laptop** | `.\app\start.bat` | Chỉ laptop này | Không | Phát triển, thuyết trình trên chính laptop |
-| **Option 1: laptop làm máy chủ** | `.\app\start_lan.bat` | Máy khác cùng Wi-Fi / LAN | Có | Dùng chung trong phòng, không cần Internet |
-| **Option 2: mô hình trên Colab GPU** | `.\app\start_lan.bat https://<link>` | Như Option 1 | Có | Buổi demo ngắn cần quét nhanh |
-| **Option 3: laptop quản lý, mượn GPU Colab** | mục 3b (Docker) | Như Option 1 | Có | Quét nhanh mà tài khoản và ca vẫn nằm trên laptop |
-| **Docker** | mục 5 | Tùy `HTTP_BIND` | Tùy `AUTH_ENABLED` | Laptop (5.1) hoặc máy chủ cố định trong mạng nội bộ (5.2) |
+Có hai cách chính, **đều chạy bằng Docker trên laptop**. Giao diện, tài khoản, ca chụp, mặt nạ và nhật ký luôn nằm trên laptop. Hai cách chỉ khác nơi chạy mô hình.
 
-Người dùng không phải cài gì, chỉ cần trình duyệt. Laptop chạy ba cách đầu cần `uv`, Node.js, `pnpm` và thư mục `models/` ở gốc dự án.
+| | Cách 1: chỉ dùng laptop | Cách 2: laptop + GPU Colab |
+|---|---|---|
+| Hai mô hình chạy ở | Laptop (CPU) | Colab (GPU), laptop dự phòng |
+| Internet | Không cần | Cần |
+| Notebook | Không | `notebooks/22_colab_gpu_worker.ipynb` |
+| Thời gian quét một ca (đo 24/12/2026) | 6–7 phút (hai ca) | Dưới 1 phút, tính từ lúc tải ca xong tới khi có kết quả (một ca) |
+| Colab tắt giữa chừng | Không ảnh hưởng | Laptop tự quét tiếp, không mất ca |
+| Tài khoản đăng nhập | Kho trên laptop | Cùng kho với Cách 1 |
 
-## 2. Option 1: laptop làm máy chủ nội bộ
+Mọi lệnh chạy bằng PowerShell ở thư mục dự án, và Docker Desktop phải đang mở (báo **Engine running**).
 
-1. Mở PowerShell ở thư mục dự án rồi chạy `.\app\start_lan.bat`.
-2. Lần đầu, script hỏi tên và mật khẩu của **quản trị viên đầu tiên** (ít nhất 10 ký tự), rồi build giao diện khoảng 1–2 phút. Các lần sau bỏ qua hai việc này.
-3. Script in địa chỉ dạng `http://192.168.x.x:3000`. Gửi địa chỉ đó cho người dùng cùng mạng.
-4. Windows hỏi tường lửa cho Node.js thì chọn **Allow** với mạng riêng.
-5. Quản trị viên đăng nhập, tạo tài khoản **bác sĩ** cho từng người ở trang quản trị. Tài khoản quản trị không mở được ca CT, nên người vừa quản trị vừa đọc ca cần hai tài khoản.
-6. Dừng: đóng hai cửa sổ `caafseg backend` và `caafseg frontend`.
+### 1.1. Chuẩn bị một lần, dùng cho cả hai cách
 
-Mỗi lúc chỉ quét được một ca. Người thứ hai bấm quét khi máy đang bận sẽ được báo thử lại. Giữ laptop không ngủ và cắm sạc.
+1. Đặt hai mô hình `production` vào thư mục `models/` ở gốc dự án (danh sách ở mục 5.1).
+2. Tạo `app/deploy/.env`. **Đã có tệp này thì bỏ qua**, vì lệnh ghi đè tệp cũ.
 
-## 3. Option 2: mô hình trên Colab GPU
+   ```powershell
+   Set-Content app/deploy/.env "HTTP_BIND=0.0.0.0", "HTTP_PORT=8080", "AUTH_ENABLED=true", "DETECT_TIMEOUT=900s"
+   ```
 
-Chuẩn bị một lần:
+   `HTTP_BIND=0.0.0.0` cho máy khác cùng mạng mở được. Chỉ dùng trên laptop thì đổi thành `127.0.0.1`.
+3. Build. Chạy lại lệnh này mỗi khi mã nguồn thay đổi.
 
-- Colab Secrets: `GH_TOKEN`, `ADMIN_PASSWORD` (ít nhất 10 ký tự), thêm `NGROK_AUTHTOKEN` và `NGROK_DOMAIN` nếu muốn link cố định qua `ngrok` (gói miễn phí: 1 GB và 20.000 yêu cầu mỗi tháng). Mở một ca 300 lát là tải sẵn khoảng 66 MB ảnh, nên khi tập dượt hãy dùng `cloudflared`.
-- Hai bundle `production` nằm trong thư mục `models/` của dự án trên Drive.
-- Mã mới nhất đã có trên GitHub, vì notebook lấy mã từ đó.
+   ```powershell
+   docker compose -f app/deploy/compose.yaml build
+   ```
 
-Mỗi buổi:
+4. Tạo quản trị viên đầu tiên:
 
-1. Mở `notebooks/21_colab_demo_server.ipynb`, chọn GPU `T4`, chạy lần lượt các cell.
-2. Chép lệnh `.\app\start_lan.bat https://…` mà notebook in ra, chạy trên laptop. Link mới nên giao diện được build lại.
-3. Xong thì bấm Stop ở cell giữ máy chủ rồi chạy cell cuối để trả GPU.
+   ```powershell
+   docker compose -f app/deploy/compose.yaml run --rm backend python -m caafseg_api.users ensure-admin
+   ```
 
-**Giao diện chạy bằng Docker:** ghi `COLAB_URL=https://<link>` vào `app/deploy/.env` (link cố định thì chỉ ghi một lần). Cách cài, bật và tắt Docker ở mục 5.1. Lệnh bật:
+5. Tạo tài khoản bác sĩ để mở ca, vì quản trị viên không mở được ca CT:
+
+   ```powershell
+   docker compose -f app/deploy/compose.yaml run --rm backend python -m caafseg_api.users create bs.an --role doctor
+   ```
+
+### 1.2. Cách 1: chỉ dùng laptop
+
+**Bật:**
 
 ```powershell
-docker compose -f app/deploy/compose.yaml -f app/deploy/compose.colab.yaml up -d --wait
+docker compose -f app/deploy/compose.yaml up -d --wait
 ```
 
-**Colab ngắt giữa chừng:** nếu dùng Docker, chạy `docker compose -f app/deploy/compose.yaml up -d --wait` để về mô hình trên laptop. Nếu không, đóng cửa sổ `caafseg frontend`, chạy `.\app\start_lan.bat` không kèm link. Ca đang mở trên Colab sẽ mất, nên tải gói kết quả về trước. Tài khoản tạo trên Colab nằm ở `private/auth/auth.db` trên Drive, **tách khỏi** tài khoản trên laptop (mục 4).
+Trên laptop, mở `http://localhost:8080` và đăng nhập bằng tài khoản bác sĩ.
 
-Kiểm nhanh trước buổi demo (đặt mật khẩu vào biến môi trường `CAAFSEG_PASSWORD` trước):
+**Lấy địa chỉ cho máy khác** cùng Wi-Fi / LAN: chạy lệnh sau trên laptop, rồi gõ nguyên dòng nó in ra (ví dụ `http://172.20.10.2:8080`) vào trình duyệt máy kia. Không mở được thì xem mục 2.
 
 ```powershell
-uv run python tools/check_server_case.py --base-url http://localhost:3000 --ct <ca.zip> --username <tài khoản bác sĩ> --mode option2 --max-detect-s 10
+Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | ForEach-Object { "http://$($_.IPv4Address.IPAddress):8080" }
 ```
 
-## 3b. Option 3: laptop quản lý mọi thứ, chỉ mượn GPU Colab
+**Tắt** (tải gói kết quả trước, vì ca đang mở sẽ mất; tài khoản vẫn còn):
 
-Tài khoản, phân quyền, ca đang mở, mặt nạ và nhật ký nằm trong Docker trên laptop. Colab chỉ nhận ảnh CT, chạy hai mô hình rồi trả kết quả. **Colab tắt giữa chừng thì laptop tự quét bằng mô hình của nó**: không mất ca, không phải đổi lệnh, chỉ chậm hơn.
+```powershell
+docker compose -f app/deploy/compose.yaml down
+```
 
-**Chuẩn bị một lần:**
+### 1.3. Cách 2: laptop + GPU Colab
 
-1. Chạy khối lệnh sau trên laptop. Lệnh tạo khóa ngẫu nhiên, ghi vào `app/deploy/.env` và chép vào bộ nhớ tạm, không hiện khóa ra màn hình.
+**Chuẩn bị thêm, một lần:**
+
+1. Ghi link cố định của ngrok vào `.env` (thay bằng tên miền của bạn):
+
+   ```powershell
+   Add-Content app/deploy/.env "`nCOLAB_URL=https://<tên miền>.ngrok-free.dev"
+   ```
+
+2. Tạo khóa chung giữa laptop và Colab. Lệnh ghi khóa vào `.env` và chép vào bộ nhớ tạm, không hiện ra màn hình:
 
    ```powershell
    $k = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'); Add-Content app/deploy/.env "`nCOLAB_KEY=$k"; Set-Clipboard $k
    ```
 
-2. Trên Colab, mở Secrets (biểu tượng chìa khóa), thêm secret tên `COLAB_KEY`, dán khóa vừa chép, bật quyền truy cập cho notebook. `GH_TOKEN`, `NGROK_AUTHTOKEN`, `NGROK_DOMAIN` dùng lại của mục 3.
-3. `app/deploy/.env` có `COLAB_URL=https://<tên miền ngrok>` (dùng chung với mục 3).
-4. Docker của laptop cần có tài khoản **bác sĩ** (mục 4.4), vì đăng nhập dùng kho của laptop chứ không phải kho trên Colab.
+3. Trên Colab, mở Secrets (biểu tượng chìa khóa), thêm bốn mục và bật quyền truy cập cho notebook:
+   - `COLAB_KEY`: dán khóa vừa chép.
+   - `GH_TOKEN`: để tải mã nguồn.
+   - `NGROK_AUTHTOKEN` và `NGROK_DOMAIN`: để có link cố định.
+4. Hai mô hình `production` cũng phải có trong thư mục `models/` của dự án trên Drive.
 
 **Mỗi buổi:**
 
-1. Tắt notebook 21 nếu đang chạy, vì hai notebook dùng chung tên miền ngrok. Mở `notebooks/22_colab_gpu_worker.ipynb`, chọn GPU `T4`, chạy lần lượt các cell.
+1. Mở `notebooks/22_colab_gpu_worker.ipynb` trên Colab, chọn GPU `T4`, chạy lần lượt tới cell giữ dịch vụ. `BRANCH` ở cell đầu phải là nhánh laptop đang dùng, và mã phải đã được đẩy lên GitHub.
 2. Bật trên laptop:
 
    ```powershell
    docker compose -f app/deploy/compose.yaml -f app/deploy/compose.gpu.yaml up -d --wait
    ```
 
-3. Khung "Gợi ý nốt tự động" hiện *Mô hình chạy trên GPU Colab*. Nếu hiện *GPU Colab chưa sẵn sàng* thì vẫn dùng được, nhưng quét bằng laptop.
-4. Xong thì bấm Stop ở cell giữ dịch vụ và chạy cell cuối để trả GPU.
+3. Mở `http://localhost:8080`, đăng nhập và mở ca. Khung "Gợi ý nốt tự động" hiện *Mô hình chạy trên GPU Colab* là đúng.
+4. Đợi notebook báo *đã nhận đủ ảnh CT từ laptop* rồi bấm quét. Mỗi ca 300 lát gửi khoảng 90 MB, một lần.
+5. Máy khác cùng Wi-Fi / LAN vẫn mở **địa chỉ của laptop**, không mở link ngrok. Lấy địa chỉ bằng lệnh sau trên laptop:
 
-Bật laptop hay Colab trước đều được. Mở ca là ảnh CT được gửi sang Colab ngay (khoảng 90 MB cho 300 lát), nên đợi một lát rồi hãy bấm quét thì sẽ nhanh hơn. Vì sao backend không dùng được Colab: xem dòng `remote_down` hoặc `remote_fallback` trong log của backend (`reason`: `401 bad_worker_key` = hai khóa khác nhau, `đường hầm trả HTTP 404` = Colab chưa bật, `409 model_mismatch` = laptop và Colab dùng hai bản mô hình khác nhau).
+   ```powershell
+   Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | ForEach-Object { "http://$($_.IPv4Address.IPAddress):8080" }
+   ```
+
+**Tắt, làm đủ cả hai phía:**
+
+1. Trên Colab: bấm Stop ở cell giữ dịch vụ, rồi **chạy cell cuối** để trả GPU. Chỉ bấm Stop hoặc đóng tab thì GPU vẫn có thể chạy và tốn Compute Unit.
+2. Trên laptop (tải gói kết quả trước, vì ca đang mở sẽ mất; tài khoản vẫn còn):
+
+   ```powershell
+   docker compose -f app/deploy/compose.yaml down
+   ```
+
+Chỉ tắt Colab mà để laptop chạy thì ứng dụng vẫn dùng được như Cách 1. Chỉ tắt Docker thì Colab **không** tự tắt.
+
+**Ghi chú:**
+
+- Bật laptop hay Colab trước đều được.
+- Nếu hiện *GPU Colab chưa sẵn sàng* thì vẫn dùng được, chỉ là đang quét bằng laptop. Cách tìm nguyên nhân ở mục 8.
+- Gói ngrok miễn phí có 1 GB và 20.000 yêu cầu mỗi tháng.
+
+## 2. Dùng hằng ngày, chung cho cả hai cách
+
+**Đổi giữa Cách 1 và Cách 2:** chạy thẳng lệnh bật của cách kia, không cần tắt trước. Tài khoản giữ nguyên, **ca đang mở sẽ mất**, nên tải gói kết quả trước.
+
+**Địa chỉ cho máy khác cùng Wi-Fi / LAN:** lệnh sau in địa chỉ hiện tại, ví dụ `http://172.20.10.2:8080`. Địa chỉ đổi khi laptop đổi mạng, nên chạy lại trước mỗi buổi.
+
+```powershell
+Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | ForEach-Object { "http://$($_.IPv4Address.IPAddress):8080" }
+```
+
+- Hai máy phải cùng một mạng, và máy kia gõ đủ cả `http://` lẫn `:8080`.
+- Tường lửa của laptop phải cho Docker qua với loại mạng đang dùng (Public hoặc Private). Không mở được thì xem mục 8.
+
+**Tắt**, dùng chung cho cả hai cách; riêng Cách 2 còn phải tắt Colab (mục 1.3):
+
+```powershell
+docker compose -f app/deploy/compose.yaml down
+```
+
+- Tài khoản và nhật ký vẫn còn. Ca đang mở sẽ mất, nên tải gói kết quả trước.
+- **Không thêm `-v`**: `down -v` xóa hết tài khoản và nhật ký.
+- Muốn trả lại RAM: bấm chuột phải biểu tượng Docker ở khay hệ thống, chọn **Quit Docker Desktop**.
+
+**Kiểm tra đang chạy hay đã tắt** (đã tắt hết khi không còn dòng `caafseg-…`):
+
+```powershell
+docker ps
+```
+
+**Xem log của backend** (bấm `Ctrl+C` để thoát, máy chủ vẫn chạy):
+
+```powershell
+docker compose -f app/deploy/compose.yaml logs -f backend
+```
+
+- Mỗi lúc chỉ quét được một ca. Người thứ hai bấm quét khi máy đang bận sẽ được báo thử lại.
+- Giữ laptop không ngủ và cắm sạc. Các dịch vụ không tự bật lại sau khi khởi động máy; phải gõ lại lệnh bật.
+
+## 3. Các cách phụ
+
+Không cần cho việc sử dụng hay demo thường ngày. Giữ lại để phát triển và dự phòng.
+
+| Cách phụ | Lệnh | Địa chỉ | Tài khoản |
+|---|---|---|---|
+| 3.1. Phát triển, không Docker | `.\app\start.bat` | Chỉ laptop này | Không đăng nhập |
+| 3.2. Máy chủ mạng nội bộ, không Docker | `.\app\start_lan.bat` | `http://<IP laptop>:3000` | Kho riêng ở `data/auth/` |
+| 3.3. Đưa toàn bộ backend lên Colab | Notebook 21 + `compose.colab.yaml` | `http://localhost:8080` | Kho riêng trên Colab |
+
+Hai cách không dùng Docker cần `uv`, Node.js, `pnpm` và thư mục `models/`. Dừng bằng cách đóng hai cửa sổ `caafseg backend` và `caafseg frontend`.
+
+### 3.1. Phát triển: `start.bat`
+
+Chạy giao diện ở chế độ phát triển, không đăng nhập, chỉ mở được trên chính laptop.
+
+### 3.2. Máy chủ mạng nội bộ không Docker: `start_lan.bat`
+
+Lệnh hỏi tên và mật khẩu quản trị viên ở lần đầu, build giao diện khoảng 1–2 phút, rồi in địa chỉ cho máy khác. Windows hỏi tường lửa cho Node.js thì chọn **Allow**.
+
+### 3.3. Đưa toàn bộ backend lên Colab (notebook 21)
+
+Tài khoản, ca chụp và mô hình đều nằm trên Colab; laptop chỉ chạy giao diện. **Colab tắt là mất ca đang mở và không đăng nhập được.** Không chạy cùng lúc với notebook 22, vì hai notebook dùng chung link ngrok.
+
+1. Colab Secrets cần thêm `ADMIN_PASSWORD` (ít nhất 10 ký tự) để tạo quản trị viên lần đầu.
+2. Mở `notebooks/21_colab_demo_server.ipynb`, chọn GPU `T4`, chạy lần lượt các cell.
+3. Bật giao diện trên laptop (`COLAB_URL` đã có trong `.env`):
+
+   ```powershell
+   docker compose -f app/deploy/compose.yaml -f app/deploy/compose.colab.yaml up -d --wait
+   ```
+
+   Không dùng Docker thì chạy `.\app\start_lan.bat https://<link>`.
+4. Xong buổi: bấm Stop ở cell giữ máy chủ, đợi báo đã chép tài khoản ra Drive, rồi chạy cell cuối.
+
+Mở một ca 300 lát tải khoảng 66 MB ảnh qua ngrok, chưa tính tệp CT tải lên. Colab ngắt giữa chừng thì chuyển về Cách 1.
 
 ## 4. Tài khoản và nhật ký
 
@@ -91,11 +206,11 @@ Mỗi nơi chạy backend có một kho tài khoản và nhật ký **riêng**. 
 
 | Cách chạy | Kho tài khoản | Lệnh quản lý |
 |---|---|---|
-| `start_lan.bat` không kèm link | `data/auth/auth.db` ở gốc dự án | Mục 4.3 |
-| Docker, mô hình trên laptop hoặc Option 3 (mục 3b) | Volume Docker, đường dẫn `/sessions/_auth` | Mục 4.4 |
-| Nối tới Colab, dù giao diện chạy bằng `start_lan.bat <link>` hay Docker | `/content/auth/auth.db` trên Colab, chép ra Drive ở `private/auth/auth.db` | Mục 4.5 |
+| **Cách 1 và Cách 2** (dùng chung một kho) | Volume Docker trên laptop, đường dẫn `/sessions/_auth` | Mục 4.4 |
+| Cách phụ 3.2, `start_lan.bat` không kèm link | `data/auth/auth.db` ở gốc dự án | Mục 4.3 |
+| Cách phụ 3.3, notebook 21 | `/content/auth/auth.db` trên Colab, chép ra Drive ở `private/auth/auth.db` | Mục 4.5 |
 
-**Khi đang nối với Colab, lệnh ở terminal hoặc Docker trên laptop không đổi được tài khoản Colab.** Lệnh vẫn báo thành công nhưng chỉ sửa kho của laptop.
+**Khi đang chạy theo cách phụ 3.3 (notebook 21), lệnh ở terminal hoặc Docker trên laptop không đổi được tài khoản Colab.** Lệnh vẫn báo thành công nhưng chỉ sửa kho của laptop.
 
 ### 4.2. Chọn cách làm
 
@@ -116,7 +231,7 @@ Mỗi nơi chạy backend có một kho tài khoản và nhật ký **riêng**. 
 
 Quy tắc chung: tên đăng nhập dài 3–32 ký tự, gồm `a-z`, `0-9` và `.` `_` `-`; mật khẩu ít nhất 10 ký tự; vai trò là `doctor` (mở và đọc ca CT) hoặc `admin` (quản lý tài khoản, xem nhật ký, không mở được ca CT). Các ví dụ dưới dùng tên `bs.an`.
 
-### 4.3. Laptop chạy bằng `start_lan.bat`
+### 4.3. Cách phụ 3.2: `start_lan.bat`
 
 Vào thư mục backend trước:
 
@@ -158,9 +273,9 @@ uv run python -m caafseg_api.users reset-password bs.an
 - Tài khoản mới dùng được ngay, không cần khởi động lại.
 - Sau `reset-password`, đóng cửa sổ `caafseg backend` rồi chạy lại `start_lan.bat` để đăng xuất các phiên đang mở bằng mật khẩu cũ. Khởi động lại làm mất ca đang mở, nên tải gói kết quả trước.
 
-### 4.4. Docker, mô hình trên laptop
+### 4.4. Cách 1 và Cách 2: Docker trên laptop
 
-Đứng ở gốc dự án. Các lệnh con giống mục 4.3, chỉ khác phần đầu:
+Đứng ở gốc dự án. Mật khẩu được hỏi sau khi chạy lệnh và không hiện khi gõ. Lần lượt: xem danh sách, tạo quản trị viên đầu tiên, thêm bác sĩ, đặt lại mật khẩu.
 
 ```powershell
 docker compose -f app/deploy/compose.yaml run --rm backend python -m caafseg_api.users list
@@ -188,7 +303,7 @@ docker compose -f app/deploy/compose.yaml restart backend
 - Không thêm `compose.colab.yaml` vào các lệnh này: khi đó dịch vụ `backend` chỉ là bộ chuyển tiếp, không có công cụ tài khoản.
 - `docker compose down` giữ tài khoản; `docker compose down -v` **xóa hết** tài khoản và nhật ký.
 
-### 4.5. Nối với Colab
+### 4.5. Cách phụ 3.3: notebook 21
 
 **Cách 1, trên web (nên dùng).** Mở giao diện trên laptop, đăng nhập bằng tài khoản quản trị của Colab, vào trang quản trị. Không phải dừng notebook.
 
@@ -249,76 +364,11 @@ save_auth()
 - Nhật ký giữ 365 ngày (`AUDIT_RETENTION_DAYS`). Nhật ký ghi ai làm gì với ca nào, không ghi tên bệnh nhân, tên tệp hay ghi chú. Thay đổi bằng dòng lệnh được ghi với người thực hiện là hệ thống, vì dòng lệnh không biết ai đang ngồi trước máy.
 - Người có quyền trên máy chủ vẫn sửa được tệp nhật ký.
 
-## 5. Docker
+## 5. Docker trên máy khác
 
-### 5.1. Trên laptop: bật, tắt, kiểm tra
+### 5.1. Chép sang laptop khác
 
-Mọi lệnh chạy ở gốc dự án, và Docker Desktop phải đang mở (báo **Engine running**).
-
-**Cài lần đầu:**
-
-1. Tạo `app/deploy/.env`. `HTTP_BIND=0.0.0.0` cho máy khác trong mạng mở được; chỉ dùng trên laptop thì đổi thành `127.0.0.1`. Lệnh này ghi đè tệp cũ, nên đã có `.env` thì bỏ qua.
-
-   ```powershell
-   Set-Content app/deploy/.env "HTTP_BIND=0.0.0.0", "HTTP_PORT=8080", "AUTH_ENABLED=true", "DETECT_TIMEOUT=900s"
-   ```
-
-2. Build. Chạy lại lệnh này mỗi khi mã nguồn thay đổi.
-
-   ```powershell
-   docker compose -f app/deploy/compose.yaml build
-   ```
-
-3. Tạo quản trị viên đầu tiên (mục 4.4).
-
-Hai danh mục mô hình `registry.yaml` và `registry_detect.yaml` được đọc thẳng từ `app/models/`, không phải chép đi đâu. Trước đây hướng dẫn này có bước chép `registry_detect.yaml` vào `models/`; nếu còn bản chép đó thì nên xóa, vì khi chạy không qua Docker (`start.bat`) ứng dụng ưu tiên nó hơn bản trong git.
-
-**Bật, mô hình trên laptop:**
-
-```powershell
-docker compose -f app/deploy/compose.yaml up -d --wait
-```
-
-**Bật, mô hình trên Colab** (notebook 21 đang chạy, `COLAB_URL` đã có trong `.env`, xem mục 3):
-
-```powershell
-docker compose -f app/deploy/compose.yaml -f app/deploy/compose.colab.yaml up -d --wait
-```
-
-**Bật, laptop quản lý và mượn GPU Colab** (notebook 22 đang chạy, xem mục 3b):
-
-```powershell
-docker compose -f app/deploy/compose.yaml -f app/deploy/compose.gpu.yaml up -d --wait
-```
-
-Mở `http://localhost:8080`; máy khác cùng mạng mở `http://<IP laptop>:8080`. Muốn đổi giữa các chế độ thì chạy thẳng lệnh bật của chế độ kia, không cần tắt trước. Đổi từ laptop sang Colab làm mất ca đang mở trên laptop.
-
-**Tắt**, dùng chung cho mọi chế độ:
-
-```powershell
-docker compose -f app/deploy/compose.yaml down
-```
-
-- Tài khoản và nhật ký vẫn còn. Nếu mô hình chạy trên laptop thì ca đang mở sẽ mất, nên tải gói kết quả trước.
-- **Không thêm `-v`**: `down -v` xóa hết tài khoản và nhật ký của Docker.
-- Muốn trả lại RAM: bấm chuột phải biểu tượng Docker ở khay hệ thống, chọn **Quit Docker Desktop**.
-- **Đang nối Colab:** tắt Docker không tắt Colab, GPU vẫn chạy. Bấm Stop ở cell giữ máy chủ, đợi báo đã chép tài khoản ra Drive, rồi chạy cell cuối để trả GPU.
-
-**Kiểm tra đang chạy hay đã tắt** (đã tắt hết khi không còn dòng `caafseg-…`):
-
-```powershell
-docker ps
-```
-
-**Xem log của backend** (bấm `Ctrl+C` để thoát, máy chủ vẫn chạy):
-
-```powershell
-docker compose -f app/deploy/compose.yaml logs -f backend
-```
-
-Các dịch vụ không tự bật lại sau khi khởi động máy; phải gõ lại lệnh bật.
-
-**Chạy y hệt trên máy khác** (máy x64 có Docker Desktop, không cần mã nguồn, Python hay Node.js). Đóng gói trên laptop này:
+Máy kia là x64 có Docker Desktop, không cần mã nguồn, Python hay Node.js. Đóng gói trên laptop này:
 
 ```powershell
 docker save -o caafseg-images.tar caafseg-backend:0.1.0-dev caafseg-frontend:0.1.0-dev caddy:2.10-alpine
@@ -342,9 +392,11 @@ Trên máy kia, ở thư mục chứa `app` và `models`:
 docker load -i caafseg-images.tar
 ```
 
-Rồi tạo quản trị viên (mục 4.4) và bật bằng `up -d --wait` như trên, **không** chạy `build`. Tài khoản của laptop không đi theo.
+Rồi tạo quản trị viên (mục 4.4) và bật theo Cách 1 (mục 1.2), **không** chạy `build`. Muốn dùng Cách 2 thì chép thêm `app/deploy/compose.gpu.yaml`. Tài khoản của laptop không đi theo.
 
 Đo ngày 2026-12-24 trên laptop tham chiếu (4 nhân, Docker có 9,6 GB RAM), ca 129 lát: quét 286 giây, phân đoạn 2 giây. Bộ tệp tối thiểu ở trên đã chạy trọn luồng tải ca, phân đoạn, sửa, xuất gói qua địa chỉ mạng nội bộ.
+
+Hai danh mục mô hình `registry.yaml` và `registry_detect.yaml` được đọc thẳng từ `app/models/`. Nếu còn bản chép `registry_detect.yaml` trong `models/` thì nên xóa, vì khi chạy bằng `start.bat` ứng dụng ưu tiên nó hơn bản trong git.
 
 ### 5.2. Trên máy chủ cố định
 
@@ -449,11 +501,13 @@ Quản lý tài khoản, xem nhật ký, bấm nạp lại khi người vận h�
 | Hiện tượng | Nguyên nhân thường gặp | Cách xử lý |
 |---|---|---|
 | Máy khác không mở được địa chỉ | Tường lửa, hoặc Wi-Fi khách chặn các máy thấy nhau | Cho phép Node.js (`start_lan.bat`) hoặc Docker Desktop Backend (Docker) qua tường lửa cho **cả mạng Public lẫn Private**; đổi sang Wi-Fi phát từ điện thoại |
-| Địa chỉ hôm trước không vào được | IP của laptop đổi khi đổi mạng | Chạy lại `start_lan.bat` và gửi địa chỉ mới |
-| Quét báo lỗi sau 6 phút | Ca lớn vượt hạn chờ 360 giây trên CPU yếu | Bấm trực tiếp vào nốt thay cho quét, hoặc dùng Option 2 |
+| Địa chỉ hôm trước không vào được | IP của laptop đổi khi đổi mạng | Chạy lệnh in địa chỉ ở mục 2 và gửi địa chỉ mới |
+| Quét báo lỗi sau 6 phút | Ca lớn vượt hạn chờ mặc định 360 giây trên CPU yếu | Đặt `DETECT_TIMEOUT=900s` trong `.env` rồi chạy lại lệnh bật, bấm trực tiếp vào nốt thay cho quét, hoặc dùng Cách 2 |
+| Cách 2 hiện *GPU Colab chưa sẵn sàng* | Xem `reason` ở dòng `remote_down` hoặc `remote_fallback` trong log backend | `đường hầm trả HTTP 404`: notebook 22 chưa chạy. `401 bad_worker_key`: `COLAB_KEY` trong `.env` khác Colab Secrets. `409 model_mismatch`: laptop và Colab dùng hai bản mô hình khác nhau |
+| Báo `ghi COLAB_KEY vào app/deploy/.env` khi bật Cách 2 | Chưa làm phần chuẩn bị thêm | Mục 1.3 |
 | `failed to connect to the docker API` | Docker Desktop chưa mở | Mở Docker Desktop, đợi **Engine running** rồi chạy lại lệnh |
 | Nút quét bị tắt | Thiếu `registry_detect.yaml` trong thư mục registry, hoặc thiếu bundle phát hiện | Xem log backend, kiểm `REGISTRY_DIR_HOST` và thư mục mô hình |
 | `bind source path does not exist` khi bật bản prod | `.env` còn biến cũ `REGISTRY_FILE_HOST` | Đặt `REGISTRY_DIR_HOST` như ở mục 5.2 |
 | `Backend đang chạy mà KHÔNG bật đăng nhập` | Cửa sổ của `start.bat` còn mở | Đóng cửa sổ đó rồi chạy lại |
 | Báo hết chỗ khi tải ca lên | Đủ `MAX_SESSIONS = 8` ca đang mở | Xóa ca đã xong, hoặc đợi ca tự hết hạn sau 60 phút |
-| Option 2 báo không kết nối được | Notebook đã dừng hoặc link đã đổi | Chạy lại cell bật máy chủ, dùng link mới, hoặc quay về Option 1 |
+| Cách phụ 3.3 báo không kết nối được | Notebook 21 đã dừng hoặc link đã đổi | Chạy lại cell bật máy chủ, dùng link mới, hoặc quay về Cách 1 |
